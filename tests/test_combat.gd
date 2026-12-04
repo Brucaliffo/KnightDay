@@ -55,6 +55,8 @@ func _init() -> void:
 	_test_difficulty()
 	_test_dragon()
 	_test_roots()
+	_test_mud()
+	_test_haunt()
 	if _failures == 0:
 		print("ALL TESTS PASSED")
 	quit(1 if _failures > 0 else 0)
@@ -1213,20 +1215,20 @@ func _test_dragon() -> void:
 ## far off in front of it, through a guard, for "hold" at most; the ground stirs first; a dodge as they
 ## come up saves him, one too early does not; they let go when it starts another blow; its brain
 ## raises them on a knight who keeps away, not on one who fights it.
-func _cornuto_fight(knight_x: float, monster_x := 1000.0) -> Array:
+func _cornuto_fight(knight_x: float, monster_x := 1000.0, kind := "cornuto") -> Array:
 	var sim := ArenaSim.new()
 	sim.single_round = true
 	var k := sim.add_fighter(1, "K")
-	var m := sim.add_fighter(-997, "cornuto")
-	var p := Monsters.info("cornuto")
-	m.kind = "cornuto"
-	m.body = Monsters.body("cornuto")
+	var m := sim.add_fighter(-997, kind)
+	var p := Monsters.info(kind)
+	m.kind = kind
+	m.body = Monsters.body(kind)
 	m.slow = float(p["slow"])
 	m.speed_mult = float(p["speed"])
 	m.ranged = p["ranged"]
 	m.max_hp = 600.0
 	m.hp = m.max_hp
-	m.max_stamina = Monsters.stamina_of(Monsters.stat("cornuto", Monsters.STA))
+	m.max_stamina = Monsters.stamina_of(Monsters.stat(kind, Monsters.STA))
 	m.stamina = m.max_stamina
 	k.x = knight_x
 	m.x = monster_x
@@ -1368,3 +1370,183 @@ func _test_roots() -> void:
 			_check(raised > 0.0, "it raises its roots on a knight who keeps away (after %.1f s)" % raised)
 		else:
 			_check(raised == 0.0, "none for a knight who stands and fights it")
+
+
+## The fallen knight's spectres (FighterSim "spettri"): on every knight in front of it, through a guard;
+## a dodge as they rise saves him; caught, he struggles on the spot and loses HAUNT_DPS a second, until
+## its blow has struck him or the hold is over.
+func _test_haunt() -> void:
+	print("the fallen knight's spectres")
+	var r := _cornuto_fight(300.0, 1000.0, "cavaliere_caduto")
+	var sim: ArenaSim = r[0]
+	var k: FighterSim = r[1]
+	var m: FighterSim = r[2]
+	var ranged: Dictionary = m.ranged
+	var windup := float(ranged["windup"])
+	var stamina := m.stamina
+	_in(k, 0, true, false, 0, 0)   # the guard up: it does not help
+	_roots(m, 1)
+	var ev := _run(sim, windup + 0.1)
+	var types := _types(ev)
+	_check(m.attack == "spettri" and m.stamina < stamina, "it plants its sword and calls, and it costs it breath")
+	_check(types.has("haunt_warn") and types.has("haunted") and types.find("haunt_warn") < types.find("haunted"),
+		"the ground stirs under him before the spectres rise")
+	_check(k.state == FighterSim.State.HAUNTED, "far off, at another depth, behind his guard, they are on him")
+	var at := Vector2(k.x, k.z)
+	var hp := k.hp
+	for i in int(1.0 / DT):
+		_in(k, -1.0, false, false, i / 20, i / 15, 1.0)   # walk, swing, dodge: nothing
+		sim.step(DT)
+	_check(k.state == FighterSim.State.HAUNTED and Vector2(k.x, k.z) == at, "held: he does not move, swing or dodge")
+	_check(absf(hp - k.hp - FighterSim.HAUNT_DPS * m.power) < 0.2, "they hurt him %.1f a second" % (hp - k.hp))
+	_run(sim, float(ranged["hold"]))
+	_check(k.state != FighterSim.State.HAUNTED, "they let him go after %.1f s" % float(ranged["hold"]))
+	# A dodge as they rise saves him.
+	r = _cornuto_fight(300.0, 1000.0, "cavaliere_caduto")
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	_roots(m, 1)
+	ev = []
+	for i in int((windup + 0.2) / DT):
+		if m.attack == "spettri" and m.state == FighterSim.State.WINDUP and absf(windup - m.state_t - 0.05) < DT * 0.5:
+			_in(k, 0, false, false, 0, 1, 1.0)
+		ev.append_array(sim.step(DT))
+	_check(_types(ev).has("dodge") and k.state != FighterSim.State.HAUNTED, "a dodge as they rise saves him")
+	# Its blow lets him go once it has struck him.
+	r = _cornuto_fight(700.0, 900.0, "cavaliere_caduto")
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	m.z = k.z
+	_roots(m, 1)
+	_run(sim, windup + float(ranged["active"]) + float(ranged["recover"]) + 0.15)
+	var held := k.state == FighterSim.State.HAUNTED
+	_in(m, 0, false, false, 1, 0)
+	ev = _run(sim, 1.5)
+	_check(held and _types(ev).has("hit") and k.state != FighterSim.State.HAUNTED, "its blow strikes him and lets him go")
+
+
+## The slime's clod (FighterSim "zolla"): it lands where he stood when it took aim, through a guard;
+## stepping away after the cue, or a dodge as it lands, saves him; hit, he slips; hit or miss, a
+## puddle stays there MUD_LIFE seconds, and stepping into it he slips.
+func _slime_fight(knight_x: float, monster_x := 1000.0) -> Array:
+	var r := _cornuto_fight(knight_x, monster_x, "melmoide")
+	(r[1] as FighterSim).z = 80.0
+	(r[2] as FighterSim).z = 80.0
+	return r
+
+
+## Throws (n) and runs until the clod has landed: the events.
+func _throw_clod(sim: ArenaSim, m: FighterSim, k: FighterSim, on_aim := Callable(), on_step := Callable()) -> Array:
+	_roots(m, 1)
+	var ev := []
+	var aimed := false
+	for i in int((float(m.ranged["windup"]) + float(m.ranged["active"]) + FighterSim.MUD_FLIGHT + 0.1) / DT):
+		if on_step.is_valid():
+			on_step.call()
+		ev.append_array(sim.step(DT))
+		if not aimed and _types(ev).has("mud_aim"):
+			aimed = true
+			if on_aim.is_valid():
+				on_aim.call()
+	return ev
+
+
+func _test_mud() -> void:
+	print("the slime's clod")
+	var r := _slime_fight(300.0)
+	var sim: ArenaSim = r[0]
+	var k: FighterSim = r[1]
+	var m: FighterSim = r[2]
+	var stamina := m.stamina
+	var hp0 := k.hp
+	var stood := Vector2(k.x, k.z)
+	_in(k, 0, true, false, 0, 0)   # the guard up: it does not help
+	var ev := _throw_clod(sim, m, k)
+	var types := _types(ev)
+	_check(m.stamina < stamina, "it throws its clod (it costs it breath)")
+	_check(types.find("mud_aim") >= 0 and types.find("mud_aim") < types.find("mud_throw") and types.find("mud_throw") < types.find("mud_land"),
+		"it takes aim, throws, the clod lands")
+	var aim: Dictionary = ev[types.find("mud_aim")]
+	_check(Vector2(float(aim["x"]), float(aim["z"])).distance_to(stood) < 1.0, "where he stood when it took aim")
+	_check(types.has("mudded") and k.state == FighterSim.State.SLIPPED and k.hp < hp0,
+		"far off and behind his guard, it gets him: he slips (hp %.0f of %.0f)" % [k.hp, hp0])
+	_check(sim.puddles.size() == 1 and ArenaSim.in_splash(float(sim.puddles[0]["x"]), float(sim.puddles[0]["z"]), k.x, k.z),
+		"a puddle where it landed, under him")
+	_in(k, 0, false, false, 0, 0)
+	ev = _run(sim, FighterSim.SLIP_TIME + 1.0)
+	_check(k.state == FighterSim.State.IDLE and not _types(ev).has("slipped"), "he gets up, and standing in it he does not slip again")
+	# Out of it and back in: he slips.
+	_in(k, -1.0, false, false, 0, 0)
+	_run(sim, 1.0)
+	_check(not ArenaSim.in_splash(float(sim.puddles[0]["x"]), float(sim.puddles[0]["z"]), k.x, k.z), "he walks out of it")
+	_in(k, 1.0, false, false, 0, 0)
+	ev = _run(sim, 1.0)
+	_check(_types(ev).has("slipped") and k.state == FighterSim.State.SLIPPED, "walking back into it, he slips")
+	_check(not _types(ev).has("mudded") and k.hp == hp0 - float(FighterSim.ATTACKS["zolla"]["damage"]) * m.power,
+		"slipping in a puddle does not hurt him")
+	_in(k, 0, false, false, 0, 0)
+	_run(sim, FighterSim.MUD_LIFE)
+	_check(sim.puddles.is_empty(), "the puddle dries up after %.0f s" % FighterSim.MUD_LIFE)
+	# Away after the cue: it misses him, the puddle is where he stood.
+	r = _slime_fight(300.0)
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	stood = Vector2(k.x, k.z)
+	var kk := k
+	ev = _throw_clod(sim, m, k, func() -> void: _in(kk, 0, false, false, 0, 0, 1.0))
+	_check(not _types(ev).has("mudded") and k.state != FighterSim.State.SLIPPED and sim.puddles.size() == 1
+		and Vector2(float(sim.puddles[0]["x"]), float(sim.puddles[0]["z"])).distance_to(stood) < 1.0,
+		"stepping away after the cue, it misses him: the puddle is where he stood")
+	# A dodge as it lands saves him.
+	r = _slime_fight(300.0)
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	kk = k
+	var mm := m
+	var dodged := [false]
+	ev = _throw_clod(sim, m, k, Callable(), func() -> void:
+		var lands := INF
+		if mm.attack == "zolla" and mm.state == FighterSim.State.WINDUP:
+			lands = float(mm.ranged["windup"]) - mm.state_t + FighterSim.MUD_FLIGHT
+		elif not sim.clods.is_empty():
+			lands = FighterSim.MUD_FLIGHT - float(sim.clods[0]["t"])
+		if not dodged[0] and lands <= 0.08:
+			_in(kk, 0, false, false, 0, 1, 1.0)   # a dodge across
+			dodged[0] = true)
+	_check(_types(ev).has("dodge") and not _types(ev).has("mudded") and k.state != FighterSim.State.SLIPPED,
+		"a dodge as it lands saves him")
+	# Its brain: the clod for the knight who keeps away, none for the one who fights it.
+	for keep_away: bool in [true, false]:
+		r = _slime_fight(300.0 if keep_away else 780.0, 1000.0)
+		sim = r[0]
+		k = r[1]
+		m = r[2]
+		var brain := BotBrain.new()
+		brain.profile = Monsters.info("melmoide")
+		brain._rng.seed = 7
+		var a := 0
+		var s := 0
+		var shot := 0.0
+		for i in int(8.0 / DT):
+			var frame := {}
+			for f: FighterSim in [k, m]:
+				frame[f.id] = {"id": f.id, "x": f.x, "z": f.z, "state": f.state, "state_t": f.state_t, "kind": f.kind,
+					"attack": f.attack, "hp": f.hp, "max_hp": f.max_hp, "stamina": f.stamina, "slow": f.slow}
+			var cmd: Dictionary = brain.think(m.id, frame, DT)
+			a += int(cmd["attack"])
+			s += int(cmd["special"])
+			m.apply_input(cmd["move"].x, cmd["move"].y, cmd["block"], cmd["held"], a, 0, 0, s)
+			if keep_away:
+				k.apply_input(-1.0, 0, false, false, 0, 0)
+			k.hp = k.max_hp
+			sim.step(DT)
+			if m.attack == "zolla" and shot == 0.0:
+				shot = float(i) * DT
+		if keep_away:
+			_check(shot > 0.0, "it throws its clod at a knight who keeps away (after %.1f s)" % shot)
+		else:
+			_check(shot == 0.0, "none for a knight who stands and fights it")

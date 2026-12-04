@@ -53,7 +53,7 @@ const ResFile = preload("res://scripts/res_file.gd")
 ##            standing nearer or further; a knight's "fire" (WorldSim.fire_resist) scales it, and the
 ##            arena draws the flames (arena_fire.gd)
 ##   ranged   optional: its blow from afar against a knight who keeps away (docs/design/attacchi-a-distanza.md):
-##            {"kind": the blow (FighterSim "radici"), "windup", "active", "recover": its times in
+##            {"kind": the blow (FighterSim "radici", "zolla", "spettri"), "windup", "active", "recover": its times in
 ##            seconds (its "distanza" clip is cut for them), "hold": how long the roots hold him}.
 ##            When it comes: bot_brain.gd _ranged, how often: difficulty.gd "ranged_cd"
 ##   zoom     optional: the fighters of this fight are drawn this much smaller, as from further away
@@ -74,10 +74,10 @@ const BY_ZONE := {
 const TYPES := {
 	"mantide": {"hit": [321.0, 220.0], "stats": [3, 1, 2, 2], "body": 163.0, "shift": 49.0, "height": 220.0, "speed": 1.0, "attacks": ["fendente"], "heavy": true, "defence": "dodge", "combo": 0},
 	"annegato": {"hit": [311.0, 248.0], "stats": [3, 4, 2, 3], "body": 150.0, "shift": 20.0, "reach": 20.0, "height": 260.0, "speed": 0.95, "attacks": ["fendente", "affondo"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 4.92, "exec_time": 5.9},
-	"melmoide": {"hit": [295.0, 248.0], "stats": [4, 7, 2, 5], "body": 120.0, "shift": 44.0, "height": 265.0, "speed": 0.41, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 0, "finish": "devour", "exec_hit": 4.17, "exec_time": 5.9},
+	"melmoide": {"hit": [295.0, 248.0], "stats": [4, 7, 2, 5], "body": 120.0, "shift": 44.0, "height": 265.0, "speed": 0.41, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 0, "finish": "devour", "exec_hit": 4.17, "exec_time": 5.9, "ranged": {"kind": "zolla", "windup": 1.0, "active": 0.1, "recover": 0.9}},
 	"scheletro": {"hit": [229.0, 147.0], "stats": [2, 1, 3, 2], "body": 91.0, "shift": 29.0, "height": 205.0, "speed": 1.0, "attacks": ["fendente", "rovescio"], "heavy": true, "defence": "block", "combo": 2},
 	"spettro": {"hit": [250.0, 200.0], "stats": [3, 2, 3, 4], "body": 128.0, "shift": 44.0, "ghost": [0.75, 0.45], "height": 250.0, "speed": 1.1, "attacks": ["fendente", "rovescio"], "heavy": true, "defence": "dodge", "combo": 2, "finish": "devour", "exec_hit": 4.83, "exec_time": 5.9},
-	"cavaliere_caduto": {"hit": [235.0, 214.0], "stats": [5, 5, 3, 5], "body": 135.0, "shift": 11.0, "height": 255.0, "speed": 0.9, "attacks": ["fendente", "rovescio", "affondo"], "heavy": true, "defence": "block", "combo": 2, "finish": "devour", "exec_hit": 4.67, "exec_time": 5.9},
+	"cavaliere_caduto": {"hit": [235.0, 214.0], "stats": [5, 5, 3, 5], "body": 135.0, "shift": 11.0, "height": 255.0, "speed": 0.9, "attacks": ["fendente", "rovescio", "affondo"], "heavy": true, "defence": "block", "combo": 2, "finish": "devour", "exec_hit": 4.67, "exec_time": 5.9, "ranged": {"kind": "spettri", "windup": 1.7, "active": 0.2, "recover": 0.7, "hold": 3.5}},
 	"spinoso": {"hit": [186.0, 326.0], "stats": [2, 3, 1, 2], "body": 131.0, "shift": 21.0, "dodge_clip": false, "height": 220.0, "speed": 1.05, "attacks": ["fendente", "rovescio"], "heavy": true, "defence": "dodge", "combo": 2},
 	"lupo_mannaro": {"hit": [201.0, 122.0], "stats": [4, 2, 4, 2], "body": 122.0, "shift": 21.0, "height": 260.0, "speed": 1.25, "attacks": ["fendente", "rovescio", "affondo"], "heavy": true, "defence": "dodge", "combo": 2, "finish": "devour", "exec_hit": 2.5, "exec_time": 5.9},
 	"cornuto": {"hit": [146.0, 217.0], "stats": [6, 7, 2, 3], "body": 158.0, "shift": 5.0, "height": 360.0, "speed": 0.7, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 4.33, "exec_time": 5.9, "exec_1mano": [5.29], "ranged": {"kind": "radici", "windup": 1.5, "active": 0.2, "recover": 0.6, "hold": 3.0}},
@@ -120,6 +120,8 @@ const CLIP_FOR := {
 	"pesante": "attacco_forte", "spallata": "attacco_forte",
 	"parata": "difesa", "schivata": "difesa", "crollo": "morte",
 	"radici": "distanza",
+	"zolla": "distanza",
+	"spettri": "distanza",
 }
 
 const ART_DIR := "res://assets/characters/monsters/"

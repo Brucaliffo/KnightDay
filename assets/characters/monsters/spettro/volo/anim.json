@@ -1,0 +1,18 @@
+{
+ "name": "volo",
+ "frames": 36,
+ "fps": 12.0,
+ "size": [
+  1094,
+  341
+ ],
+ "anchor": [
+  355.0563236047107,
+  315.0537634408602
+ ],
+ "hit": 18,
+ "loop_from": null,
+ "source": "volo.mp4",
+ "start": 0.0,
+ "end": 2.92
+}

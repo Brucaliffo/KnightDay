@@ -18,6 +18,7 @@ const Game = preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const ROUNDS := 8
 const TIME := 40.0
+var _after_mud := 0.0   # a moment after its clod got him: a blow then got to him
 const WAIT := 1.0   # back out of reach, he waits this long before the next thrust
 
 
@@ -31,7 +32,7 @@ func _init() -> void:
 		if only != "" and kind != only:
 			continue
 		var r := _fight(kind, level)
-		print("%-17s suoi colpi a segno %3d | colpi del mostro su di lui %3d | radici: preso %d (raggiunto %d), schivate %d" % [
+		print("%-17s suoi colpi a segno %3d | colpi del mostro su di lui %3d | a distanza: preso %d (raggiunto %d), schivate %d" % [
 			kind, r["hit"], r["taken"], r["rooted"], r["reached"], r["dodged"]])
 	quit()
 
@@ -118,10 +119,11 @@ func _fight(kind: String, level: String) -> Dictionary:
 			k.apply_input(go.x, go.y, false, false, a_seq, d_seq)
 			if OS.get_environment("TRACCIA") != "" and round_i == 0 and int(t * 60) % 6 == 0 and t < 12.0:
 				print("%5.2f %-5s k %-8s m %-8s %-8s gap %4d plan %s far %.1f cd %.1f" % [t, phase, FighterSim.State.keys()[k.state], FighterSim.State.keys()[m.state], m.attack, int(absf(dx) - k.reach_on("affondo", m)), brain._plan, brain._far_t, brain._ranged_cd])
-			var was_rooted := k.state == FighterSim.State.ROOTED
+			var was_rooted := k.state == FighterSim.State.ROOTED or k.state == FighterSim.State.HAUNTED
 			var step_events := sim.step(DT)
-			if was_rooted and k.state != FighterSim.State.ROOTED and m.attack != "" and m.attack != "radici":
+			if was_rooted and k.state != FighterSim.State.ROOTED and k.state != FighterSim.State.HAUNTED and m.attack != "" and not m.is_ranged():
 				res["reached"] += 1   # let go by its blow: it got to him in time
+			_after_mud -= DT
 			for e: Dictionary in step_events:
 				var by_k := int(e.get("attacker", 0)) == 1
 				match str(e["type"]):
@@ -130,10 +132,15 @@ func _fight(kind: String, level: String) -> Dictionary:
 							res["hit"] += 1
 						else:
 							res["taken"] += 1
-					"rooted":
+							if _after_mud > 0.0:
+								res["reached"] += 1   # its blow while he was down in its mud
+								_after_mud = 0.0
+					"rooted", "haunted", "mudded", "slipped":
 						res["rooted"] += 1
+						if e["type"] == "mudded" or e["type"] == "slipped":
+							_after_mud = FighterSim.SLIP_TIME + 0.5
 					"dodge":
-						if not by_k and m.attack == "radici":
+						if not by_k and m.is_ranged():
 							res["dodged"] += 1
 			t += DT
 	return res

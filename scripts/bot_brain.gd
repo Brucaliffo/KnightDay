@@ -359,13 +359,17 @@ func _monster_tactics(cmd: Dictionary, me: Dictionary, other: Dictionary, dist: 
 	var hurt := float(me.get("hp", 100.0)) / maxf(float(me.get("max_hp", 100.0)), 1.0)
 	var o_tired := float(other.get("stamina", 100.0)) < 25.0
 	_plan_t -= delta
+	# He is down in the mud (FighterSim.SLIPPED): it goes for him, to strike as he gets up.
+	if o_state == FighterSim.State.SLIPPED and _plan != "commit":
+		_plan = "commit"
+		_plan_t = maxf(_plan_t, FighterSim.SLIP_TIME + 0.8)
 	if _ranged(me, other, hit_dist, hurt, delta):
 		cmd["special"] = true
 		cmd["move"] = Vector2.ZERO
-		# Then it walks up to him while the roots hold him, and strikes (which lets him go).
+		# Then it walks up to him while the roots hold him (or he is down in its mud), and strikes.
 		_plan = "commit"
 		var r: Dictionary = profile["ranged"]
-		_plan_t = float(r.get("windup", 1.5)) + float(r.get("recover", 1.0)) + float(r.get("hold", 2.0))
+		_plan_t = float(r.get("windup", 1.5)) + float(r.get("recover", 1.0)) + float(r.get("hold", 1.5))
 		_attack_cd = 0.0
 		return cmd
 	# Openings: a knight that just swung, reels or is out of breath gets it now.
@@ -419,8 +423,8 @@ func _monster_tactics(cmd: Dictionary, me: Dictionary, other: Dictionary, dist: 
 			mv.x = 0.0
 		if _plan != "commit":
 			mv.y = 0.0
-	if str(me.get("attack", "")) == "radici" and my_state != FighterSim.State.IDLE:
-		mv = Vector2.ZERO   # raising its roots: planted
+	if str(me.get("attack", "")) == str(profile.get("ranged", {}).get("kind", "-")) and my_state != FighterSim.State.IDLE:
+		mv = Vector2.ZERO   # raising its roots, drawing back its clod: planted
 	elif my_state == FighterSim.State.WINDUP or my_state == FighterSim.State.CHARGE:
 		# Drawing the blow: keep on him, so stepping back is not enough to make it miss.
 		mv = Vector2(dir if hit_dist > 30.0 else 0.0, signf(dz) if absf(dz) > 6.0 else 0.0)
@@ -477,8 +481,8 @@ func _ranged(me: Dictionary, other: Dictionary, hit_dist: float, hurt: float, de
 	_far_t = _far_t + delta if hit_dist > FighterSim.REACH + FAR_GAP else 0.0
 	var o_state := int(other["state"])
 	if int(me["state"]) != FighterSim.State.IDLE or _ranged_cd > 0.0 \
-			or float(me.get("stamina", 0.0)) < float(FighterSim.ATTACKS["radici"]["cost"]) \
-			or o_state == FighterSim.State.ROOTED or o_state == FighterSim.State.DOWNED \
+			or float(me.get("stamina", 0.0)) < float(FighterSim.ATTACKS[str(profile["ranged"].get("kind", "radici"))]["cost"]) \
+			or o_state == FighterSim.State.ROOTED or o_state == FighterSim.State.HAUNTED or o_state == FighterSim.State.SLIPPED or o_state == FighterSim.State.DOWNED \
 			or o_state == FighterSim.State.EXECUTED or o_state == FighterSim.State.DEAD:
 		return false
 	var run := _struck_t < STRUCK_TIME and hit_dist > FighterSim.REACH + RUN_GAP

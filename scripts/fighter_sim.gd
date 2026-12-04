@@ -5,7 +5,7 @@ const Monsters = preload("res://scripts/monsters.gd")
 ## The arena is a floor seen from the side: x is left/right, z is depth (0 = back, Z_MAX = front).
 
 enum State { IDLE, WINDUP, ACTIVE, RECOVER, BLOCK, DODGE, STAGGER, HIT, DEAD, CHARGE,
-	DOWNED, EXECUTING, EXECUTED, DRINK, ROOTED }
+	DOWNED, EXECUTING, EXECUTED, DRINK, ROOTED, SLIPPED, HAUNTED }
 
 const MAX_HP := 100.0
 const MAX_STAMINA := 100.0
@@ -112,6 +112,12 @@ const ATTACKS := {
 	"radici": {"windup": 1.5, "active": 0.2, "recover": 1.0, "reach": 0.0, "depth": 0.0,
 		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
 		"parryable": false, "breaks_guard": false},
+	"spettri": {"windup": 1.7, "active": 0.2, "recover": 0.7, "reach": 0.0, "depth": 0.0,
+		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
+		"parryable": false, "breaks_guard": false},
+	"zolla": {"windup": 1.0, "active": 0.1, "recover": 0.9, "reach": 0.0, "depth": 0.0,
+		"damage": 10.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
+		"parryable": false, "breaks_guard": false},
 }
 # A weapon whose clip for a blow is a different move: the mace's "spallata" is a swing of the mace
 # ("Sbilanciato!"), drawn as far out as a cut, not a shove with the shield.
@@ -137,12 +143,37 @@ const THROWN_TIME := 2.7            # his "sbalzato" clip: flying, on his back, 
 ## it starts while he is held keeps him held until it lands (ArenaSim._release_roots).
 ## The ground stirs this long before they come up (the "rumble" event).
 const ROOT_WARN := 0.4
+## The slime's clod (monsters.gd "ranged" "zolla", docs/design/attacchi-a-distanza.md): MUD_LOCK
+## before it throws it takes its aim, the spot where the nearest knight in front of it stands then
+## (the "mud_aim" event: the cue, shown on the ground), and throws there: the clod flies MUD_FLIGHT and
+## lands (ArenaSim._fly_mud). Whoever stands where it lands (MUD_RX along the floor, MUD_RZ in depth)
+## and is not dodging takes its damage, through a guard, and slips (SLIPPED: down for SLIP_TIME). Hit
+## or miss, the mud stays there in a puddle MUD_LIFE seconds: a knight who steps into one slips too
+## (ArenaSim._slip_knights; the monsters wade through it).
+const MUD_LOCK := 0.45
+const MUD_FLIGHT := 0.6
+const MUD_RANGE := 1100.0
+const MUD_RX := 75.0
+const MUD_RZ := 30.0
+const MUD_LIFE := 20.0
+const SLIP_TIME := 1.6
+const SLIP_SLIDE := 300.0           # floor units/s he slides on in the way he was going
+## The fallen knight's spectres (monsters.gd "ranged" "spettri", docs/design/attacchi-a-distanza.md):
+## it plants its sword and calls; HAUNT_WARN before, the spectres come out of the sword and fly to every
+## knight in front of it (the "haunt_warn" event: the cue to dodge), then they circle his body,
+## at any distance, through a guard: only a dodge then saves him. Caught, he is HAUNTED: he struggles
+## on the spot (no walking, guard, blow or dodge) and loses HAUNT_DPS a second, for the profile's
+## "hold" or until the fallen knight's blow has struck him (or missed), as the roots
+## (ArenaSim._release_roots); it walks up to him meanwhile.
+const HAUNT_DPS := 4.0
+const HAUNT_WARN := 0.8             # they come out of its planted sword this long before they are on him
+const SWORD_OUT := 1.1              # ...from its blade on the ground: this many times its half-width in front
 ## The basic overhead cut, used as "typical reach" by the bot and tests.
 const REACH: float = 105.0
 const DEPTH_REACH: float = 24.0
 
 ## Stable integer ids for the network snapshot.
-const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata", "radici"]
+const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata", "radici", "zolla", "spettri"]
 
 var id: int = 0
 var display_name: String = ""
@@ -159,6 +190,7 @@ var speed_mult: float = 1.0        # walking speed, times a knight's
 var body: float = BODY_RADIUS      # half-width on the floor (monsters are bigger)
 var slow: float = 1.0              # wind-up and recovery, times a knight's (monsters)
 var entering: bool = false         # walking in from the back of the arena (lair waves)
+var enter_x: float = NAN            # ...or from a side, to this x (a level 1 swarm: game.gd _next_swarm)
 var fixed: bool = false            # never moves (monsters.gd "fixed": the dragon)
 var gust: Array = []               # its shove is a beat of its wings: [reach, windup, active, recover] (monsters.gd "gust")
 var thrown := false                 # a knight: blown back by the wings (STAGGER for THROWN_TIME), his own clip
@@ -168,6 +200,8 @@ var ranged: Dictionary = {}        # a monster's blow from afar (monsters.gd "ra
 var rumbled := false               # ...the ground under the knights has stirred (ArenaSim "rumble")
 var rooted_by: int = 0             # a knight ROOTED: the monster whose roots hold him
 var root_for: float = 0.0          # ...for at most this long
+var mud_at := Vector2(NAN, NAN)    # a monster's clod: where it will land (x, z; set MUD_LOCK before it throws)
+var in_mud := false                # a knight: standing in a puddle already (he slips stepping into one)
 var weapon: String = ""           # a knight's weapon: picks his clips (sprite_knight_view.gd)
 var potions: int = 0               # healing potions he brought (the map's inventory)
 var regen: float = 1.0             # stamina regeneration, times normal (vigour potion)
@@ -269,7 +303,7 @@ func enter(s: State) -> void:
 	state_t = 0.0
 	stagger_for = STAGGER_TIME
 	thrown = false
-	if s != State.ROOTED:
+	if s != State.ROOTED and s != State.HAUNTED:
 		rooted_by = 0
 	if s != State.BLOCK:
 		guard_stun = 0.0
@@ -385,12 +419,17 @@ func attack_data() -> Dictionary:
 		d["recover"] = float(gust[3])
 		d["lunge"] = 0.0
 		d["cost"] = 0.0
-	elif attack == "radici" and not ranged.is_empty():
+	elif is_ranged() and not ranged.is_empty():
 		d = d.duplicate()   # its own times, not stretched by its slowness: the clip is cut for them
-		d["roots"] = true
+		d[{"radici": "roots", "zolla": "mud", "spettri": "haunt"}.get(attack, "roots")] = true
 		for k in ["windup", "active", "recover"]:
 			d[k] = float(ranged.get(k, d[k]))
 	return d
+
+
+## Is the blow under way its blow from afar (monsters.gd "ranged": roots, clod)?
+func is_ranged() -> bool:
+	return attack != "" and attack == str(ranged.get("kind", ""))
 
 
 ## Is a knight this far from it (along the floor) where its flames fall?
@@ -420,6 +459,7 @@ func reset_for_round(p_x: float, p_z: float) -> void:
 	_drink_buffer = 0.0
 	_special_buffer = 0.0
 	hit_this_swing.clear()
+	in_mud = false
 	enter(State.IDLE)
 
 
@@ -443,6 +483,7 @@ func _start_attack(kind: String) -> bool:
 	_attack_buffer = 0.0
 	hit_this_swing.clear()
 	rumbled = false
+	mud_at = Vector2(NAN, NAN)
 	state = State.WINDUP
 	state_t = 0.0
 	attack = kind
@@ -468,9 +509,16 @@ func _tell_tired() -> void:
 func tick(delta: float, bounds: Rect2) -> void:
 	if entering:
 		state_t += delta
-		z = move_toward(z, ENTRY_END_Z, ENTRY_SPEED * speed_mult * delta)
-		if z >= ENTRY_END_Z:
+		var arrived := false
+		if is_nan(enter_x):
+			z = move_toward(z, ENTRY_END_Z, ENTRY_SPEED * speed_mult * delta)
+			arrived = z >= ENTRY_END_Z
+		else:
+			x = move_toward(x, enter_x, ENTRY_SPEED * speed_mult * delta)
+			arrived = x == enter_x
+		if arrived:
 			entering = false
+			enter_x = NAN
 			_attack_buffer = 0.0   # presses made on the way in do not count
 			_dodge_buffer = 0.0
 		return
@@ -499,7 +547,8 @@ func tick(delta: float, bounds: Rect2) -> void:
 	var block_pressed := _block_fresh and in_block
 	_block_fresh = false
 	_attack_buffer = maxf(0.0, _attack_buffer - delta)
-	var locked := state == State.HIT or state == State.STAGGER or state == State.ROOTED or guard_stun > 0.0
+	var locked := state == State.HIT or state == State.STAGGER or state == State.ROOTED or state == State.SLIPPED or state == State.HAUNTED \
+		or guard_stun > 0.0
 	_dodge_buffer = maxf(0.0, _dodge_buffer - delta * (LOCKED_DRAIN if locked else 1.0))
 	_drink_buffer = maxf(0.0, _drink_buffer - delta)
 	_special_buffer = maxf(0.0, _special_buffer - delta)
@@ -507,7 +556,7 @@ func tick(delta: float, bounds: Rect2) -> void:
 
 	# Raising the guard calls off a blow still being drawn back (or its follow-through): the
 	# stamina it cost is gone, but the hit coming in is blocked. Not once it lands (ACTIVE).
-	if block_pressed and stamina >= GUARD_MIN and attack != "spallata" and attack != "radici" \
+	if block_pressed and stamina >= GUARD_MIN and attack != "spallata" and not is_ranged() \
 			and (state == State.WINDUP or state == State.CHARGE or state == State.RECOVER):
 		_attack_buffer = 0.0
 		enter(State.BLOCK)
@@ -586,6 +635,13 @@ func tick(delta: float, bounds: Rect2) -> void:
 			knock_v = 0.0
 			if state_t >= root_for:
 				enter(State.IDLE)
+		State.HAUNTED:   # the spectres round him (ArenaSim._haunt_knights hurts him)
+			knock_v = 0.0
+			if state_t >= root_for:
+				enter(State.IDLE)
+		State.SLIPPED:   # down in the mud, sliding on (knock_v), then up again
+			if state_t >= SLIP_TIME:
+				enter(State.IDLE)
 		State.DRINK:
 			if state_t >= DRINK_TIME:
 				hp = minf(max_hp, hp + DRINK_HEAL)
@@ -613,8 +669,8 @@ func tick(delta: float, bounds: Rect2) -> void:
 				v.y = in_move.y * MONSTER_AIM
 				# A monster lunges into its blow: stepping back is not enough to make it miss.
 				v.x = in_move.x * maxf(WINDUP_SPEED, WALK_SPEED * speed_mult * MONSTER_STEP)
-			if attack == "radici":
-				v = Vector2.ZERO   # planted, its arms raised over the ground
+			if is_ranged():
+				v = Vector2.ZERO   # planted: its arms raised over the ground, the clod drawn back
 		State.DRINK:
 			v = in_move * DRINK_SPEED
 		State.ACTIVE:

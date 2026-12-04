@@ -24,6 +24,8 @@ const ArenaAir = preload("res://scripts/arena_air.gd")
 const WeatherFX = preload("res://scripts/weather_fx.gd")
 const WeatherSound = preload("res://scripts/weather_sound.gd")
 const Effects = preload("res://scripts/effects.gd")
+const ArenaMud = preload("res://scripts/arena_mud.gd")
+const ArenaSpirits = preload("res://scripts/arena_spirits.gd")
 const Hud = preload("res://scripts/hud.gd")
 const BotBrain = preload("res://scripts/bot_brain.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -90,6 +92,8 @@ var _drip_t: float = 0.0
 var _cold := false                # snow on the mountains where this fight is: breaths smoke (WeatherFX)
 var _breath_at: Dictionary = {}   # fighter id -> when he breathes out next
 var _effects: Effects = null
+var _mud: ArenaMud = null
+var _spirits: ArenaSpirits = null
 var _hud: Hud = null
 var _camera: Camera2D = null
 
@@ -143,6 +147,14 @@ func _build_visuals(location: String) -> void:
 	grass.setup(location, _world, _floor, arena.ground_paint)
 	_effects = Effects.new()
 	_field.add_child(_effects)
+	_mud = ArenaMud.new()   # the slime's clods and their puddles: on the floor, under the knights
+	_mud.name = "Mud"
+	_field.add_child(_mud)
+	_field.move_child(_mud, _floor.get_index() + 1)
+	_spirits = ArenaSpirits.new()   # the fallen knight's spectres round a knight: behind him and in front
+	_spirits.name = "Spirits"
+	_field.add_child(_spirits)
+	_field.move_child(_spirits, _world.get_index())
 	_effects.floor_layer = _floor
 	if where != "":   # the weather's layers in front of the knights (the forest's fog on the ground)
 		var air_front := ArenaAir.new()
@@ -272,7 +284,7 @@ const SURROUND_Z := [100.0, 100.0, 30.0]
 const SURROUND_GAP := 340.0
 ## "Get ready": every map fight opens with this countdown, everybody standing still in guard
 ## while the arena comes up. Then the monsters walk up and strike once in reach.
-const COUNTDOWN := 5.0
+const COUNTDOWN := 3.0
 ## The film before the guardian's fight (the knight sets the four Seals in the Observatory's door and
 ## the Testimone comes out): the countdown waits for it. Skippable, and shown once per game: a knight
 ## who tries again goes straight to the countdown (the client asks the server to cut the wait).
@@ -344,6 +356,15 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	# from the same side (two at once, one on each side, was too much for a beginner).
 	var surround := first.size() >= 2 and first.all(func(x: Dictionary) -> bool: return int(x.get("level", 2)) >= 2)
 	var n_monsters := 0
+	# A lair's swarm: nobody on the floor at first, the knight in the middle (_next_swarm).
+	var swarm := entries.any(func(x: Dictionary) -> bool: return int(x.get("swarm", 0)) > 0)
+	if swarm:
+		m["swarm"] = true
+		m["on_floor"] = int(entries.filter(func(x: Dictionary) -> bool: return int(x.get("swarm", 0)) > 0)[0]["swarm"])
+		# Seen from further back (match_begin), the floor reaches as near the screen's edges as
+		# the usual one does: ARENA_MIN from the left edge, at this size.
+		var reach := (640.0 - ArenaSim.ARENA_MIN) / SWARM_ZOOM
+		sim.bounds = Rect2(640.0 - reach, ArenaSim.Z_MIN, 2.0 * reach, ArenaSim.Z_MAX - ArenaSim.Z_MIN)
 	for e: Dictionary in entries:
 		names[int(e["id"])] = str(e["name"])
 		if int(e.get("wave", 0)) > 0:
@@ -363,7 +384,7 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 			f.x = clampf(f.x, ArenaSim.ARENA_MIN, ArenaSim.ARENA_MAX)
 			f.facing = 1 if f.x < SURROUNDED_KNIGHT.x else -1
 			n_monsters += 1
-		elif surround:
+		elif surround or swarm:
 			f.x = SURROUNDED_KNIGHT.x
 			f.z = SURROUNDED_KNIGHT.y
 		elif not first.is_empty():
@@ -385,7 +406,7 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	var go: String = (omens["go"] as Array).pick_random()
 	for h: int in m["humans"]:
 		match_begin.rpc_id(h, mid, location, names, sim.hold_until, ready, go, music_for(entries), intro,
-			str(Settings.get_value("difficolta")))   # the host's: on "difficile" nobody sees the bars
+			str(Settings.get_value("difficolta")), SWARM_ZOOM if swarm else 1.0)   # the host's: on "difficile" nobody sees the bars
 
 
 ## A monster too big for the stage (monsters.gd "fixed": the dragon) stands where its "at" says,
@@ -417,10 +438,16 @@ const ZOOM_PIN := Vector2(980.0, 272.0)   # this point of the floor is drawn at 
 func _zoom_for(kind: String) -> void:
 	if _field == null or _zoomed:
 		return
-	var k := float(Monsters.info(kind).get("zoom", 1.0))
+	_zoom_to(float(Monsters.info(kind).get("zoom", 1.0)), ZOOM_PIN)
+
+
+## The floor and the fighters drawn k times as big, the point pin of the floor at the screen's centre.
+func _zoom_to(k: float, pin: Vector2) -> void:
+	if _field == null or _zoomed:
+		return
 	_zoomed = true
 	_field.scale = Vector2(k, k)
-	_field.position = ArenaView.VIEW * 0.5 - ZOOM_PIN * k
+	_field.position = ArenaView.VIEW * 0.5 - pin * k
 	if _camera != null:
 		_camera.position = ArenaView.VIEW * 0.5
 
@@ -580,6 +607,61 @@ func _next_wave(mid: int, m: Dictionary, delta: float) -> void:
 	_log("fight %d: next monster comes in (%d left)" % [mid, reserve.size()])
 
 
+## A lair's swarm (WorldSim.is_swarm): once the countdown is over its monsters walk in from the
+## left and right edges of the floor, a few at a time, one behind the other; the next few come a
+## few seconds later (sooner if none is left standing), never more standing at once than the
+## lair's level allows (WorldSim.SWARM: 3, 2, 1; the arena holds 4 fighters).
+const SWARM_ZOOM := 0.8          # the swarm is seen from further back: all drawn this big (as the dragon's fight)
+const SWARM_PIN_Y := 309.0        # ...the floor kept where it is painted (its middle row stays put)
+const SWARM_EVERY := [3.0, 6.0]   # seconds between one group and the next, drawn each time
+const SWARM_CLEARED := 1.2        # ...or this long once the floor is clear
+const SWARM_IN := 70.0            # where they stop on coming in, this far inside the edge of the floor...
+const SWARM_DEPTH := 140.0        # ...this much further for each one behind on the same side
+const SWARM_OUT := 400.0          # they start this far outside it (off screen)...
+const SWARM_FILE := 200.0         # ...one behind the other, this far apart: they come out one at a time
+const SWARM_Z := [100.0, 30.0, 150.0]
+## How a group comes out: -1 a monster from the left, 1 from the right.
+const SWARM_GROUPS := [[-1], [1], [-1, 1], [-1, -1], [1, 1], [-1, 1, 1], [-1, -1, 1]]
+
+func _next_swarm(mid: int, m: Dictionary, delta: float) -> void:
+	var sim: ArenaSim = m["sim"]
+	var reserve: Array = m["reserve"]
+	if reserve.is_empty() or sim.finished or sim.time < sim.hold_until:
+		return   # alone on the floor through the countdown: they come out at the cry
+	var standing := 0
+	for f: FighterSim in sim.fighters.values():
+		if not f.kind.is_empty() and f.is_alive():
+			standing += 1
+	if standing == 0:
+		m["next_in"] = minf(float(m["next_in"]), SWARM_CLEARED)
+	m["next_in"] = float(m["next_in"]) - delta
+	var room := mini(int(m["on_floor"]) - standing, reserve.size())
+	if float(m["next_in"]) > 0.0 or room <= 0:
+		return
+	# The fallen make room (the arena holds MAX_FIGHTERS, and the top bars only the living).
+	for f: FighterSim in sim.fighters.values():
+		if not f.kind.is_empty() and not f.is_alive():
+			sim.remove_fighter(f.id)
+	var fits: Array = SWARM_GROUPS.filter(func(g: Array) -> bool: return g.size() <= room)
+	var group: Array = fits.pick_random()
+	var on_side := {-1: 0, 1: 0}
+	for side: int in group:
+		if reserve.is_empty() or not sim.has_free_slot():
+			break
+		var f := _add_entry(mid, m, reserve.pop_front())
+		var k: int = on_side[side]
+		on_side[side] = k + 1
+		var edge: float = sim.bounds.position.x if side < 0 else sim.bounds.end.x
+		f.enter_x = edge - side * (SWARM_IN + k * SWARM_DEPTH)
+		f.x = edge + side * (SWARM_OUT + k * SWARM_FILE)
+		f.z = SWARM_Z[(k + (0 if side < 0 else 1)) % SWARM_Z.size()]
+		f.entering = true
+		f.facing = -side
+	m["next_in"] = randf_range(SWARM_EVERY[0], SWARM_EVERY[1])
+	sim.reserve = reserve.size()
+	_log("fight %d: %d monsters come in (%d left)" % [mid, group.size(), reserve.size()])
+
+
 ## A peer left: drop his knight (the fight then ends against him).
 func server_remove_peer(id: int) -> void:
 	var mid: int = _peer_match.get(id, 0)
@@ -633,7 +715,10 @@ func _step_matches(delta: float) -> void:
 					var mv: Vector2 = cmd["move"]
 					f.apply_input(mv.x, mv.y, cmd["block"], cmd["held"], b["a"], b["d"], 0, int(b.get("s", 0)))
 					f.parry_ok = bool(cmd.get("parry", false))
-		_next_wave(mid, m, delta)
+		if m.has("swarm"):
+			_next_swarm(mid, m, delta)
+		else:
+			_next_wave(mid, m, delta)
 		var events := sim.step(delta)
 		var humans: Array = m["humans"]
 		if not events.is_empty():
@@ -674,12 +759,15 @@ func submit_input(move: Vector2, block: bool, held: bool, attack_seq: int, dodge
 
 @rpc("authority", "call_local", "reliable")
 func match_begin(mid: int, location: String, names: Dictionary, countdown: float = 0.0,
-		ready: String = "", go: String = "", music: String = "", intro: String = "", level: String = "") -> void:
+		ready: String = "", go: String = "", music: String = "", intro: String = "", level: String = "",
+		zoom: float = 1.0) -> void:
 	_clear_visuals()
 	Music.want("scontro", music)
 	current_match = mid
 	roster = names
 	_build_visuals(location)
+	if zoom < 1.0:   # a lair's swarm: seen from further back, on a wider floor
+		_zoom_to(zoom, Vector2(640.0, SWARM_PIN_Y))
 	# Counted from now, once the arena is built (the server started it a moment ago).
 	_countdown_end = _now() + countdown if countdown > 0.0 else 0.0
 	if not ready.is_empty():
@@ -972,6 +1060,10 @@ func _process(delta: float) -> void:
 			view.display_name = roster.get(id, "?")
 			view.apply(frame[id], delta)
 			_last_seen[id] = frame[id]
+		if _spirits != null:
+			_spirits.filmed = _views.keys().filter(func(id: int) -> bool:
+				return _views[id] is SpriteKnightView and _views[id].films_haunt())
+			_spirits.show_frame(frame, delta)
 		# The fallen taken off the field go on playing their fall to its last frame, and lie there.
 		for c: Array in _corpses:
 			if is_instance_valid(c[0]):
@@ -1281,6 +1373,10 @@ func _on_event(e: Dictionary) -> void:
 	var atk: String = e.get("attack", "")
 	var heavy := atk == "pesante"
 	_sound_for(type, _views.get(int(e.get("attacker", 0))), target, heavy)
+	if _mud != null:
+		_mud.on_event(e)
+	if _spirits != null:
+		_spirits.on_event(e)
 	if e.get("fire", false) and (type == "hit" or type == "downed"):
 		# The dragon's flames: no blood, the knight smokes and sparks.
 		if target != null:
@@ -1402,6 +1498,20 @@ func _on_event(e: Dictionary) -> void:
 			_effects.sparks(Vector2(x, ground - 6.0), 16, ROOT_EARTH)
 			_effects.sparks(Vector2(x, ground - 6.0), 8, Color("8a5a2e"))
 			_feedback(0.3, 0.0)
+		"mud_aim":   # the slime takes aim with its clod: where it will land is shown (ArenaMud), the cue to move
+			_feedback(0.2, 0.0)
+		"mudded":   # its clod got him: he slips in the mud it leaves (ArenaMud draws the splash)
+			if target != null:
+				target.sound("colpito")
+			_feedback(0.55, 0.06)
+		"slipped":   # he stepped into a puddle
+			_feedback(0.35, 0.0)
+		"haunt_warn":   # the fallen knight calls: the ground stirs pale under him (the cue to dodge)
+			_effects.sparks(Vector2(x, ground - 6.0), 14, Color("b9c3c9"))
+			_feedback(0.3, 0.0)
+		"haunted":   # the spectres are on him (ArenaSpirits draws them circling him)
+			_effects.sparks(body, 20, Color("cfd8de"))
+			_feedback(0.55, 0.06)
 		"rooted":   # caught: the roots burst out round his legs (drawn by his view while he is held)
 			_effects.sparks(Vector2(x, ground - 10.0), 26, ROOT_EARTH)
 			_effects.sparks(Vector2(x, ground - 40.0), 10, Color("8a5a2e"))

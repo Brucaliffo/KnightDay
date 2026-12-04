@@ -78,6 +78,11 @@ const SPEED := 180.0              # map units per second
 const STONE_SLOW := 0.93          # each Seal you carry slows you a little (pursuers can catch you)
 const ROOM_TOWN := 10             # a tavern room in a village...
 const ROOM_CASTLE := 30           # ...and in someone else's castle (your own is free)
+## A lair's swarm (game.gd _next_swarm), by level: [fewest, most, most standing at once].
+const SWARM := {1: [6, 10, 3], 2: [3, 7, 2], 3: [1, 3, 1]}
+## ...each with this share of its life, by level: level 1's go down quickly (there are many),
+## level 2's a little sooner, level 3's (LAIR3_HP over it) only just.
+const SWARM_HP := {1: 0.5, 2: 0.8, 3: 0.9}
 const LAIR3_HP := 2.5              # the lone monster of a level 3 lair: life, damage, stamina times these
 const LAIR3_POWER := 1.25
 const LAIR3_STAMINA := 1.5
@@ -1768,22 +1773,41 @@ func _move_seal(zone: String, to: Array) -> void:
 	to.append(zone)
 
 
-## How a lair's monsters come: [how many at once, how many waves]. Level 1: two together,
-## one on each side of the knight. Level 2 and 3: one at a time, and when it falls the next
-## comes in from the back of the arena (2 or 3 in all). At most 3 monsters per lair (the
-## arena holds 4 fighters, the dead included).
+## How a lair's monsters come when it is set to a count (debug, the tour): [how many at once,
+## how many waves], each wave from the back of the arena when the last has fallen. Otherwise
+## a lair sends a swarm (is_swarm, swarm_size): its monsters walk in from the sides, a few at
+## a time (game.gd _next_swarm).
 static func lair_lineup(l: Dictionary) -> Array:
 	var lv := int(l["level"])
-	# Level 1: two monsters, then two more. Level 2: three, one at a time. Level 3: a single,
-	# much stronger one (LAIR3_*).
-	var together := int(l.get("together", 2 if lv == 1 else 1))
-	var waves := int(l.get("waves", {1: 2, 2: 3}.get(lv, 1)))
+	var together := int(l.get("together", 1))
+	var waves := int(l.get("waves", {2: 3}.get(lv, 1)))
 	return [together, waves]
 
 
+## A lair with no count of its own: its monsters swarm in from the sides.
+static func is_swarm(l: Dictionary) -> bool:
+	return not l.has("together")
+
+
+## How many come in a swarm, within the lair level's SWARM range: drawn for that fight (the same
+## every time it is asked with the same salt; fight_entries keeps a random one for each fight).
+static func swarm_size(fid: int, l: Dictionary, salt: int = 0) -> int:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([fid, int(l["id"]), salt, "sciame"])
+	var range: Array = SWARM[clampi(int(l["level"]), 1, 3)]
+	return r.randi_range(int(range[0]), int(range[1]))
+
+
+## The most of a swarm standing at once, for a lair level.
+static func swarm_on_floor(level: int) -> int:
+	return int(SWARM[clampi(level, 1, 3)][2])
+
+
 ## Monster id inside the arena for a lair fight (negative, so it never clashes with a peer id).
+## Up to MONSTER_IDS a lair (a swarm brings up to 10, WorldSim.SWARM).
+const MONSTER_IDS := 16
 static func monster_id(lair_id: int, n: int = 0) -> int:
-	return -1000 - lair_id * 4 - n
+	return -1000 - lair_id * MONSTER_IDS - n
 
 
 ## Who fights in an arena, with their arena stats.
@@ -1835,18 +1859,27 @@ func fight_entries(fid: int) -> Array:
 	if f.get("kind", "") == "lair":
 		var l: Dictionary = lairs[int(f["lair"])]
 		var lv := int(l["level"])
-		var lineup := lair_lineup(l)
+		var swarm := is_swarm(l)
+		if swarm and not f.has("salt"):
+			f["salt"] = randi()   # a new count every fight, not the same for the first fight of each game
+		var lineup := [1, swarm_size(fid, l, int(f.get("salt", 0)))] if swarm else lair_lineup(l)
 		var kind := Monsters.for_lair(str(l["zone"]), lv)
 		var boss := lv >= 3
 		var ms := Monsters.stamina_of(Monsters.stat(kind, Monsters.STA)) * (LAIR3_STAMINA if boss else 1.0)
+		var hp := Monsters.hp_of(Monsters.stat(kind, Monsters.HP)) * (LAIR3_HP if boss else 1.0) \
+			* (float(SWARM_HP[clampi(lv, 1, 3)]) if swarm else 1.0)
 		var n := 0
 		for wave in lineup[1]:
 			for i in lineup[0]:
-				out.append({"id": monster_id(int(l["id"]), n), "name": "%s (liv. %d)" % [l["monster"], lv],
-					"color": 4, "max_hp": Monsters.hp_of(Monsters.stat(kind, Monsters.HP)) * (LAIR3_HP if boss else 1.0),
+				var e := {"id": monster_id(int(l["id"]), n), "name": "%s (liv. %d)" % [l["monster"], lv],
+					"color": 4, "max_hp": hp,
 					"power": Monsters.power_of(Monsters.stat(kind, Monsters.DMG)) * (LAIR3_POWER if boss else 1.0),
 					"max_stamina": ms, "regen": ms / Monsters.KNIGHT_STAMINA, "bot": true,
-					"kind": kind, "wave": wave, "level": lv})
+					"kind": kind, "wave": wave, "level": lv}
+				if swarm:
+					e["wave"] = 1        # nobody on the floor at first: they all walk in (game.gd)
+					e["swarm"] = swarm_on_floor(lv)   # how many of them may stand at once
+				out.append(e)
 				n += 1
 	return out
 

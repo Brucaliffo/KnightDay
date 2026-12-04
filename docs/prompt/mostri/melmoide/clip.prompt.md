@@ -71,3 +71,13 @@ tela è cresciuta). Rifatto con `tools/finish_24fps.py`.
 ```json
 {"hit": 100, "blood": [[22, 333.0, 145.0, 40], [32, 300.0, 170.0, 60], [44, 292.0, 175.0, 70], [56, 301.0, 190.0, 90], [66, 300.0, 185.0, 70], [76, 282.0, 160.0, 100], [88, 282.0, 160.0, 90], [96, 240.0, 135.0, 160], [100, 233.0, 130.0, 220], [112, 233.0, 130.0, 120]], "gush": [[22, 36, 333.0, 145.0], [36, 56, 292.0, 175.0], [56, 76, 301.0, 190.0], [76, 96, 282.0, 160.0], [96, 106, 233.0, 130.0]], "prey": [400.0, 431.0, 20, 40]}
 ```
+
+## Il lancio della zolla (`distanza`, 4 dicembre 2026)
+
+`kling-video-v4_0_flash`, 3 secondi, 720p (18 crediti), `first_image`: `inizio_16x9.png`, film `distanza.mp4`.
+Nella clip il mostro si gira di fronte prima del lancio e il fango schizza fino al bordo: lo si è tenuto così.
+
+`The slime creature rears back, gathering itself, then violently thrusts its right arm forward toward the right side of the frame, fingers splayed like claws, gobs of mud and slime spraying off the arm. It holds the arm outstretched for a brief moment, then pulls it back and settles into exactly its starting pose. Fixed camera, no camera movement, full body always in frame, solid green background unchanged, no new objects.`
+
+Esportazione (poi il fango al bordo e sul pavimento si toglie con `tools/melmoide_distanza_bordi.py`):
+`video_to_sprites.py art_src/mostri/melmoide/distanza.mp4 --name distanza --out assets/characters/monsters/melmoide --start 0 --end 2.58 --hit 15`

@@ -64,3 +64,20 @@ tela è cresciuta). Rifatto con `tools/finish_24fps.py`.
 ```json
 {"hit": 116, "prey": [381.5, 411.5, 144, 146], "remains": [[206.5, 395.0, 597, 75]]}
 ```
+
+## Volo: gli spettri del cavaliere caduto
+
+Non è una clip dello spettro nemico: sono gli spettri che escono dalla spada del cavaliere caduto e girano intorno al
+cavaliere (`scripts/arena_spirits.gd`). Senza falce, lunghi e stesi in avanti.
+
+Immagine di partenza fatta dall'utente con OpenAI (`volo.png`), a partire da `spettro.png`, con questo prompt:
+
+`Use the attached image as the reference for the character: the same ghostly wraith, with the same hooded head, the same pale grey tattered shroud, the same long bony hands and the same painted dark-fantasy style and colours. Change only the pose and the weapon: it holds NO weapon, no sickle, nothing in its hands. Side view, facing right. Its body is long and stretched horizontally forward, flying towards the right like a gust of wind: the hooded head leads, both long bony arms reach far forward with clawed open fingers, and the torso and the tattered shroud stream far back behind it, thinning into long ragged tails. It has no legs. It is about twice as long as it is tall. The wraith is fully opaque, not transparent, with no glow, no smoke, no mist and no particles around it. The whole body is in frame with some space all around it. Background: flat solid saturated bright green #00FF00 everywhere, no ground, no shadows, no gradient. Landscape 16:9.`
+
+`volo_inizio.png`: `volo.png` centrato su 1280×720, largo il 78%. Clip `volo.mp4`: `image_to_video`,
+`kling-video-v4_0_flash`, 3 secondi, 720p, `first_image` (18 crediti):
+
+`Side view of the same ghostly wraith from the reference image, its long body stretched horizontally, always facing right, with no weapon. It flies in place towards the right as if pushed by a strong wind: the long body undulates gently like a serpent of cloth, the hooded skull head leads with its mouth open in a silent scream, the long bony arms reach forward and the clawed fingers slowly flex and grasp, the tattered ragged tails of the shroud whip and ripple continuously behind it. The body does not move across the frame and does not turn towards the camera. Seamless loop, ending in the starting pose. The wraith is fully opaque and keeps the same pale grey colour and the same size. The creature is completely alone: nothing enters the frame, no smoke, no mist, no particles, no glow. Static camera, whole body always in frame, no camera movement, no zoom. Flat solid saturated bright green #00FF00 background, no ground, no shadows. Smooth continuous motion, crisp, little motion blur. Sounds of the creature only, a hollow wailing wind and flapping cloth, no music.`
+
+Esportazione: `tools/video_to_sprites.py art_src/mostri/spettro/volo.mp4 --name volo --out assets/characters/monsters/spettro --fps 12 --start 0 --end 2.92 --ref-first`
+(36 fotogrammi; a 2.96 s il video torna quasi uguale al primo, il giro si chiude).

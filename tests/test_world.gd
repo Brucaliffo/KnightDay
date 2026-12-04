@@ -576,15 +576,25 @@ func _lair_win_and_loot() -> void:
 	var start := ev.filter(func(e: Dictionary) -> bool: return e["type"] == "fight_start")
 	_check(start.size() == 1 and start[0]["kind"] == "lair", "interact at a lair starts a fight")
 	var entries := w.fight_entries(start[0]["fight"])
-	var lineup := WorldSim.lair_lineup(l)
+	var lineup := [1, w.fight_entries(start[0]["fight"]).size() - 1] if WorldSim.is_swarm(l) else WorldSim.lair_lineup(l)
 	_check(entries.size() == 1 + int(lineup[0]) * int(lineup[1]) and bool(entries[1]["bot"]) and int(entries[1]["id"]) < 0, "the monsters join as bots")
 	var ids := {}
 	for e: Dictionary in entries:
 		ids[e["id"]] = true
 	_check(ids.size() == entries.size(), "every monster has its own id")
-	_check(WorldSim.lair_lineup({"level": 1}) == [2, 2], "level 1: two monsters, then two more")
-	_check(WorldSim.lair_lineup({"level": 2}) == [1, 3], "level 2: three, one at a time")
-	_check(WorldSim.lair_lineup({"level": 3}) == [1, 1], "level 3: a single monster")
+	_check(WorldSim.is_swarm({"level": 1}) and WorldSim.is_swarm({"level": 3}) and not WorldSim.is_swarm({"level": 1, "together": 2}),
+		"every lair sends a swarm (unless set to a count)")
+	_check(w.fight_entries(start[0]["fight"]).size() == entries.size(), "the same swarm each time the fight is asked")
+	for lv in [1, 2, 3]:
+		var sizes := {}
+		for fid in 200:
+			sizes[WorldSim.swarm_size(fid, {"id": 3, "level": lv})] = true
+		var want: Array = WorldSim.SWARM[lv]
+		_check(sizes.keys().min() == int(want[0]) and sizes.keys().max() == int(want[1])
+			and WorldSim.swarm_size(7, {"id": 3, "level": lv}) == WorldSim.swarm_size(7, {"id": 3, "level": lv}),
+			"level %d: a swarm of %d to %d, at most %d standing" % [lv, want[0], want[1], WorldSim.swarm_on_floor(lv)])
+	_check(WorldSim.lair_lineup({"level": 2}) == [1, 3], "set to no count, level 2: three waves of one")
+	_check(WorldSim.lair_lineup({"level": 3}) == [1, 1], "set to no count, level 3: a single monster")
 	var w3 := WorldSim.new(3)
 	var hero := w3.add_player(30, "C")
 	var l3: Dictionary = w3.lairs.filter(func(x: Dictionary) -> bool: return int(x["level"]) == 3)[0]
@@ -594,9 +604,9 @@ func _lair_win_and_loot() -> void:
 	var f3: int = ev3.filter(func(e: Dictionary) -> bool: return e["type"] == "fight_start")[0]["fight"]
 	var boss: Dictionary = w3.fight_entries(f3)[1]
 	var bk := str(boss["kind"])
-	_check(w3.fight_entries(f3).size() == 2 and is_equal_approx(float(boss["max_hp"]), Monsters.hp_of(Monsters.stat(bk, Monsters.HP)) * WorldSim.LAIR3_HP)
+	_check(w3.fight_entries(f3).size() >= 2 and w3.fight_entries(f3).size() <= 4 and is_equal_approx(float(boss["max_hp"]), Monsters.hp_of(Monsters.stat(bk, Monsters.HP)) * WorldSim.LAIR3_HP * float(WorldSim.SWARM_HP[3]))
 		and is_equal_approx(float(boss["power"]), Monsters.power_of(Monsters.stat(bk, Monsters.DMG)) * WorldSim.LAIR3_POWER),
-		"the lone level 3 monster is much stronger (%.0f life)" % float(boss["max_hp"]))
+		"a level 3 lair's monsters (one to three) are much stronger (%.0f life)" % float(boss["max_hp"]))
 	w.end_fight(start[0]["fight"], 10)
 	var took := w.finish_loot(10, {"items": [{"item": "cura", "x": 3, "y": 3}], "gold": 130})
 	_check((took["items"] as Array) == ["cura"] and int(took["gold"]) == 75, "budget 100: one potion (25) and 75 gold")
@@ -977,7 +987,8 @@ func _potions_in_fights() -> void:
 	var mon: Dictionary = w.fight_entries(fid)[1]
 	var mk := str(mon["kind"])
 	var b3 := int(l["level"]) >= 3   # the lone level 3 monster is boosted (checked below)
-	_check(is_equal_approx(float(mon["max_hp"]), Monsters.hp_of(Monsters.stat(mk, Monsters.HP)) * (WorldSim.LAIR3_HP if b3 else 1.0)) \
+	var hp_x := (WorldSim.LAIR3_HP if b3 else 1.0) * (float(WorldSim.SWARM_HP[int(l["level"])]) if WorldSim.is_swarm(l) else 1.0)   # a swarm's: less
+	_check(is_equal_approx(float(mon["max_hp"]), Monsters.hp_of(Monsters.stat(mk, Monsters.HP)) * hp_x) \
 			and is_equal_approx(float(mon["power"]), Monsters.power_of(Monsters.stat(mk, Monsters.DMG)) * (WorldSim.LAIR3_POWER if b3 else 1.0)) \
 			and is_equal_approx(float(mon["max_stamina"]), Monsters.stamina_of(Monsters.stat(mk, Monsters.STA)) * (WorldSim.LAIR3_STAMINA if b3 else 1.0)),
 		"a monster's arena stats come from its points")

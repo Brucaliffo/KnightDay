@@ -61,3 +61,11 @@ tela è cresciuta). Rifatto con `tools/finish_24fps.py`.
 ```json
 {"hit": 112, "blood": [[34, 470.0, 249.41180000000003, 120], [38, 480.0, 254.41180000000003, 80]], "gush": [[38, 72, 470.0, 266.4118]], "prey": [395.0, 425.0, 144, 146], "remains": [[255.0, 349.4118, 552, 98], [60.0, 414.4118, 195, 33]]}
 ```
+
+## Pianta la spada e chiama gli spettri (`distanza`, 4 dicembre 2026)
+
+Stessi INIZIO e FINE, 18 crediti, film `distanza.mp4`. Azione:
+`It raises the greatsword high with both hands and drives the point straight down into the floor line just in front of its feet; it leans over the planted sword with both hands on the hilt, head bowed, as if calling the dead, holds that pose for a moment, then pulls the sword free and returns to the starting stance. Feet stay planted.`
+Nella clip la spada resta distesa davanti a lui, con la punta a terra, invece che dritta.
+
+Esportazione: `video_to_sprites.py art_src/mostri/cavaliere_caduto/distanza.mp4 --name distanza --out assets/characters/monsters/cavaliere_caduto --start 0 --end 2.75 --hit 26`

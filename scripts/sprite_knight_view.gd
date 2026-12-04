@@ -64,6 +64,14 @@ const BURN_CLIP := "bruciato"
 ## Held by the horned one's roots (FighterSim.ROOTED): they come up and bind him, then he strains in
 ## them (loop_from). Decoded as a fight with a monster that roots starts (prefetch_roots).
 const ROOT_CLIP := "radici"
+## Haunted by the fallen knight's spectres (FighterSim.HAUNTED): he flails at them, the spectres in the
+## film with him (art_src/knight/robusto/spettri.mp4), looping. The two-handed set only: the others
+## flail with their own cuts, the spectres drawn round them (scripts/arena_spirits.gd). Decoded as a
+## fight with a monster that has a ranged blow starts (prefetch_roots).
+const HAUNT_CLIP := "spettri"
+const HAUNT_FROM := 9   # its first and last frames he stands in guard: he flails from here to there,
+                        # (each set's anim.json "flail_from", "flail_to"), twice over the spectres' hold
+const HAUNT_ROUNDS := 2
 const UPLOADS_PER_FRAME := 6       # finisher textures made per frame while the knight kneels
 const CROP_PAD := 8                 # transparent margin kept round a cropped frame (filtering, mipmaps, rim)
 const KNEEL_INTRO_TIME := 0.7      # the drop to the knees is played this fast, then the sway loops
@@ -88,6 +96,8 @@ var _film_on := false               # a knight: his "esecuzione" is his film wit
 var _own_finish: Dictionary = {}    # and his own blow, for anyone else
 var _exec_back := 0.0               # a knight: how long he steps to his film's distance first (the server's)
 var thrown := false                  # a knight: blown back by the dragon's wings (his clip "sbalzato")
+const HAUNT_SWING := 0.5              # haunted: one flailing swing at the spectres this long
+const SLIP_FROM := 12                 # slipped in the mud: "sbalzato" from where he comes down
 var _anims: Dictionary = {}        # the set this view draws (the knight's, or a monster's)
 var monster: String = ""           # monster type, "" for a knight
 var _height_px: float = KNIGHT_PX
@@ -161,7 +171,7 @@ func set_weapon(weapon: String) -> void:
 	# Burning (BURN_CLIP): the one-handed sets share one film, unarmed (knight_spada's), never the
 	# two-handed sword's.
 	# So are the roots (ROOT_CLIP): with his shield, as in knight_spada's.
-	for clip: String in [BURN_CLIP, ROOT_CLIP]:
+	for clip: String in [BURN_CLIP, ROOT_CLIP, HAUNT_CLIP]:
 		if own.has(clip):
 			continue
 		_anims.erase(clip)
@@ -290,7 +300,7 @@ static func _start_load(base_dir: String, draw_px: float, urgent := true, only :
 		var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base + "anim.json"))
 		if name == "guardia":
 			stored = float(meta.get("px", STORED_PX))
-		if only.is_empty() and (name.begins_with(FILM) or name == BURN_CLIP or name == ROOT_CLIP or not base_dir.begins_with(KNIGHT_ROOT) and name in LAZY_CLIPS):
+		if only.is_empty() and (name.begins_with(FILM) or name == BURN_CLIP or name == ROOT_CLIP or name == HAUNT_CLIP or not base_dir.begins_with(KNIGHT_ROOT) and name in LAZY_CLIPS):
 			clips.append([name, meta, -1, name])
 			continue
 		clips.append([name, meta, paths.size(), name])
@@ -383,8 +393,26 @@ func prefetch_finish() -> void:
 ## A fight with a monster that roots (monsters.gd "ranged"): his film of being bound decodes now,
 ## it may come at any moment. Called every frame of such a fight; nothing once it is decoded.
 func prefetch_roots() -> void:
-	if monster.is_empty() and _anims.has(ROOT_CLIP):
-		_prefetch(_anims[ROOT_CLIP])
+	if not monster.is_empty():
+		return
+	for clip: String in [ROOT_CLIP, HAUNT_CLIP]:
+		if _anims.has(clip):
+			_prefetch(_anims[clip])
+
+
+## How long the spectres hold a knight (monsters.gd "ranged" "hold" of the one that sends them): his
+## film is played HAUNT_ROUNDS times over it, slowed or sped to fit.
+static func _haunt_hold() -> float:
+	for id: String in Monsters.TYPES:
+		var r: Dictionary = Monsters.TYPES[id].get("ranged", {})
+		if str(r.get("kind", "")) == "spettri":
+			return maxf(float(r.get("hold", 3.5)), 0.5)
+	return 3.5
+
+
+## His own film of the spectres round him (HAUNT_CLIP): the drawn ones keep off him.
+func films_haunt() -> bool:
+	return monster.is_empty() and _anims.has(HAUNT_CLIP)
 
 
 func _prefetch(a: Dictionary) -> void:
@@ -729,6 +757,7 @@ func _once_then_loop(a: Dictionary, t: float) -> int:
 func _show_frame() -> void:
 	var bob := 0.0
 	var tilt := 0.0
+	var turned := false   # haunted: swinging at a spectre behind him
 	if _frozen and state == FighterSim.State.DEAD and anim_t >= EXEC_FALL_DELAY \
 			and _anims.has("crollo_decapitato"):
 		# Beheaded: after a beat on his knees the headless body collapses (head already erased
@@ -824,6 +853,33 @@ func _show_frame() -> void:
 					_anim = _anim_named(["ferito", "guardia"])
 					var lf = _anim["meta"].get("loop_from")
 					_idx = int(lf) if lf != null else int(_anim["meta"]["frames"]) - 1
+			FighterSim.State.SLIPPED when _anims.has("sbalzato"):
+				# Slipped in the slime's mud: down on his back and up again (the wings' clip from
+				# where he comes down, over SLIP_TIME).
+				_anim = _anims["sbalzato"]
+				var n := int(_anim["meta"]["frames"])
+				var from := mini(SLIP_FROM, n - 1)
+				_idx = mini(from + int(anim_t / FighterSim.SLIP_TIME * float(n - from)), n - 1)
+			FighterSim.State.SLIPPED:
+				_anim = _anim_named(["colpito", "guardia"])
+				_idx = int(int(_anim["meta"]["frames"]) * 0.35)
+				tilt = -0.5 * sin(clampf(anim_t / FighterSim.SLIP_TIME, 0.0, 1.0) * PI)
+			FighterSim.State.HAUNTED when films_haunt():
+				_anim = _anims[HAUNT_CLIP]
+				# Every other round mirrored: he turns on the ones behind him.
+				var n := int(_anim["meta"]["frames"])
+				var from := mini(int(_anim["meta"].get("flail_from", HAUNT_FROM)), n - 1)
+				var to := clampi(int(_anim["meta"].get("flail_to", n - 1)), from, n - 1)
+				_idx = from + posmod(int(anim_t / _haunt_hold() * HAUNT_ROUNDS * float(to - from + 1)), to - from + 1)
+			FighterSim.State.HAUNTED:
+				# The fallen knight's spectres circle him: he flails at them, a cut, a backhand,
+				# turning round to the one behind (HAUNT_SWING a swing), shaking.
+				var i := int(anim_t / HAUNT_SWING)
+				_anim = _anim_named(["fendente" if i % 2 == 0 else "rovescio", "colpito", "guardia"])
+				var n := int(_anim["meta"]["frames"])
+				_idx = mini(int(fmod(anim_t, HAUNT_SWING) / HAUNT_SWING * float(n)), n - 1)
+				turned = i % 3 == 1
+				tilt = sin(_time * 19.0) * 0.03
 			FighterSim.State.ROOTED when _anims.has(ROOT_CLIP):
 				# Bound once, then straining in the roots (its loop_from).
 				_anim = _anims[ROOT_CLIP]
@@ -867,6 +923,7 @@ func _show_frame() -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("set_grade", SET_GRADE if _anim.get("grade", false) else Vector3.ONE)
 	_sprite.position = Vector2(-_shift, bob) * (_stored_px / STORED_PX)   # shift is in 300 px units
 	_flip.rotation = tilt * facing if state == FighterSim.State.DEAD else tilt
+	_flip.scale.x = -facing if turned else facing
 	SceneLight.apply(_sprite.material as ShaderMaterial, _scene_light, facing, RIM_PX)
 	var floor_col: Color = _scene_light.get("floor", Color(0, 0, 0))
 	(_sprite.material as ShaderMaterial).set_shader_parameter("earth_col", Vector3(floor_col.r, floor_col.g, floor_col.b))

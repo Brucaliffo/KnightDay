@@ -43,6 +43,10 @@ var hold_until: float = 0.0
 ## The walkable floor. A fixed monster standing past the right edge (the dragon) widens it to
 ## where it stands (game.gd): bodies keep the knights out of it.
 var bounds: Rect2 = BOUNDS
+## The slime's clods in flight (FighterSim "zolla"): {by, x0, z0, x, z, t}; and the puddles they left
+## on the floor: {x, z, until} (an arena time).
+var clods: Array = []
+var puddles: Array = []
 
 
 static func floor_y(z: float) -> float:
@@ -100,6 +104,7 @@ func step(delta: float) -> Array:
 	_update_facing(list)
 	_start_executions(list, events)
 	_release_roots()   # before the knights' clocks run: a blow on its way keeps him held
+	_haunt_knights(delta, events)
 	var was_downed := {}
 	for f: FighterSim in list:
 		was_downed[f.id] = f.state == FighterSim.State.DOWNED
@@ -118,6 +123,8 @@ func step(delta: float) -> Array:
 	for a: FighterSim in list:
 		if a.state == FighterSim.State.ACTIVE:
 			_resolve_swing(a, list, events)
+	_fly_mud(list, delta, events)
+	_slip_knights(list, events)
 	_separate(list, delta)
 	_update_round(list, events)
 	return events
@@ -299,6 +306,9 @@ func _event(type: String, a: FighterSim, b: FighterSim) -> Dictionary:
 
 func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 	var atk := a.attack_data()
+	if atk.has("mud"):
+		_throw_mud(a, events)
+		return
 	for b: FighterSim in list:
 		if b == a or a.ally(b) or not b.can_be_hit() or a.hit_this_swing.has(b.id):
 			continue
@@ -309,7 +319,7 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 		if atk.has("gust"):
 			_resolve_gust(a, b, atk, events)
 			continue
-		if atk.has("roots"):
+		if atk.has("roots") or atk.has("haunt"):
 			_resolve_roots(a, b, events)
 			continue
 		if absf(dx) > a.reach_on(a.attack, b) or dx * a.facing < -8.0:
@@ -353,7 +363,7 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 		# A lethal blow does not kill a knight outright: he drops to his knees, open to an
 		# execution. A monster just dies (it has its own death clip, and no head to take).
 		var dies := killed and not b.kind.is_empty()
-		var rooting := b.attack == "radici" and b.state == FighterSim.State.WINDUP
+		var rooting := b.is_ranged() and b.state == FighterSim.State.WINDUP
 		if rooting and not killed:
 			b.knock_v = 0.0   # raising its roots: it takes the blow and goes on (FighterSim.ROOT_WARN)
 		else:
@@ -420,6 +430,7 @@ func _resolve_gust(a: FighterSim, b: FighterSim, atk: Dictionary, events: Array)
 
 ## The horned one's roots (FighterSim "radici"): they come up under every knight in front of it, at
 ## any distance and depth, through a guard; a dodge at that moment saves him. Caught, he is ROOTED.
+## The fallen knight's spectres (FighterSim "spettri") alike: caught, he is HAUNTED.
 func _resolve_roots(a: FighterSim, b: FighterSim, events: Array) -> void:
 	if not b.kind.is_empty() or (b.x - a.x) * a.facing < -8.0:
 		return
@@ -427,25 +438,133 @@ func _resolve_roots(a: FighterSim, b: FighterSim, events: Array) -> void:
 	if b.state == FighterSim.State.DODGE and b.state_t < FighterSim.DODGE_IFRAMES:
 		events.append(_event("dodge", a, b))
 		return
-	b.enter(FighterSim.State.ROOTED)
+	var haunt := a.attack == "spettri"
+	b.enter(FighterSim.State.HAUNTED if haunt else FighterSim.State.ROOTED)
 	b.rooted_by = a.id
 	b.root_for = float(a.ranged.get("hold", 2.0))
 	b.knock_v = 0.0
-	events.append(_event("rooted", a, b))
+	events.append(_event("haunted" if haunt else "rooted", a, b))
+
+
+## The slime throws its clod (FighterSim "zolla") at the spot it aimed at (mud_at), once a throw.
+func _throw_mud(a: FighterSim, events: Array) -> void:
+	if a.hit_this_swing.has(0):
+		return
+	a.hit_this_swing.append(0)
+	var to := a.mud_at
+	if is_nan(to.x):
+		to = Vector2(a.x + a.facing * 400.0, a.z)
+	var c := {"by": a.id, "x0": a.x + a.facing * a.body * 0.7, "z0": a.z, "x": to.x, "z": to.y, "t": 0.0}
+	clods.append(c)
+	events.append({"type": "mud_throw", "attacker": a.id, "x": c["x0"], "z": c["z0"], "dir": a.facing,
+		"to_x": to.x, "to_z": to.y, "flight": FighterSim.MUD_FLIGHT})
+
+
+## Is this spot in a puddle (or where a clod lands) at x, z?
+static func in_splash(px: float, pz: float, x: float, z: float) -> bool:
+	var dx := (x - px) / FighterSim.MUD_RX
+	var dz := (z - pz) / FighterSim.MUD_RZ
+	return dx * dx + dz * dz <= 1.0
+
+
+## Clods in flight land (MUD_FLIGHT after the throw): whoever stands there, not dodging, takes its
+## damage through a guard and slips; a puddle stays there MUD_LIFE. Old puddles dry up.
+func _fly_mud(list: Array, delta: float, events: Array) -> void:
+	for c: Dictionary in clods.duplicate():
+		c["t"] = float(c["t"]) + delta
+		if float(c["t"]) < FighterSim.MUD_FLIGHT:
+			continue
+		clods.erase(c)
+		var a: FighterSim = fighters.get(int(c["by"]))
+		var x := float(c["x"])
+		var z := float(c["z"])
+		for b: FighterSim in list:
+			if not b.kind.is_empty() or not b.can_be_hit() or not in_splash(x, z, b.x, b.z):
+				continue
+			b.in_mud = true   # where he stands now: he does not slip again before he steps out
+			if b.state == FighterSim.State.DODGE and b.state_t < FighterSim.DODGE_IFRAMES:
+				if a != null:
+					events.append(_event("dodge", a, b))
+				continue
+			var power := a.power if a != null else 1.0
+			b.hp = maxf(0.0, b.hp - float(FighterSim.ATTACKS["zolla"]["damage"]) * power)
+			b.knock_v = 0.0
+			var who := {"type": "", "attacker": int(c["by"]), "target": b.id, "x": b.x, "z": b.z,
+				"dir": b.facing, "attack": "zolla", "hp": b.hp}
+			if b.hp <= 0.0:
+				b.enter(FighterSim.State.DOWNED)
+				who["type"] = "downed"
+			else:
+				b.enter(FighterSim.State.SLIPPED)
+				who["type"] = "mudded"
+			events.append(who)
+		puddles.append({"x": x, "z": z, "until": time + FighterSim.MUD_LIFE})
+		events.append({"type": "mud_land", "attacker": int(c["by"]), "x": x, "z": z, "life": FighterSim.MUD_LIFE})
+	for p: Dictionary in puddles.duplicate():
+		if time >= float(p["until"]):
+			puddles.erase(p)
+
+
+## A knight stepping into a puddle slips (he slides on the way he was going); standing in one he
+## does not again until he has stepped out. The monsters wade through.
+func _slip_knights(list: Array, events: Array) -> void:
+	for b: FighterSim in list:
+		if not b.kind.is_empty():
+			continue
+		var inside := false
+		for p: Dictionary in puddles:
+			if in_splash(float(p["x"]), float(p["z"]), b.x, b.z):
+				inside = true
+				break
+		if inside and not b.in_mud and b.can_be_hit() and b.state != FighterSim.State.SLIPPED \
+				and b.state != FighterSim.State.ROOTED and b.state != FighterSim.State.HAUNTED and b.state != FighterSim.State.EXECUTING:
+			var going := b.dodge_vec.x * 1.5 if b.state == FighterSim.State.DODGE else b.in_move.x
+			b.enter(FighterSim.State.SLIPPED)
+			b.knock_v = clampf(going, -1.5, 1.5) * FighterSim.SLIP_SLIDE
+			events.append({"type": "slipped", "target": b.id, "x": b.x, "z": b.z, "dir": b.facing})
+		b.in_mud = inside
 
 
 ## The ground stirs under the knights a moment before the roots come up (FighterSim.ROOT_WARN): the
-## cue to dodge, shown where each of them stands.
+## cue to dodge, shown where each of them stands. The clod takes its aim (MUD_LOCK before it is
+## thrown): where the nearest knight in front of it stands, shown on the ground there ("mud_aim").
 func _rumble_roots(list: Array, events: Array) -> void:
 	for a: FighterSim in list:
-		if a.state != FighterSim.State.WINDUP or a.attack != "radici" or a.rumbled:
+		if a.state != FighterSim.State.WINDUP or not a.is_ranged() or a.rumbled:
 			continue
-		if a.state_t < float(a.attack_data()["windup"]) - FighterSim.ROOT_WARN:
+		if a.attack == "zolla":
+			if a.state_t < float(a.attack_data()["windup"]) - FighterSim.MUD_LOCK:
+				continue
+			a.rumbled = true
+			var aim: FighterSim = null
+			for b: FighterSim in list:
+				if b.kind.is_empty() and b.can_be_hit() and (b.x - a.x) * a.facing >= -8.0 \
+						and (aim == null or absf(b.x - a.x) < absf(aim.x - a.x)):
+					aim = b
+			var to := Vector2(a.x + a.facing * 400.0, a.z)
+			if aim != null:
+				var reach := clampf(absf(aim.x - a.x), a.body, FighterSim.MUD_RANGE)
+				to = Vector2(a.x + a.facing * reach, aim.z)
+			a.mud_at = to
+			var e := _event("mud_aim", a, aim if aim != null else a)
+			e["x"] = to.x
+			e["z"] = to.y
+			e["flight"] = float(a.attack_data()["windup"]) - a.state_t + FighterSim.MUD_FLIGHT
+			events.append(e)
+			continue
+		var haunt := a.attack == "spettri"
+		var lands_in := float(a.attack_data()["windup"]) - a.state_t
+		if lands_in > (FighterSim.HAUNT_WARN if haunt else FighterSim.ROOT_WARN):
 			continue
 		a.rumbled = true
 		for b: FighterSim in list:
 			if b.kind.is_empty() and b.can_be_hit() and (b.x - a.x) * a.facing >= -8.0:
-				events.append(_event("rumble", a, b))
+				var e := _event("haunt_warn" if haunt else "rumble", a, b)
+				if haunt:   # they leave its planted sword and fly to him, there as they rise round him
+					e["from_x"] = a.x + a.facing * a.body * FighterSim.SWORD_OUT
+					e["from_z"] = a.z
+					e["flight"] = lands_in
+				events.append(e)
 
 
 ## Roots hold him until the monster that raised them has struck at him: a blow it winds up or charges
@@ -454,18 +573,32 @@ func _rumble_roots(list: Array, events: Array) -> void:
 ## if the monster dies, is gone or finishes someone; FighterSim lets go after root_for anyway.
 func _release_roots() -> void:
 	for b: FighterSim in fighters.values():
-		if b.state != FighterSim.State.ROOTED:
+		if b.state != FighterSim.State.ROOTED and b.state != FighterSim.State.HAUNTED:
 			continue
 		var m: FighterSim = fighters.get(b.rooted_by)
 		if m == null or not m.is_alive() or m.state == FighterSim.State.EXECUTING:
 			b.enter(FighterSim.State.IDLE)
 			continue
-		if m.attack == "" or m.attack == "radici":
+		if m.attack == "" or m.is_ranged():
 			continue
 		if m.state == FighterSim.State.WINDUP or m.state == FighterSim.State.CHARGE or m.state == FighterSim.State.ACTIVE:
 			b.root_for = maxf(b.root_for, b.state_t + ROOT_STRIKE_HOLD)
 		elif m.state == FighterSim.State.RECOVER:
 			b.enter(FighterSim.State.IDLE)
+
+
+## The spectres circling a HAUNTED knight hurt him (FighterSim.HAUNT_DPS); he may go down to his knees.
+func _haunt_knights(delta: float, events: Array) -> void:
+	for b: FighterSim in fighters.values():
+		if b.state != FighterSim.State.HAUNTED:
+			continue
+		var m: FighterSim = fighters.get(b.rooted_by)
+		b.hp = maxf(0.0, b.hp - FighterSim.HAUNT_DPS * (m.power if m != null else 1.0) * delta)
+		if b.hp <= 0.0:
+			b.enter(FighterSim.State.DOWNED)
+			var e := {"type": "downed", "attacker": b.rooted_by, "target": b.id, "x": b.x, "z": b.z,
+				"dir": b.facing, "attack": "spettri", "hp": 0.0}
+			events.append(e)
 
 
 ## A blow the monster is making keeps the roots on him this much longer each step, until it lands.
@@ -512,6 +645,8 @@ func _separate(list: Array, delta: float) -> void:
 
 func _reset_round() -> void:
 	_round_over_at = -1.0
+	clods.clear()
+	puddles.clear()
 	var i := 0
 	for f: FighterSim in fighters.values():
 		var s: Vector2 = SPAWN[i % SPAWN.size()]   # by order, as add_fighter

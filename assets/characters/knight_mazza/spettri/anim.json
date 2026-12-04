@@ -1,0 +1,20 @@
+{
+ "name": "spettri",
+ "frames": 36,
+ "fps": 12.0,
+ "size": [
+  477,
+  326
+ ],
+ "anchor": [
+  181.0542,
+  322.791
+ ],
+ "hit": 18,
+ "loop_from": null,
+ "source": "spettri.mp4",
+ "start": 0.0,
+ "end": 2.92,
+ "flail_from": 5,
+ "flail_to": 32
+}

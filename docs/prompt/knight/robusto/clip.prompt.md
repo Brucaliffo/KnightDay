@@ -161,3 +161,30 @@ Crediti Kling per il set: 396 (12 clip 228, 3 rifacimenti 54, crollo 24, due fin
 - Nel gioco (`scripts/world_view.gd`, `_pose_armed`): 49 fotogrammi in `DRAW_TIME` (1,3 s), sul posto, girato
   verso la tana o l'avversario, poi guardia; il server apre l'arena dopo (`world.gd`, `_drawing`). Caricata a metà
   dimensione (`CLIP_LOD`). I combattimenti non la caricano (`SpriteKnightView.MAP_CLIPS`).
+
+## Spettri: preso dagli spettri del cavaliere caduto (18 crediti)
+
+`first_image` = `spettri_inizio_16x9.png`: `inizio_16x9.png` con tre spettri in volo (`assets/characters/monsters/spettro/volo/000.png`,
+larghi 420 px) montati sopra: alle gambe e alla testa davanti a lui verso sinistra, al busto dietro di lui verso destra.
+
+`Side view of the same robust armored knight from the reference image, always facing right, gripping the long sword with both hands, with the same three long pale grey ghostly wraiths around him. The three wraiths keep circling around his body without stopping, each at its own height, one around his legs, one around his chest, one around his head: they fly head first, passing in front of him and behind him, their ragged shroud tails streaming. The knight stays on the same spot and struggles in panic trying to drive them off: he swings the sword wildly left and right at them, twists his body, ducks his head, swats with his free hand, stumbles but does not fall. Seamless loop, ending in the starting pose. The wraiths keep the same shape, size and pale grey colour, fully opaque, never turning into smoke. No other characters, no blood, no mist, no particles, no glow. Static camera, whole bodies always in frame, no camera movement, no zoom. Flat solid saturated bright green #00FF00 background, no ground, no shadows. Smooth continuous motion, crisp, little motion blur. Sounds: hollow wailing, armor clanking, the knight's panting, no music.`
+
+Esito: lui si dimena bene; gli spettri Kling li rimpicciolisce e li stacca da lui, tenuti così.
+Esportazione: `tools/video_to_sprites.py art_src/knight/robusto/spettri.mp4 --name spettri --fps 12 --start 0 --end 2.625
+--place 515,671,0.4854 --clean-edge` (32 fotogrammi in ciclo: a 2,67 s torna vicino al primo; `--place` = punto tra i
+piedi di `inizio_16x9.png` e 300 px / 618 di altezza, perché gli spettri sul primo fotogramma falserebbero la misura).
+Solo la spada a due mani: gli altri set si dimenano coi loro colpi e gli spettri disegnati intorno.
+
+### Spettri con le armi a una mano (18 crediti l'una)
+
+`first_image` = `art_src/armi/<spada_scudo|ascia|mazza>/spettri_inizio_16x9.png`: `<arma>.png` (2:3) portata a 1280×720 col
+cavaliere alto 618 px e il punto tra i piedi a (515, 671), come `inizio_16x9.png`, e gli stessi tre spettri sopra. Stesso
+prompt della spada a due mani, con l'arma della clip (`holding an arming sword | a battle axe | a flanged iron mace in the
+right hand and a heater shield painted plain off-white (blank, no emblem) strapped on the left arm`) e `he swings the
+<sword|axe|mace> wildly left and right at them and shoves at them with the shield`. Clip `art_src/armi/<arma>/spettri.mp4`.
+
+Esportazione: `video_to_sprites.py art_src/armi/<arma>/spettri.mp4 --name spettri --out assets/characters/knight_<spada|ascia|mazza>
+--fps 12 --start 0 --end 2.92 --place 515,671,0.4854 --clean-edge` (36 fotogrammi; a 3 s il video torna al primo), poi in
+`anim.json` `"flail_from"` e `"flail_to"`: il tratto in cui si dimena, senza la guardia ferma all'inizio e alla fine
+(spada a due mani 10-31, spada 6-28, ascia 8-26, mazza 5-32: dove il cavaliere si muove più di 10 nella differenza tra
+fotogrammi). Nel gioco quel tratto fa due giri esatti nel tempo in cui gli spettri lo tengono (3,5 s), rallentato o accelerato quanto serve, senza specchiarlo. Nell'ascia Kling lascia qualche scia rossa sui colpi.

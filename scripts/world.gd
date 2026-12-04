@@ -132,7 +132,9 @@ func start_server(p_dedicated: bool, p_name: String, p_seed: int = 0, p_mode: St
 	if not dedicated:
 		_build_view()
 		_server_add(1, p_name, Profile.id())
-		if shooting >= 0 and saved.is_empty():   # filming the trailer: full gear from the start
+		# Filming the trailer: full gear from the start. Also on a resumed game in a --fight test run
+		# (never saved): to try a fight with a given weapon.
+		if shooting >= 0 and (saved.is_empty() or not debug_fights.is_empty()):
 			sim.shooting_kit(1, shooting, shooting_weapon)
 			sim.debug_seal = shooting_seal
 			_log("riprese: kit completo (%s), %d Sigilli" % [shooting_weapon, shooting])

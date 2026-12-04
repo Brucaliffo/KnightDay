@@ -1,0 +1,18 @@
+{
+ "name": "distanza",
+ "frames": 31,
+ "fps": 12,
+ "size": [
+  786,
+  462
+ ],
+ "anchor": [
+  225.57094908233947,
+  428.84210526315786
+ ],
+ "hit": 15,
+ "loop_from": null,
+ "source": "distanza.mp4",
+ "start": 0.0,
+ "end": 2.58
+}

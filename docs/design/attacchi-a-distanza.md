@@ -1,6 +1,8 @@
 # Gli attacchi a distanza dei mostri di livello 3
 
-Stato: **il cornuto è fatto** (le radici, nel codice e provato); gli altri sono ancora una proposta. Riguarda i quattro mostri soli delle tane di livello 3
+Stato: **il cornuto è fatto** (le radici, nel codice e provato); **il melmoide è fatto** (la zolla di
+fango); **il cavaliere caduto è nel codice** (gli spettri, da provare in gioco); gli altri sono ancora
+una proposta. Riguarda i quattro mostri soli delle tane di livello 3
 (`melmoide`, `cavaliere_caduto`, `cornuto`, `guardiano`) e il Testimone dell'Osservatorio.
 
 ## Il problema
@@ -34,7 +36,7 @@ Regole comuni:
   "rabbia", come il Testimone e il drago) un po' più spesso.
 - **Si vede arrivare.** Ogni colpo ha una posa di carica e un suono riconoscibili. È difficile, ma mai a
   sorpresa: si muore per un errore, non per sfortuna.
-- **Si evita con una schivata al momento giusto** (quando il colpo arriva: radici, artiglio, spettri).
+- **Si evita con una schivata al momento giusto** (quando il colpo arriva: radici, zolla, spettri).
   La guardia non lo ferma. Schivare troppo presto non serve.
 - **Costa fiato al mostro** (come il colpo forte): chi l'ha evitato ha qualche istante per avvicinarsi lui,
   alle sue condizioni.
@@ -66,16 +68,39 @@ cornuto non arrivava mai in tempo a colpire (0 volte su 8 scontri): è lento e p
 braccia. Con 3 s arriva. Da quando le radici lo lasciano solo dopo il colpo, ogni volta che lo
 prendono il colpo arriva (Facile 4 su 4, Medio 1 su 1, Difficile 7 su 7 in 8 scontri; prima 0).
 
-### Melmoide: l'artiglio
+### Melmoide: la zolla di fango
 
-Allunga di colpo un artiglio di melma lungo la corsia (la profondità) del cavaliere: se lo prende **lo
-aggancia e lo tira fino davanti a sé**, già a portata del suo colpo.
+(Deciso il 4 dicembre 2026 al posto dell'artiglio che trascinava, che non agganciava bene.) Lancia una
+zolla di fango dove sta il cavaliere: **se lo prende scivola e cade**, e il fango resta a terra.
 
-- Preso: piccolo danno, trascinato fino al melmoide, un attimo stordito all'arrivo. Il melmoide carica il
-  colpo mentre lo tira: chi arriva deve parare o schivare subito.
-- Si evita: cambiando corsia (in profondità) prima che parta, oppure schivandolo quando arriva. Parare non
-  serve: l'artiglio prende anche chi ha la guardia alzata.
-- Cosa insegna: muoversi in profondità, la terza dimensione che oggi quasi non si usa.
+- Preso: un po' di danno, scivola e resta a terra un momento; il melmoide intanto gli va incontro.
+- Mancato o preso, **la zolla lascia una pozza per 20 secondi**: chi ci mette piede scivola (senza
+  danno). I mostri ci camminano sopra.
+- Si evita: spostandosi dal punto mirato dopo l'avviso, oppure schivando quando atterra. Parare non serve.
+- Cosa insegna: guardare dove si mettono i piedi; l'arena si riempie di fango e scappare diventa più
+  difficile.
+
+Com'è nel codice (`scripts/monsters.gd` "ranged" "zolla", `FighterSim` "zolla" e stato `SLIPPED`,
+`ArenaSim._throw_mud`, `_fly_mud` e `_slip_knights`, `BotBrain._ranged`). Lo usa con le stesse regole
+delle radici. Il gesto dura 1 s, poi 0,9 s per tornare in guardia, e costa 30 di fiato. 0,45 s prima del
+lancio prende la mira: il punto dove sta in quel momento il cavaliere più vicino davanti a lui (evento
+`mud_aim`, a terra si vede l'ombra della pozza). La zolla vola 0,6 s, fino a 1100 di distanza. Prende chi
+è a meno di 75 lungo il pavimento e 30 in profondità dal punto mirato e non sta schivando: 10 di danno,
+anche con la guardia alzata, e 1,6 s a terra (`SLIP_TIME`). Lascia la pozza lì, grande quanto il punto
+che colpisce, per 20 s (`MUD_LIFE`). Chi entra in una pozza scivola nella direzione in cui andava; chi ci
+sta già dentro (dopo esserci caduto) non scivola di nuovo finché non ne esce. Il cervello, quando il
+cavaliere è a terra, gli va incontro per colpirlo mentre si rialza.
+
+Grafica: il gesto del melmoide è la clip Kling `art_src/mostri/melmoide/distanza.mp4` (Flash, 3 s, 18
+crediti), fotogrammi 0-2,58 s a 12 al secondo, colpo al fotogramma 15, il fango spruzzato sfumato al bordo
+e tolto dal pavimento con `tools/melmoide_distanza_bordi.py`. La zolla è uno spruzzo di 18 grumi che
+volano ad arco e piovono sul punto mirato: sono pezzi del fango del suo stesso corpo, ritagliati dal
+fotogramma di partenza con `tools/melmoide_grumi.py` (`assets/characters/monsters/melmoide/grumi`); la
+pozza è disegnata, con qualche grumo affondato dentro (`scripts/arena_mud.gd`). Il cavaliere che scivola usa la sua clip `sbalzato` da dove ricade.
+
+Con `tests/schema_fuga.gd` (stoccata, due schivate indietro, attesa; 8 scontri, Medio) quel giocatore
+cade 62 volte (zolle e pozze), il melmoide lo colpisce 30 volte (senza zolla 0) e i suoi colpi a segno
+scendono da 88 a 72. Il giocatore del banco non guarda dove mette i piedi: ci passa sopra di continuo.
 
 ### Guardiano di pietra: da decidere
 
@@ -83,13 +108,27 @@ Il muro di massi alle spalle è tolto (troppo lavoro per quello che dà). Resta 
 
 ### Cavaliere caduto: gli spettri
 
-Pianta la spada a terra e chiama: **spettri** escono dal suolo intorno al cavaliere, **lo sollevano e lo
-portano vicino a lui**, e lo lasciano cadere davanti alla sua spada.
+(Cambiato il 4 dicembre 2026: gli spettri non lo portano più da lui, gli girano attorno.) Pianta la spada
+a terra e chiama: **gli spettri escono dalla spada, volano fino al cavaliere e gli girano attorno al
+corpo**; lui si dimena cercando di scacciarli e intanto il cavaliere caduto gli si avvicina.
 
-- Preso: piccolo danno, sollevato e portato (fuori dal combattimento per tutto il volo, come le ali del
-  drago), si rialza davanti al cavaliere caduto.
-- Si evita: solo schivando quando gli spettri sbucano. Parare non serve.
-- Cosa insegna: guardare il mostro anche da lontano: la posa della spada piantata è l'avviso.
+- Preso: resta sul posto a dimenarsi (non cammina, non para, non colpisce, non schiva) e gli spettri gli
+  tolgono vita ogni secondo, finché il colpo del caduto non lo raggiunge o il tempo non finisce.
+- Si evita: solo schivando quando gli spettri arrivano. Parare non serve.
+- Cosa insegna: guardare il mostro anche da lontano: la spada piantata e gli spettri in volo sono l'avviso.
+
+Com'è nel codice (`scripts/monsters.gd` "ranged" "spettri", `FighterSim` "spettri" e stato `HAUNTED`,
+`ArenaSim._resolve_roots`, `_haunt_knights` e `_release_roots`, come le radici). Il gesto dura 1,7 s, poi
+0,7 s, e costa 30 di fiato. 0,8 s prima della fine del gesto, appena la spada tocca terra, gli spettri escono dalla spada (evento
+`haunt_warn`) e volano verso ogni cavaliere davanti a lui, a qualsiasi distanza; chi in quel momento
+schiva li evita (gli passano oltre e svaniscono). Preso: 4 vita al secondo (`HAUNT_DPS`) per al massimo
+3,5 s; un colpo del caduto partito mentre è preso lo tiene lì finché non arriva. Gli spettri sono i
+spettri in volo, lunghi e senza armi (`spettro/volo`, clip Kling dall'immagine dell'utente), lunghi 2/3 del cavaliere, tre che girano attorno al suo corpo ad altezze diverse (gambe, busto, testa); ai suoi fianchi svaniscono e si girano senza farsi vedere (di taglio si vedrebbe che sono piatti)
+passandogli davanti e dietro (`scripts/arena_spirits.gd`). Lui si dimena con i suoi fendenti e rovesci,
+girandosi a volte verso quelli alle spalle (`SpriteKnightView`, `HAUNT_SWING`).
+
+Con `tests/schema_fuga.gd` il caduto non li usa mai: è veloce (0,9), lo riprende sempre prima che stia
+abbastanza lontano. Va provato in gioco contro chi scappa davvero.
 
 ### Testimone: il passo dietro di te
 
@@ -108,7 +147,7 @@ Si dissolve e **ricompare dietro il cavaliere** in ~1 s, già con il colpo caric
 |---|---|
 | Stoccata e via, indietro | dopo il colpo e fuga il mostro ti riprende subito |
 | Restare lontani ad aspettare | dopo 1,5 s fuori portata arriva il colpo a distanza |
-| Scappare | le radici ti fermano; artiglio, spettri e Testimone ti riportano da lui |
+| Scappare | le radici e gli spettri ti fermano, il fango ti fa cadere; il Testimone ti raggiunge |
 | Parare tutto | la guardia non ferma nessuno dei cinque |
 
 E la parata perfetta a schema (già fatta) punisce chi ripete la stessa apertura da vicino: da lontano e
@@ -119,7 +158,7 @@ da vicino, uno schema fisso ora non basta più.
 ### Codice (una volta per tutti)
 
 Fanno una di due cose al cavaliere: **lo tengono fermo** (radici) o **lo spostano** verso il
-mostro (artiglio, spettri; il Testimone invece si sposta lui). Il
+mostro (spettri; il Testimone invece si sposta lui); il fango del melmoide lo fa cadere. Il
 motore comune è quindi piccolo:
 
 - **Un colpo nuovo** per i mostri (`"distanza"`), come oggi il fuoco e le ali del drago: dati in
@@ -138,8 +177,8 @@ motore comune è quindi piccolo:
 | Mostro | Il mostro | L'effetto | Da dove |
 |---|---|---|---|
 | Cornuto | il gesto di far crescere | radici che spuntano e lo avvolgono | **fatto**, zero crediti: il gesto è `assets/characters/monsters/cornuto/distanza` (93 fotogrammi, dai 0-92 della finish a una mano, ritagliati con `tools/cornuto_gesto.py`; si carica all'inizio dello scontro); il cavaliere avvolto è una clip Kling (`radici`, solo fotogramma di partenza, 30 crediti l'una): `art_src/knight/robusto/radici.mp4` per la spada a due mani e `art_src/armi/spada_scudo/radici.mp4` per i cavalieri con lo scudo (ascia e mazza usano questa, come il bruciato); le radici si avvolgono una volta e poi lui si dibatte in ciclo, le punte sul terreno sfumate con `tools/radici_bordi.py`; si carica all'inizio di uno scontro col cornuto. Quando lo lasciano, schegge di radice disegnate (`SpriteKnightView._draw_root_splinters`); senza clip (un set nuovo) le radici sono disegnate (`_draw_roots`) |
-| Melmoide | allunga l'artiglio | l'artiglio teso e l'aggancio | clip nuova |
-| Cavaliere caduto | spada piantata, richiamo | spettri che sollevano il cavaliere | clip nuova; gli spettri possono riusare i disegni dello `spettro` (è già trasparente); il volo del cavaliere si fa come lo sbalzato |
+| Melmoide | lancia la zolla | la zolla in volo, la pozza, il cavaliere che scivola | **fatto**: il gesto è una clip Kling (`distanza`, 18 crediti); la zolla è uno spruzzo di grumi del suo fango, la pozza è disegnata (`scripts/arena_mud.gd`); la caduta è la clip `sbalzato` del cavaliere |
+| Cavaliere caduto | spada piantata, richiamo | spettri che escono dalla spada e gli girano attorno; lui si dimena | gli spettri sono la clip `spettro/volo` (`scripts/arena_spirits.gd`, 18 crediti, vedi `docs/prompt/mostri/spettro/clip.prompt.md`), lui si dimena con i suoi colpi, in una clip Kling insieme agli spettri, una per arma (`spettri`: `art_src/knight/robusto/spettri.mp4` e `art_src/armi/<arma>/spettri.mp4`, 18 crediti l'una; gira nel tratto `flail_from`-`flail_to`, due giri esatti nei 3,5 s in cui lo tengono: lì il gioco non disegna i suoi spettri intorno a lui, solo il volo dalla spada e quello via quando lo lasciano); il gesto è una clip Kling (`distanza`, 18 crediti: `art_src/mostri/cavaliere_caduto/distanza.mp4`, 0-2,75 s, colpo al fotogramma 26) |
 | Testimone | si dissolve e ricompare | ombra dietro il cavaliere | un effetto sui suoi disegni, senza clip nuova |
 
 Le clip si fanno come le altre (Kling, poi `tools/video_to_sprites.py`); come sempre, prima si scelgono
@@ -149,8 +188,8 @@ insieme i fotogrammi di partenza e di arrivo.
 
 1. **Il motore comune più il cornuto**: le radici sono il caso più semplice (il cavaliere sta fermo) e
    non costano crediti; si prova subito se tolgono davvero la fuga.
-2. Melmoide (trascinato).
-3. Cavaliere caduto (portato: riusa lo sbalzato e gli spettri).
+2. Melmoide (la zolla di fango).
+3. Cavaliere caduto (gli spettri che gli girano attorno).
 4. Testimone (il più delicato: deve essere difficile ma giusto).
 5. La grafica vera, mostro per mostro.
 
