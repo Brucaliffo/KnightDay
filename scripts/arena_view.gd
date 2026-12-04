@@ -125,13 +125,16 @@ func _add_fauna(layers: Dictionary, any: Sprite2D, dark: bool) -> void:
 		return (1.0 - float(alpha.call("mid", x, y))) * (1.0 - float(alpha.call("floor", x, y)))
 	var mid_look := func(x: float, y: float) -> float:
 		return 1.0 - float(alpha.call("floor", x, y))
-	for kind: String in ["far", "mid"]:
+	for kind: String in ["far", "mid", "floor"]:
+		if not layers.has(kind):
+			continue
 		var f := ArenaFauna.new()
 		f.name = "Fauna"
 		var img: Image = layers[kind][1]
 		var paint := func(x: float, y: float) -> Color:
 			return img.get_pixelv(px.call(x, y))
-		if f.setup(location, kind, ground, far_look if kind == "far" else mid_look, paint, haze, dark):
+		var look: Callable = far_look if kind == "far" else mid_look if kind == "mid" else func(_x: float, _y: float) -> float: return 1.0
+		if f.setup(location, kind, ground, look, paint, haze, dark):
 			(layers[kind][0] as Node).add_child(f)
 		else:
 			f.free()

@@ -55,6 +55,12 @@ const SPECIES := {
 
 const SOFT := 0.7                 # picture pixels per stage pixel: below 1, a soft painted look
 const EYES_MOST := 3              # pairs open at once, per layer
+# Paintings where the eyes go only where they are told (stage points, by layer), not in the darkest
+# corners found by themselves: in the Witness's observatory the dark is between the columns and
+# under the door, where they do not belong, so only in the arches of the balustrade, low at the sides.
+const EYE_SPOTS := {
+	"osservatorio/1": {"floor": [Vector2(18, 428), Vector2(54, 430), Vector2(1248, 428)]},
+}
 const EYE_COLORS := [Color(1.0, 0.18, 0.08), Color(1.0, 0.78, 0.15), Color(1.0, 0.45, 0.05)]
 
 var _rng := RandomNumberGenerator.new()
@@ -81,6 +87,9 @@ func setup(location: String, kind: String, ground_y: float, look: Callable, pain
 	var base := location.get_slice("/", 0)
 	var zone := "tana" if base.begins_with("tana_") else base
 	var who: Array = (ZONES.get(zone, {}) as Dictionary).get(kind, [])
+	var fixed: Variant = (EYE_SPOTS.get(location, {}) as Dictionary).get(kind) if EYE_SPOTS.has(location) else null
+	if kind == "floor" and fixed == null:
+		return false   # the floor has no animals: only eyes told to be there
 	if who.is_empty() and not dark:
 		return false
 	_kind = kind
@@ -124,7 +133,12 @@ func setup(location: String, kind: String, ground_y: float, look: Callable, pain
 					_actors.append({"sp": name, "type": "hopper", "s": s, "until": _rng.randf_range(2.0, 6.0), "jump": -1.0, "from": 0.0, "dx": 0.0})
 			"runner":
 				_runners.append([name, _rng.randf_range(3.0, 10.0)])
-	if dark:
+	if dark and fixed != null:
+		for p: Vector2 in fixed:
+			_dark_spots.append(p)
+		_next_eyes = _rng.randf_range(1.0, 4.0)
+		_glow = _make_glow()
+	elif dark and not EYE_SPOTS.has(location):
 		for y in range(110, int(_ground_y) - 6, 14):   # the darkest corners where this layer shows
 			for x in range(30, 1251, 14):
 				if float(look.call(float(x), float(y))) < 0.9:
