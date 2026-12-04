@@ -1,0 +1,27 @@
+{
+ "name": "esecuzione_cavaliere_robusto",
+ "frames": 168,
+ "fps": 24.0,
+ "size": [
+  523,
+  445
+ ],
+ "anchor": [
+  71.875,
+  410.9375
+ ],
+ "hit": 42,
+ "loop_from": null,
+ "source": "spada_robusto.mp4",
+ "start": 0.0,
+ "end": 7.0,
+ "sharpen": 70,
+ "remains": [
+  [
+   184,
+   332,
+   293,
+   109
+  ]
+ ]
+}

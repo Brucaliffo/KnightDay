@@ -1,0 +1,33 @@
+{
+ "name": "esecuzione_cavaliere_robusto",
+ "frames": 168,
+ "fps": 24.0,
+ "size": [
+  945,
+  555
+ ],
+ "anchor": [
+  175.0,
+  512.5
+ ],
+ "hit": 60,
+ "loop_from": null,
+ "source": "mazza_robusto.mp4",
+ "start": 0.0,
+ "end": 7.0,
+ "sharpen": 70,
+ "remains": [
+  [
+   392,
+   442,
+   553,
+   109
+  ],
+  [
+   31,
+   473,
+   173,
+   70
+  ]
+ ]
+}

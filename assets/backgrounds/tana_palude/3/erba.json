@@ -1,0 +1,20 @@
+{
+ "foglie": false,
+ "ciuffi": [
+  {"pezzo": "ciuffo_secca", "x": 59, "y": 460, "h": 42, "flip": false},
+  {"pezzo": "ciuffo_muschio", "x": 1014, "y": 460, "h": 30, "flip": false},
+  {"pezzo": "ciuffo_morta", "x": 398, "y": 462, "h": 28, "flip": false},
+  {"pezzo": "ciuffo_morta", "x": 1229, "y": 462, "h": 34, "flip": true},
+  {"pezzo": "ciuffo_morta", "x": 1087, "y": 474, "h": 42, "flip": true},
+  {"pezzo": "ciuffo_secca", "x": 208, "y": 476, "h": 30, "flip": false},
+  {"pezzo": "ciuffo_muschio", "x": 652, "y": 476, "h": 48, "flip": false},
+  {"pezzo": "ciuffo_muschio", "x": 810, "y": 500, "h": 23, "flip": true},
+  {"pezzo": "ciuffo_muschio", "x": 144, "y": 536, "h": 18, "flip": true},
+  {"pezzo": "ciuffo_muschio", "x": 444, "y": 614, "h": 21, "flip": true},
+  {"pezzo": "ciuffo_muschio", "x": 192, "y": 626, "h": 18, "flip": false},
+  {"pezzo": "ciuffo_muschio", "x": 66, "y": 632, "h": 23, "flip": false},
+  {"pezzo": "ciuffo_muschio", "x": 978, "y": 698, "h": 24, "flip": true},
+  {"pezzo": "fungo_bianchi", "x": 1253, "y": 701, "h": 37, "flip": false},
+  {"pezzo": "ciuffo_secca", "x": 102, "y": 708, "h": 41, "flip": false}
+ ]
+}

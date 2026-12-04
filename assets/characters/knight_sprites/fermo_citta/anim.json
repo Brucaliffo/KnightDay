@@ -1,0 +1,18 @@
+{
+ "name": "fermo_citta",
+ "frames": 1,
+ "fps": 24.0,
+ "size": [
+  205,
+  308
+ ],
+ "anchor": [
+  142.398,
+  304.722
+ ],
+ "hit": 0,
+ "loop_from": null,
+ "source": "camminata_citta.mp4",
+ "start": 0.0,
+ "end": 0.04
+}

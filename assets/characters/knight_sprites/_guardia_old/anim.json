@@ -1,0 +1,17 @@
+{
+ "name": "guardia",
+ "frames": 1,
+ "fps": 4.0,
+ "size": [
+  216,
+  312
+ ],
+ "anchor": [
+  60.86905137094232,
+  305.38922155688624
+ ],
+ "hit": 0,
+ "source": "fendente.gif",
+ "start": 2.7,
+ "end": 3.0
+}

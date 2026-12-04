@@ -1,0 +1,20 @@
+{
+ "name": "attacco",
+ "frames": 28,
+ "fps": 12,
+ "size": [
+  986,
+  714
+ ],
+ "anchor": [
+  222.535971265383,
+  708.3624801271859
+ ],
+ "hit": 13,
+ "loop_from": null,
+ "source": "attacco.mp4",
+ "start": 0.4,
+ "end": 2.7,
+ "px": 632.0,
+ "far_leg": 100.0
+}

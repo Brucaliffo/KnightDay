@@ -1,0 +1,18 @@
+{
+ "name": "affondo",
+ "frames": 19,
+ "fps": 12.0,
+ "size": [
+  410,
+  325
+ ],
+ "anchor": [
+  116.79047473133576,
+  321.07728337236534
+ ],
+ "hit": 5,
+ "loop_from": null,
+ "source": "affondo.mp4",
+ "start": 0.4167,
+ "end": 2.0
+}

@@ -1,0 +1,18 @@
+{
+ "name": "guardia",
+ "frames": 34,
+ "fps": 12.0,
+ "size": [
+  261,
+  312
+ ],
+ "anchor": [
+  97.38788060596973,
+  308.495575221239
+ ],
+ "hit": 17,
+ "loop_from": null,
+ "source": "guardia.mp4",
+ "start": 0.167,
+ "end": 2.98
+}

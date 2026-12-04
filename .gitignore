@@ -1,0 +1,33 @@
+.godot/
+*.log
+.DS_Store
+.env
+# The art's sources (clips, prompts, takes, originals) stay on this disk only, not on GitHub
+art_src/
+build/
+# Videos stay off GitHub, the source clips in art_src too (they stay on disk): the game plays
+# the sprites cut from them and the .ogv in assets/. The few .mp4 already in assets/ stay tracked.
+*.mp4
+*.mov
+*.webm
+*.avi
+*.mkv
+docs/video/
+art_src/riferimenti/
+
+# Trailer footage (docs/trailer_vigilans.md): big .avi files from --write-movie
+riprese/
+override.cfg
+
+# ElevenLabs takes of the prologue (the game uses the .ogg in assets/audio/prologo2/voci)
+art_src/prologo2/voci/**/*.mp3
+art_src/prologo/voci/**/*.mp3
+art_src/casate/voci/**/*.mp3
+
+# Godot import files: made by the editor / the export (tools/esporta_demo.sh writes them as "keep")
+*.import
+
+# Python's caches of the tools; Claude Code's worktrees and local settings
+__pycache__/
+.claude/worktrees/
+.claude/settings.local.json

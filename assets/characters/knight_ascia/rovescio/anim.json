@@ -1,0 +1,18 @@
+{
+ "name": "rovescio",
+ "frames": 17,
+ "fps": 12.0,
+ "size": [
+  284,
+  365
+ ],
+ "anchor": [
+  92.01021435411396,
+  358.9928057553957
+ ],
+ "hit": 7,
+ "loop_from": null,
+ "source": "rovescio.mp4",
+ "start": 0.75,
+ "end": 2.1667
+}

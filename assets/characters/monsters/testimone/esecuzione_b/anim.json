@@ -1,0 +1,49 @@
+{
+ "name": "esecuzione_b",
+ "frames": 144,
+ "fps": 24.0,
+ "size": [
+  1223,
+  695
+ ],
+ "anchor": [
+  342.45731520000004,
+  630.38976
+ ],
+ "hit": 77,
+ "loop_from": null,
+ "source": "esplosione_lontano.mp4",
+ "start": 0.0,
+ "end": 5.99,
+ "px": 480.0,
+ "sharpen": 70,
+ "blood": [
+  [
+   77,
+   830.0,
+   250.0,
+   80
+  ],
+  [
+   82,
+   830.0,
+   400.0,
+   40
+  ]
+ ],
+ "prey": [
+  640.0,
+  680.0,
+  60,
+  77
+ ],
+ "remains": [
+  [
+   450.0,
+   590.0,
+   773.0,
+   75.0
+  ]
+ ],
+ "soundtrack": "esecuzione_b"
+}

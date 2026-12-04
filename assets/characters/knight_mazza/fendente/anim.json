@@ -1,0 +1,18 @@
+{
+ "name": "fendente",
+ "frames": 15,
+ "fps": 12.0,
+ "size": [
+  314,
+  377
+ ],
+ "anchor": [
+  87.55854800936768,
+  373.0679156908665
+ ],
+ "hit": 7,
+ "loop_from": null,
+ "source": "fendente.mp4",
+ "start": 0.5833,
+ "end": 1.8333
+}

@@ -1,0 +1,21 @@
+# Finish with the one-handed knight (kneeling, empty-handed): one film per monster for spada, ascia, mazza.
+# Start frames: tools/arte/armi/finish_inizio.py -> art_src/mostri/<m>/finish_1mano_inizio_16x9.png
+# Prompts: finish_1mano_prompts.json. kling-video-v4_0_flash, 6 s, 720p, 36 credits each.
+melmoide AVkuQe1_4PB-hfcrCltCwHCIikQmAgF8bfJzEeDcsfdfBwbh1Mtl354FwjfTsG4NLKOxIAtv
+annegato Ack_pB-KJ_Ev9FwfpXrjzLqTziC7jvw_3OFhoBto5-URP5Kq64_-nRjXY4tIWgwgzOJa-JII
+troll AQKL8VWrabB74nEgCcQI1nqSeEk6qyDgBLBLTjgT-uIHb_G8Ew0RQ6pXorldUV-0_AKk9Pkj
+guardiano ARVrla78wS4NFY9yKiDMaAkqFuU-aHfn0dY0BmidFLA3PO16UI5zhxlm5bvOzQiFfRaIXpWH
+spettro AfSTHd1b3lpV0mS5bEbUmVr7a4N9e7x-ISga2ccJre9aL5a_M0BA3stzZpn_qltXxYHn_jUA
+cavaliere_caduto AQupjK1OmoYhYMr6OIVOI64HUslgbKrbHKnbP8siwkYujXdWy88zhe7kJZ3fJJ5TKV7hpS6C
+lupo_mannaro Abni5ug-ejY7rzFalG7od4WNnj8bPcrGd6YayIK7oiHx2vwnmDaTpUyyRjh5iYlWFr58QPUY
+cornuto ASoxMBOctIRunC5T5CZj0Px1D1aTiThDvAzprqZYvIYADZSy59nQx89HSQ5m-Dsri-e-Wi4f
+melmoide_b AYAaYat6Nf3phGsIavpJyqbk1CsLEvDyNba1VGFU7iuryW0Bg7Amr1EDAwa9HfgHHCOefIpQ (strict profile; first take finish_1mano_a.mp4 turned to the camera)
+cavaliere_caduto (retake, stab in the back) Aa_00OqyDc7qytKHUgGpip8rYdw8HXwbifTc-4iWm6JptrIbAKHAm3htOXvA_9CmWpqWkdh9
+lupo_mannaro (retake, bite + howl) ATolJ_AY_wcgeqnak5c20vlDPmw2tQjGKjvsd2M1hhvNZ7IozQ4P-NywZ0egRpgCPhTod-Nl
+cornuto (retake, clean start frame) AUbEP_1nP6B2kk9SBnxLIzzGNn1qOV4cGcwzvrmOHMqDnCystLoolJLUR6WzmSmUBXyglGTS
+cavaliere_caduto (take 3, impaled through the chest and lifted) AXBhbifA-ohGkk5SPn_1GoNAT_n6cNWcLsAymedTkn7yisZe8jJbq2uOU48RfJqrcdH46LFM
+annegato (take 2, hanged with the bell chain) ATHlxAzHgoNBUhbV2Aw7kHEDaJm72OvmESA71VFYEJpGLY1Z0DqPvuW2V7HYBmPObQyea7sf
+annegato (take 3, hanging from the raised fist) AWJRYEoeQ3f4TLBr5XQ-4c4dDsTwWWP6oUDgbdvCIMd05slgnppHti3i_0kdyInlG74oUlBA
+cornuto (sepolto: stritolato e trascinato sotto terra, cumulo con sangue) AQRzkuJiOGUFa1q7Qj4s8mPrJB0OFMDyFWYyqy7oA3LUGFue9Sq5WAuCzdtWPJiaup8ILGqU
+cornuto (sepolto, seconda ripresa: mai sollevato, sprofonda nella buca) AcPAkAjlgWecZa-eq3_dzApj1cTKAWtUcqEY7Nn8FkSuP7hKdP8UAYhiPp47QVg4v_V7Zn3S
+cornuto spadone (sepolto) AeMzU9yazTpIDLq5SnPwKDFaCgipg86MvIQuvzDyhCchZSmM9Y-TB7TlCAs5lxLDsDsj-gVJ

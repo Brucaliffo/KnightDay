@@ -1,0 +1,33 @@
+{
+ "name": "esecuzione",
+ "frames": 144,
+ "fps": 24.0,
+ "size": [
+  805,
+  470
+ ],
+ "anchor": [
+  207.9975,
+  454.5
+ ],
+ "hit": 116,
+ "loop_from": null,
+ "source": "anima.mp4",
+ "start": 0.0,
+ "end": 5.99,
+ "sharpen": 70,
+ "prey": [
+  381.5,
+  411.5,
+  144,
+  146
+ ],
+ "remains": [
+  [
+   206.5,
+   395.0,
+   597,
+   75
+  ]
+ ]
+}

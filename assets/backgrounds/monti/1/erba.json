@@ -1,0 +1,14 @@
+{
+ "ciuffi": [
+  {"pezzo": "ciuffo_secco", "x": 1268, "y": 530, "h": 53, "flip": true},
+  {"pezzo": "ciuffo_genziana", "x": 252, "y": 530, "h": 29, "flip": true},
+  {"pezzo": "ciuffo_erba", "x": 1154, "y": 540, "h": 50, "flip": true},
+  {"pezzo": "ciuffo_genziana", "x": 144, "y": 578, "h": 27, "flip": true},
+  {"pezzo": "ciuffo_brina", "x": 72, "y": 650, "h": 26, "flip": true},
+  {"pezzo": "ciuffo_brina", "x": 996, "y": 686, "h": 26, "flip": false},
+  {"pezzo": "ciuffo_brina", "x": 1134, "y": 686, "h": 28, "flip": false},
+  {"pezzo": "ciuffo_brina", "x": 150, "y": 692, "h": 29, "flip": false},
+  {"pezzo": "ciuffo_secco", "x": 9, "y": 695, "h": 42, "flip": true},
+  {"pezzo": "ciuffo_cardo", "x": 1240, "y": 700, "h": 48, "flip": true}
+ ]
+}

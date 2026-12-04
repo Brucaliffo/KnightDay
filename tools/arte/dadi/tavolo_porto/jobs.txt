@@ -1,0 +1,2 @@
+porto: gpt-image-2 via Kling, job AY2XvZkcHoMUa7FydcaWuSZxDgpYNb4BRKvJ76AnzdXgd3jdaZxuOEQObhIn6-g_vAZ9fxo7
+scelto: porto_a -> assets/ui/dadi/tavolo_4.png

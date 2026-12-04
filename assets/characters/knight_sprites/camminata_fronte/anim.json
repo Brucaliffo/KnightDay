@@ -1,0 +1,19 @@
+{
+ "name": "camminata_fronte",
+ "frames": 28,
+ "fps": 24.0,
+ "size": [
+  165,
+  315
+ ],
+ "anchor": [
+  76.66546542939227,
+  305.6338028169014
+ ],
+ "hit": 14,
+ "loop_from": null,
+ "source": "camminata_fronte.mp4",
+ "start": 3.375,
+ "end": 4.541,
+ "stride": 136.0
+}

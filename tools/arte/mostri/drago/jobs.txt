@@ -1,0 +1,21 @@
+# Job Kling (kling-video-v4_0, 3 s, 720p, 30 crediti l'uno), 2026-12-03
+attacco_forte AbCijyi59wSbzqyIHYue_Cvy1LyQJoGoaWydW9hMVKJCt-3iXpTtvNwt1V8FiTChotddcyAu
+colpito AT8E_lWMpKt9UxIpttAt5Aqpcy_1hXqMeVBxdcYgsVd1zZFlGe9Rxv55T2cgLXjcwiDfKh--
+difesa AbCjJb83JpWBZFHsZpYGVbZbBiFPjRCfHGUwoO1OYDF5ViB6m1BxrjY4YSYjC3NptFNEpiZf
+morte AWs0tVSNVzNew-mLZKpNaf6HSiZ4g7wozyVK0yr5upZoF34iNB9bLWvepUCxkzAjiVyEzCHM
+esecuzione AdNd7CtWvPOftKvBaMSqib9fx-FauwrpSofjkoPPR7NhnXjjQg4zJZJgM-eG5V-3KIKDRwbc
+fuoco AWTA6vXnW-Bsusl7UKJp-tvaqzU5O-5lbmLCVwydxsyGWqeibVAd-iV0Q6nBo-IjrWoMjxD5
+guardia AVUKQHqFVAR2MDNp1zE_fwNSqd7PVgmNGSlY5_XWhZMiPtlIbUgH8vm1_7lnU5-RfpQ9NN0c
+attacco AW2vWW8WhxPC3nSXAuS9vKLeA4IdrfRjrnQdmtzOiv8Q52UvHJQPGd8733yUPwx4YIc_SCRS
+# difesa (AbCjJb83...) scartata: il collo si allungava e si arrotolava a S. Niente clip di difesa: la schivata usa "colpito".
+attacco AW2vWW8... completato; morte AWs0tVSN... completato; guardia AVUKQHq... completato
+zampa (esecuzione_c): AclcVtqwwzHB-Qc5boS1ZlVs27WXbWRughaukxS1tK_DRQqya14aKemfjPFccy5VfZycZBVN
+morso (esecuzione_b): AfYF7vJZ_xDo9Qnt0xhf6V57TRGw5vSeUnbdgi5jtIqzZOfKRsZBX9YM2NtoUWQ6g0o4Q47m
+bruciato (cavaliere robusto che brucia): Ad4W0c8c_qAqyMzyIMOKe1HMag4K37RzoHpmVwyigib2QDNeC9lCR9UdYXgugOgHcyaj_zFU
+morso_b (morso più lungo, mastica, sangue): AVQWEhNYP3vb-jnjz7i_4iIJwvCu03EIAF1xCRf_iVtOQJH-Z2N2Odv5gGdHDz37SCQb0LH8
+bruciato_1mano (cavaliere con scudo, senza arma, che brucia; per spada, ascia e mazza): AW-7NfZ0AQZvkn9mwh2ETI1AGtqTdNUKX7LwbVVcr6B1DfQ5twVjH-bmCdDxMfMLYHGLVHOR
+ali (il drago sbatte le ali, scaraventa indietro il cavaliere): AeM0uOsG4ciLl_jPV-AkL2s5DeJ2zAmE3eHjTk2HM4tPc19k-UgSXtVHNTnPigR1SxJA7Av-
+sbalzato_robusto (vento delle ali: vola indietro, cade, si rialza; art_src/armi/clip/sbalzo/robusto_*): AeuxN9W9lT8K1JVdyW7YBGFVDsqS3zoj6Zsj9rI_MwCKdsfhLkf-EM-TWfNB6vrjpzpePIEg
+sbalzato_spada: AZ2iGF3gpEpOaqAen_WIkBv9TR3jb4DgAUwEDn8dapv2k07JyCq9x-QEGOili4pigKm5BOsE
+sbalzato_ascia: AUZg6IBhXyQUhOiF0UYIsg6YQ-q27cnLFqaNVOjheCHbOyGSHorw-OVoqkqnsi4PMlEIwkpQ
+sbalzato_mazza: AS25ocQIxSai8_nGNB8ZjUhz4UzbjttwNbisc7a_OAavh9fmJ30ReqN1DNwoMG_kcj6DN0v3

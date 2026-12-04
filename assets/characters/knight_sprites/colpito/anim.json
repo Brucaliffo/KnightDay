@@ -1,0 +1,18 @@
+{
+ "name": "colpito",
+ "frames": 18,
+ "fps": 12.0,
+ "size": [
+  403,
+  305
+ ],
+ "anchor": [
+  131.22,
+  301.806
+ ],
+ "hit": 4,
+ "loop_from": null,
+ "source": "colpito_b.mp4",
+ "start": 1.0,
+ "end": 2.42
+}

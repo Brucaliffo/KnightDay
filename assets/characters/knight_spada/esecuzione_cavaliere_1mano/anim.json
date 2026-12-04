@@ -1,0 +1,33 @@
+{
+ "name": "esecuzione_cavaliere_1mano",
+ "frames": 168,
+ "fps": 24.0,
+ "size": [
+  838,
+  430
+ ],
+ "anchor": [
+  220.3125,
+  414.0625
+ ],
+ "hit": 36,
+ "loop_from": null,
+ "source": "spada_1mano.mp4",
+ "start": 0.0,
+ "end": 7.0,
+ "sharpen": 70,
+ "remains": [
+  [
+   292,
+   354,
+   196,
+   72
+  ],
+  [
+   527,
+   356,
+   311,
+   70
+  ]
+ ]
+}

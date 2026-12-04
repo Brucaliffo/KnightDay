@@ -1,0 +1,18 @@
+{
+ "name": "crollo",
+ "frames": 56,
+ "fps": 24.0,
+ "size": [
+  500,
+  229
+ ],
+ "anchor": [
+  170.1,
+  213.35399999999998
+ ],
+ "hit": 18,
+ "loop_from": null,
+ "source": "crollo.mp4",
+ "start": 1.6667,
+ "end": 3.99
+}

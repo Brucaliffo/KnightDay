@@ -1,0 +1,18 @@
+{
+ "name": "bruciato",
+ "frames": 65,
+ "fps": 24.0,
+ "size": [
+  640,
+  378
+ ],
+ "anchor": [
+  124.33986121689092,
+  369.5
+ ],
+ "hit": 0,
+ "loop_from": null,
+ "source": "bruciato.mp4",
+ "start": 0.25,
+ "end": 2.95
+}

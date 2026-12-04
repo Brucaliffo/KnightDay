@@ -1,0 +1,18 @@
+{
+ "name": "esecuzione",
+ "frames": 36,
+ "fps": 24.0,
+ "size": [
+  456,
+  307
+ ],
+ "anchor": [
+  124.416,
+  302.778
+ ],
+ "hit": 20,
+ "loop_from": null,
+ "source": "esecuzione.mp4",
+ "start": 0.5,
+ "end": 2.0
+}

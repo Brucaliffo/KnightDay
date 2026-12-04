@@ -1,0 +1,17 @@
+{
+ "foglie": false,
+ "ciuffi": [
+  {"pezzo": "ciuffo_muschio", "x": -20, "y": 472, "h": 32},
+  {"pezzo": "fungo_bianchi", "x": 290, "y": 468, "h": 32},
+  {"pezzo": "fungo_alti", "x": 330, "y": 470, "h": 50},
+  {"pezzo": "ciuffo_muschio", "x": 420, "y": 470, "h": 28, "flip": true},
+  {"pezzo": "fungo_bianchi", "x": 930, "y": 468, "h": 30, "flip": true},
+  {"pezzo": "ciuffo_muschio", "x": 980, "y": 470, "h": 30},
+  {"pezzo": "fungo_alti", "x": 1005, "y": 472, "h": 45, "flip": true},
+  {"pezzo": "ciuffo_morta", "x": 1290, "y": 476, "h": 42},
+  {"pezzo": "fungo_bianchi", "x": 795, "y": 605, "h": 25},
+  {"pezzo": "ciuffo_muschio", "x": 560, "y": 600, "h": 22},
+  {"pezzo": "ciuffo_secca", "x": 50, "y": 700, "h": 42},
+  {"pezzo": "fungo_bianchi", "x": 1240, "y": 702, "h": 38, "flip": true}
+ ]
+}

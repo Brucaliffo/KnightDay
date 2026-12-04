@@ -1,0 +1,23 @@
+{
+ "name": "camminata_citta",
+ "frames": 33,
+ "fps": 24.0,
+ "size": [
+  231,
+  315
+ ],
+ "anchor": [
+  127.332,
+  311.526
+ ],
+ "hit": 16,
+ "loop_from": null,
+ "source": "camminata_citta.mp4",
+ "start": 4.125,
+ "end": 5.499,
+ "steps": [
+  2,
+  19
+ ],
+ "stride": 229.0
+}

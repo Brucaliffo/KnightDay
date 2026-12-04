@@ -1,0 +1,28 @@
+extends RefCounted
+## How hard the bots fight: the monsters of the lairs and the rival knights. Chosen in the options
+## (Settings "difficolta"); in a game with others the host's choice counts, since the fights run there.
+## Human players are never touched: only what a bot decides, and a monster's health and blows.
+##
+##   power   a monster's damage, times its points' (monsters.gd power_of)
+##   hp      a monster's health, times its points'
+##   none    chance a bot does nothing against a blow coming at it (no block, no dodge)
+##   parry   chance a bot that blocks waits for the last moment: a perfect parry, which staggers you
+##   skill   added to a monster's eye for openings (bot_brain.gd _skill): punishing a missed blow
+##   pace    pause between a bot's attacks, times normal (lower = it presses harder)
+##   combo   chance a bot runs its longest chain instead of a random one
+##   gold    share of a player's gold a monster keeps when it beats him (bots lose WorldSim's)
+##   horse   a beaten player keeps his horse (otherwise it stays where he fell)
+##   boss_hp, boss_power   the lone monster of a level 3 lair: health and damage, times these on
+##           top of the above (on easy a boss took 4 blows to fell a knight in full plate, and 12 to fall)
+
+const DEFAULT := "medio"
+const NAMES := {"facile": "Facile", "medio": "Medio", "difficile": "Difficile"}   # options order
+const LEVELS := {
+	"facile": {"power": 0.7, "hp": 0.8, "none": 0.5, "parry": 0.1, "skill": -0.25, "pace": 1.5, "combo": 0.0, "gold": 0.1, "horse": true, "boss_hp": 0.5, "boss_power": 0.6},
+	"medio": {"power": 1.0, "hp": 1.0, "none": 0.25, "parry": 0.35, "skill": 0.0, "pace": 1.0, "combo": 0.0, "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
+	"difficile": {"power": 1.4, "hp": 1.4, "none": 0.05, "parry": 0.8, "skill": 0.45, "pace": 0.6, "combo": 0.6, "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
+}
+
+
+static func of(level: String) -> Dictionary:
+	return LEVELS.get(level, LEVELS[DEFAULT])

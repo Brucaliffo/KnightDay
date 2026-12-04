@@ -1,0 +1,18 @@
+{
+ "name": "morte",
+ "frames": 14,
+ "fps": 12,
+ "size": [
+  689,
+  317
+ ],
+ "anchor": [
+  234.51260934359803,
+  307.66773162939296
+ ],
+ "hit": 7,
+ "loop_from": null,
+ "source": "morte.mp4",
+ "start": 1.25,
+ "end": 2.34
+}

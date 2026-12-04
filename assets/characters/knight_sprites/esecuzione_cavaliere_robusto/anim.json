@@ -1,0 +1,27 @@
+{
+ "name": "esecuzione_cavaliere_robusto",
+ "frames": 168,
+ "fps": 24.0,
+ "size": [
+  909,
+  526
+ ],
+ "anchor": [
+  139.0625,
+  512.5
+ ],
+ "hit": 60,
+ "loop_from": null,
+ "source": "spadone_robusto.mp4",
+ "start": 0.0,
+ "end": 7.0,
+ "sharpen": 70,
+ "remains": [
+  [
+   328,
+   442,
+   581,
+   80
+  ]
+ ]
+}

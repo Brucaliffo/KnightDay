@@ -1,0 +1,18 @@
+{
+ "name": "sguaina",
+ "frames": 49,
+ "fps": 24.0,
+ "size": [
+  371,
+  311
+ ],
+ "anchor": [
+  181.76399999999998,
+  305.694
+ ],
+ "hit": 24,
+ "loop_from": null,
+ "source": "sguaina.mp4",
+ "start": 1.0,
+ "end": null
+}

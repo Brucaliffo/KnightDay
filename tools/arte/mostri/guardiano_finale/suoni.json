@@ -1,0 +1,98 @@
+{
+ "verso": [
+  "guardia.mp4",
+  9,
+  25,
+  -12
+ ],
+ "passo_1": [
+  "camminata.mp4",
+  13,
+  19,
+  -10
+ ],
+ "passo_2": [
+  "camminata.mp4",
+  27,
+  32,
+  -10
+ ],
+ "carica": [
+  "attacco.mp4",
+  6,
+  12,
+  -8
+ ],
+ "colpo": [
+  "attacco.mp4",
+  12,
+  20,
+  -3
+ ],
+ "carica_forte": [
+  "attacco_forte.mp4",
+  8,
+  21,
+  -8
+ ],
+ "colpo_forte": [
+  "attacco_forte.mp4",
+  21,
+  31,
+  -1
+ ],
+ "colpito": [
+  "colpito.mp4",
+  6,
+  15,
+  -4
+ ],
+ "parata": [
+  "difesa.mp4",
+  3,
+  12,
+  -5
+ ],
+ "morte": [
+  "morte.mp4",
+  16,
+  32,
+  -2
+ ],
+ "esecuzione": [
+  "svuotamento.mp4",
+  0,
+  72,
+  -1
+ ],
+ "esecuzione_b": [
+  "esplosione_lontano.mp4",
+  0,
+  72,
+  -1
+ ],
+ "esecuzione_c": [
+  "esplosione_vicino.mp4",
+  0,
+  72,
+  -1
+ ],
+ "esecuzione_1mano": [
+  "svuotamento_1mano.mp4",
+  0,
+  72,
+  -1
+ ],
+ "esecuzione_b_1mano": [
+  "esplosione_lontano_1mano.mp4",
+  0,
+  72,
+  -1
+ ],
+ "esecuzione_c_1mano": [
+  "esplosione_vicino_1mano.mp4",
+  0,
+  72,
+  -1
+ ]
+}

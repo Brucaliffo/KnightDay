@@ -1,0 +1,23 @@
+{
+ "name": "camminata",
+ "frames": 29,
+ "fps": 24.0,
+ "size": [
+  218,
+  326
+ ],
+ "anchor": [
+  71.89828980308273,
+  320.4379562043796
+ ],
+ "hit": 14,
+ "loop_from": null,
+ "source": "camminata.mp4",
+ "start": 1.4167,
+ "end": 2.62,
+ "steps": [
+  10,
+  24
+ ],
+ "stride": 255.0
+}

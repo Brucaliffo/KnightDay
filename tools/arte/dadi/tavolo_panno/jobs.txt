@@ -1,0 +1,2 @@
+panno: gpt-image-2 via Kling, job AXJcc7ewpq9jgO1q3uuSTwqaHe-0Vd_H0iCnnDWzriz5M0nFEZ7GF8E8VCmuB-r232aCm0jV
+scelto: panno_a -> assets/ui/dadi/tavolo_5.png

@@ -1,0 +1,49 @@
+{
+ "name": "esecuzione_c",
+ "frames": 144,
+ "fps": 24.0,
+ "size": [
+  1033,
+  652
+ ],
+ "anchor": [
+  181.0160352,
+  620.78016
+ ],
+ "hit": 77,
+ "loop_from": null,
+ "source": "esplosione_vicino.mp4",
+ "start": 0.0,
+ "end": 5.99,
+ "px": 480.0,
+ "sharpen": 70,
+ "blood": [
+  [
+   77,
+   430.0,
+   220.0,
+   80
+  ],
+  [
+   82,
+   480.0,
+   400.0,
+   40
+  ]
+ ],
+ "prey": [
+  320.0,
+  350.0,
+  60,
+  77
+ ],
+ "remains": [
+  [
+   290.0,
+   590.0,
+   743.0,
+   55.0
+  ]
+ ],
+ "soundtrack": "esecuzione_c"
+}

@@ -1,0 +1,18 @@
+{
+ "name": "cavaliere_a_cavallo_schiena",
+ "frames": 12,
+ "fps": 12.0,
+ "size": [
+  174,
+  414
+ ],
+ "anchor": [
+  82.0,
+  404.5610034207525
+ ],
+ "hit": 6,
+ "loop_from": null,
+ "source": "cavaliere_a_cavallo_schiena.mp4",
+ "start": 1.0,
+ "end": 1.999
+}

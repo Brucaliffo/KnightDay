@@ -1,0 +1,49 @@
+{
+ "name": "esecuzione_1mano",
+ "frames": 144,
+ "fps": 24.0,
+ "size": [
+  922,
+  514
+ ],
+ "anchor": [
+  182.9379552,
+  490.0896
+ ],
+ "hit": 82,
+ "loop_from": null,
+ "source": "svuotamento_1mano.mp4",
+ "start": 0.0,
+ "end": 5.99,
+ "px": 480.0,
+ "sharpen": 70,
+ "blood": [
+  [
+   82,
+   400.0,
+   230.0,
+   60
+  ],
+  [
+   86,
+   430.0,
+   400.0,
+   40
+  ]
+ ],
+ "prey": [
+  320.0,
+  350.0,
+  16,
+  32
+ ],
+ "remains": [
+  [
+   230.0,
+   430.0,
+   700.0,
+   85.0
+  ]
+ ],
+ "soundtrack": "esecuzione_1mano"
+}

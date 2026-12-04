@@ -1,0 +1,19 @@
+{
+ "name": "camminata_schiena",
+ "frames": 36,
+ "fps": 24.0,
+ "size": [
+  192,
+  313
+ ],
+ "anchor": [
+  122.03290804589305,
+  302.8526148969889
+ ],
+ "hit": 18,
+ "loop_from": null,
+ "source": "camminata_schiena.mp4",
+ "start": 1.8333,
+ "end": 3.332,
+ "stride": 175.0
+}

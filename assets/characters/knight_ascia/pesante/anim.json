@@ -1,0 +1,19 @@
+{
+ "name": "pesante",
+ "frames": 32,
+ "fps": 12.0,
+ "size": [
+  392,
+  440
+ ],
+ "anchor": [
+  109.71110665351222,
+  433.1742243436754
+ ],
+ "hit": 20,
+ "loop_from": null,
+ "source": "pesante.mp4",
+ "start": 1.0833,
+ "end": 3.6667,
+ "hold": 8
+}

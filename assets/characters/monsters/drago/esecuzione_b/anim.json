@@ -1,0 +1,20 @@
+{
+ "name": "esecuzione_b",
+ "frames": 36,
+ "fps": 12,
+ "size": [
+  976,
+  714
+ ],
+ "anchor": [
+  223.7,
+  708.3624801271859
+ ],
+ "hit": 11,
+ "loop_from": null,
+ "source": "morso_b.mp4",
+ "start": 0.0,
+ "end": 2.95,
+ "px": 632.0,
+ "far_leg": "in the clip"
+}

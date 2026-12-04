@@ -1,0 +1,18 @@
+{
+ "name": "difesa",
+ "frames": 29,
+ "fps": 12,
+ "size": [
+  779,
+  345
+ ],
+ "anchor": [
+  305.3934791886429,
+  329.2993630573248
+ ],
+ "hit": 14,
+ "loop_from": null,
+ "source": "difesa.mp4",
+ "start": 0.3333,
+ "end": 2.75
+}

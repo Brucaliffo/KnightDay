@@ -1,0 +1,20 @@
+{
+ "name": "ali",
+ "frames": 36,
+ "fps": 12.0,
+ "size": [
+  1297,
+  734
+ ],
+ "anchor": [
+  222.67000000000002,
+  708.3624801271859
+ ],
+ "hit": 10,
+ "loop_from": null,
+ "source": "ali.mp4",
+ "start": 0.0,
+ "end": 2.95,
+ "px": 632.0,
+ "far_leg": "in the clip"
+}

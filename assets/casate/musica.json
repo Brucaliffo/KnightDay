@@ -1,0 +1,22 @@
+{
+ "malaspina": {
+  "track": "res://assets/audio/musica/mappa_palude.ogg",
+  "from": 56.1,
+  "db": -0.5
+ },
+ "de_ferrai": {
+  "track": "res://assets/audio/musica/mappa_rovine.ogg",
+  "from": 66.7,
+  "db": 0.0
+ },
+ "valdieri": {
+  "track": "res://assets/audio/musica/mappa_foresta.ogg",
+  "from": 113.2,
+  "db": -3.6
+ },
+ "roccabruna": {
+  "track": "res://assets/audio/musica/mappa_monti.ogg",
+  "from": 106.8,
+  "db": -1.4
+ }
+}

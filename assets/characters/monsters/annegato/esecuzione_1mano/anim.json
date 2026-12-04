@@ -1,0 +1,34 @@
+{
+ "name": "esecuzione_1mano",
+ "frames": 144,
+ "fps": 24.0,
+ "size": [
+  771,
+  433
+ ],
+ "anchor": [
+  187.70672399999998,
+  419.73839999999996
+ ],
+ "hit": 100,
+ "loop_from": null,
+ "source": "finish_1mano.mp4",
+ "start": 0.0,
+ "end": 5.99,
+ "blood": [],
+ "gush": [],
+ "prey": [
+  300,
+  330,
+  100000,
+  100001
+ ],
+ "remains": [
+  [
+   455,
+   368,
+   316,
+   57
+  ]
+ ]
+}

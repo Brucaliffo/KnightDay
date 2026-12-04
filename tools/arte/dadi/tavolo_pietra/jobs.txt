@@ -1,0 +1,2 @@
+pietra: gpt-image-2 via Kling, job AbQrd8xjmYRxj2TjY41QYQM6gdKSEIAeuyGhQS9Zd9AZ2lTjJ_gruWn68bvO1Agk_hp22AiE
+scelto: pietra_b -> assets/ui/dadi/tavolo_3.png

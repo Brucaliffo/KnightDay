@@ -1,0 +1,234 @@
+shader_type canvas_item;
+// Recolours the knight's white cloth (tabard, plume, shield face) with the player colour,
+// and flashes red when hit. Cloth = light, low-saturation pixels that lean to yellow (green over
+// blue); the painted steel is warm too, but pinker, so it is left alone.
+// Beheading: the head is cut_rect (texture UV: x0, y0, x1, y1) plus any plume pixels above
+// the neck line (cut_rect.w). cut_mode 1 hides the head (body), 2 keeps only the head.
+
+uniform vec3 tint = vec3(0.36, 0.52, 0.80);
+uniform float flash = 0.0;
+uniform float gain = 1.0;           // brightness, per monster (1 = as painted)
+uniform float lift = 1.0;           // gamma, per monster: >1 opens the darks, <1 deepens them, the lights stay
+uniform float cloth_amount = 0.9;   // 0 for monsters: their rags are not a player colour
+// 1: the tinted cloth keeps its folds (its light stretched round the cloth's middle tone) and a
+// calmer colour, for a knight drawn small on a painting, where the plain tint reads as a flat
+// sticker (village.gd). 0: the plain tint.
+uniform float cloth_shade = 0.0;
+uniform vec4 cut_rect = vec4(0.0);
+uniform int cut_mode = 0;
+// A devouring monster's film has the knight in it, plume painted blue (devour.gd): blue
+// pixels take the victim's player colour while plume.a is 1.
+uniform vec4 plume = vec4(0.0);
+// Where the victim is in that film (x0, x1 in texture pixels, amount): right of it he is drawn
+// as his own sprite is (no monster gain or lift, his cloth tinted), so the cut does not show.
+uniform vec3 prey = vec3(0.0);
+// The scene's light (scene_light.gd): colour multiplied in, and a thin rim of light on the edge
+// facing it. rim_dir: towards the light, in texture pixels (its length is the rim width).
+uniform vec3 ambient = vec3(1.0);
+uniform vec4 rim_color = vec4(1.0, 0.9, 0.7, 0.0);
+uniform vec2 rim_dir = vec2(0.0);
+// Real 2D lights (torches, braziers): a normal for every pixel, guessed from the picture itself,
+// the silhouette rounded like a body (inflated from its edge) plus the painted relief (light and
+// dark of the picture). bump 0: flat, no lights. flip_x -1 when the picture is mirrored.
+uniform float bump = 0.0;
+uniform float flip_x = 1.0;
+// A ghost (monsters.gd "ghost"): how opaque it is at the top of the picture and at the bottom,
+// the shroud thinning out towards the tail. 1, 1: solid. Not on the victim in a finisher film.
+uniform vec2 ghost = vec2(1.0);
+// A raging monster (sprite_knight_view.gd _show_rage): 0..1, a red glow on the edges of the figure
+// and a redder cast all over.
+uniform float rage = 0.0;
+// A frame cropped to its figure (sprite_knight_view.gd): x, y where this texture sits in the stored
+// frame, z, w the stored frame's size, in pixels. 0: the texture is the whole frame. Every position
+// above (cut_rect, prey, the ghost's fade) is in the stored frame.
+uniform vec4 crop = vec4(0.0);
+// Painted over, like the arena backgrounds (tools/dipingi_sfondi.py), so the figure reads as painted
+// by the same hand instead of a crisp render pasted on a painting: pixel detail turned into flat dabs
+// of paint (a Kuwahara filter, paint_radius at 1080 lines, scaled with the screen), highlights compressed, colours calmed, shadows deepened.
+// paint 0: as stored, 1: fully painted. paint_radius: the size of a dab, in screen pixels.
+uniform float paint = 0.0;
+// A monster's variant (sprite_knight_view.gd VARIANTS): its colours turned round the hue wheel by
+// this many radians, so two of the same monster in one arena do not look like clones.
+uniform float hue = 0.0;
+// The knight's one-handed sets (knight_spada/ascia/mazza) came out brighter and more saturated than
+// the two-handed one seen on the map and in the squares: x gain, y gamma, z saturation bring a frame
+// back to the same armour (sprite_knight_view.gd SET_GRADE). (1, 1, 1): as stored.
+uniform vec3 set_grade = vec3(1.0);
+uniform float paint_radius = 4.5;
+// In fragment() COLOR starts as texture * modulate: multiplying the texture by it squares the
+// picture. The modulate alone is the vertex colour.
+varying vec4 modulated;
+
+void vertex() {
+	modulated = COLOR;
+}
+
+// The picture as drawn smaller than stored (big monsters are stored at 480 px and drawn at
+// 250-400): four samples spread over the screen pixel's footprint, averaged. One plain sample
+// either blurs (mipmaps blend in the half-size copy) or shimmers when the figure moves
+// (linear alone skips texels); this is sharp and steady. Mipmaps only past 2 texels per pixel.
+vec4 picture(sampler2D tex, vec2 uv) {
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	vec2 size = vec2(textureSize(tex, 0));
+	float foot = max(length(dx * size), length(dy * size));
+	if (foot <= 1.0) {
+		return texture(tex, uv);   // drawn at its size or larger
+	}
+	float lod = max(0.0, log2(foot) - 1.0);
+	return 0.25 * (textureLod(tex, uv + 0.125 * dx + 0.375 * dy, lod)
+		+ textureLod(tex, uv + 0.375 * dx - 0.125 * dy, lod)
+		+ textureLod(tex, uv - 0.125 * dx - 0.375 * dy, lod)
+		+ textureLod(tex, uv - 0.375 * dx + 0.125 * dy, lod));
+}
+
+// The Kuwahara dab: eight sectors around the pixel, each a small cross of samples; the calmer a
+// sector (less variance of light), the more its mean counts, so edges stay and texture goes flat.
+// Colours are weighted by alpha, so the empty background around the figure never bleeds in.
+vec3 dab(sampler2D tex, vec2 uv, vec3 fallback, float screen_h) {
+	vec2 size = vec2(textureSize(tex, 0));
+	float foot = max(length(dFdx(uv) * size), length(dFdy(uv) * size));
+	float r = paint_radius * screen_h / 1080.0 * max(foot, 0.25);   // in texels
+	float s = r * 0.45;
+	float lod = max(0.0, log2(s) - 1.0);
+	vec2 px = 1.0 / size;
+	vec3 num = vec3(0.0);
+	float den = 0.0;
+	for (int k = 0; k < 8; k++) {
+		float ang = float(k) * 0.785398;
+		vec2 ctr = uv + vec2(cos(ang), sin(ang)) * r * 0.7 * px;
+		vec3 sum = vec3(0.0);
+		float sa = 0.0, sl = 0.0, sl2 = 0.0;
+		for (int i = 0; i < 5; i++) {
+			vec2 o = i == 0 ? vec2(0.0) : (i == 1 ? vec2(s, 0.0) : (i == 2 ? vec2(-s, 0.0) : (i == 3 ? vec2(0.0, s) : vec2(0.0, -s))));
+			vec4 t = textureLod(tex, ctr + o * px, lod);
+			float l = dot(t.rgb, vec3(0.2126, 0.7152, 0.0722));
+			sum += t.rgb * t.a;
+			sa += t.a;
+			sl += l * t.a;
+			sl2 += l * l * t.a;
+		}
+		if (sa < 0.05) {
+			continue;
+		}
+		float m = sl / sa;
+		float v = max(sl2 / sa - m * m, 0.0);
+		float w = (sa / 5.0) / pow(2e-3 + v * 10.0, 2.0);
+		num += sum / sa * w;
+		den += w;
+	}
+	return den > 0.0 ? num / den : fallback;
+}
+
+void fragment() {
+	vec4 c = picture(TEXTURE, UV);
+	if (set_grade != vec3(1.0)) {
+		c.rgb = pow(c.rgb, vec3(set_grade.y)) * set_grade.x;
+		c.rgb = mix(vec3(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722))), c.rgb, set_grade.z);
+	}
+	if (paint > 0.0 && c.a > 0.0) {
+		c.rgb = mix(c.rgb, dab(TEXTURE, UV, c.rgb, 1.0 / SCREEN_PIXEL_SIZE.y), paint * 0.75);
+	}
+	vec2 fpx = UV / TEXTURE_PIXEL_SIZE + crop.xy;          // stored-frame pixel
+	vec2 fuv = crop.z > 0.0 ? fpx / crop.zw : UV;          // stored-frame UV
+	float blue = plume.a * smoothstep(0.06, 0.16, c.b - c.r);
+	c.rgb = mix(c.rgb, clamp(dot(c.rgb, vec3(0.3, 0.59, 0.11)) * plume.rgb * 1.5, 0.0, 1.0), blue);
+	float as_knight = prey.z > 0.0 ? prey.z * smoothstep(prey.x, prey.y, fpx.x) : 0.0;
+	c.rgb = pow(c.rgb, vec3(1.0 / mix(lift, 1.0, as_knight)));
+	c.rgb = min(c.rgb * mix(gain, 1.0, as_knight), vec3(1.0));
+	if (hue != 0.0) {   // rotate the chroma in YIQ, light kept; the victim in a finisher film keeps his
+		mat3 to_yiq = mat3(vec3(0.299, 0.596, 0.211), vec3(0.587, -0.274, -0.523), vec3(0.114, -0.322, 0.312));
+		mat3 to_rgb = mat3(vec3(1.0, 1.0, 1.0), vec3(0.956, -0.272, -1.106), vec3(0.621, -0.647, 1.703));
+		vec3 yiq = to_yiq * c.rgb;
+		float a = hue * (1.0 - as_knight);
+		yiq.yz = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * yiq.yz;
+		c.rgb = clamp(to_rgb * yiq, 0.0, 1.0);
+	}
+	float mx = max(c.r, max(c.g, c.b));
+	float mn = min(c.r, min(c.g, c.b));
+	float sat = mx > 0.0 ? (mx - mn) / mx : 0.0;
+	float warm = c.r - c.b;
+	float light_warm = smoothstep(0.40, 0.60, mx) * smoothstep(0.02, 0.07, warm);
+	float pale = light_warm * (1.0 - smoothstep(0.32, 0.52, sat));   // cloth and steel glints: finds the plume
+	float cloth = light_warm * (1.0 - smoothstep(0.42, 0.58, sat)) * smoothstep(0.065, 0.115, c.g - c.b);
+	if (cloth_shade > 0.0) {   // also the darker cream along the cloth's torn edges, else a pale fringe stays
+		float edge = smoothstep(0.26, 0.42, mx) * smoothstep(0.02, 0.06, warm)
+			* (1.0 - smoothstep(0.45, 0.6, sat)) * smoothstep(0.04, 0.09, c.g - c.b);
+		cloth = max(cloth, edge * cloth_shade);
+	}
+	float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+	vec3 tinted = clamp(lum * tint * 1.35, 0.0, 1.0);
+	if (cloth_shade > 0.0) {
+		vec3 calm = mix(vec3(dot(tint, vec3(0.3, 0.59, 0.11))), tint, 0.75);
+		vec3 folds = clamp(clamp(0.8 + (lum - 0.61) * 2.4, 0.2, 1.2) * calm * 1.05, 0.0, 1.0);
+		tinted = mix(tinted, folds, cloth_shade);
+	}
+	c.rgb = mix(c.rgb, tinted, cloth * mix(cloth_amount, 0.9, as_knight) * (1.0 - blue));
+	if (paint > 0.0) {
+		// The same tone as the painted backgrounds: no burning highlights, calmer colours, deeper darks.
+		vec3 p = c.rgb;
+		float pl = dot(p, vec3(0.2126, 0.7152, 0.0722));
+		float knee = 0.70;
+		float pl2 = pl > knee ? knee + (pl - knee) * 0.5 : pl;
+		p *= pl2 / max(pl, 1e-4);
+		p = mix(vec3(dot(p, vec3(0.2126, 0.7152, 0.0722))), p, 0.88);
+		p = pow(clamp(p, 0.0, 1.0), vec3(1.08));
+		c.rgb = mix(c.rgb, p, paint);
+	}
+	c.rgb *= ambient;
+	if (rim_color.a > 0.0) {
+		// Volume: the side towards the light a little brighter, the far side a little darker.
+		float side = dot(fuv - vec2(0.5), normalize(rim_dir));
+		c.rgb *= 1.0 + side * 0.5 * rim_color.a;
+		vec2 o = rim_dir * TEXTURE_PIXEL_SIZE;
+		float open = 1.0 - 0.5 * (texture(TEXTURE, UV + o).a + texture(TEXTURE, UV + o * 0.5).a);
+		c.rgb += rim_color.rgb * rim_color.a * 0.9 * open * c.a * (0.6 + 0.4 * lum);
+	}
+	if (rage > 0.0) {
+		float near = 0.0;
+		for (int i = 0; i < 8; i++) {
+			float a = float(i) * 0.785398;
+			near += texture(TEXTURE, UV + vec2(cos(a), sin(a)) * TEXTURE_PIXEL_SIZE * 7.0).a;
+		}
+		float edge = c.a * (1.0 - near / 8.0);
+		c.rgb = mix(c.rgb, c.rgb * vec3(1.3, 0.75, 0.7), 0.5 * rage);
+		c.rgb += vec3(1.0, 0.12, 0.05) * edge * 1.6 * rage;
+	}
+	c.rgb = mix(c.rgb, vec3(1.0, 0.35, 0.3), flash * 0.5);
+	if (cut_mode != 0) {
+		bool in_rect = fuv.x >= cut_rect.x && fuv.x <= cut_rect.z && fuv.y >= cut_rect.y && fuv.y <= cut_rect.w;
+		bool head = in_rect || (fuv.y < cut_rect.w && pale > 0.5);
+		if (head == (cut_mode == 1)) {
+			c.a = 0.0;
+		}
+	}
+	if (bump > 0.0) {
+		vec2 g = vec2(0.0);
+		for (int i = 1; i <= 3; i++) {
+			vec2 r = TEXTURE_PIXEL_SIZE * float(i * i) * 4.0;
+			g.x += texture(TEXTURE, UV - vec2(r.x, 0)).a - texture(TEXTURE, UV + vec2(r.x, 0)).a;
+			g.y += texture(TEXTURE, UV - vec2(0, r.y)).a - texture(TEXTURE, UV + vec2(0, r.y)).a;
+		}
+		vec2 q = TEXTURE_PIXEL_SIZE * 1.5;
+		vec3 w = vec3(0.3, 0.59, 0.11);
+		vec2 d = vec2(dot(texture(TEXTURE, UV - vec2(q.x, 0)).rgb - texture(TEXTURE, UV + vec2(q.x, 0)).rgb, w),
+			dot(texture(TEXTURE, UV - vec2(0, q.y)).rgb - texture(TEXTURE, UV + vec2(0, q.y)).rgb, w));
+		vec2 n = (g * 0.45 + d * 1.5) * bump;
+		NORMAL = normalize(vec3(n.x * flip_x, n.y, 1.0));
+	} else {
+		NORMAL = vec3(0.0, 0.0, 1.0);
+	}
+	// The ghost is only the monster: the victim's side of the film stays solid all along.
+	float victim_side = prey.y > 0.0 ? smoothstep(prey.x, prey.y, fpx.x) : 0.0;
+	c.a *= mix(mix(ghost.x, ghost.y, smoothstep(0.3, 0.95, fuv.y)), 1.0, victim_side);
+	COLOR = c * modulated;
+}
+
+// The scene's real lights only add this much of themselves: on art seen as painted, more burns
+// out the colours next to a fire. (Turning the lights themselves down darkens the painting.)
+const float LIGHT_TAKEN = 0.55;
+
+void light() {
+	float facing_it = max(dot(NORMAL, LIGHT_DIRECTION), 0.0);
+	LIGHT = vec4(LIGHT_COLOR.rgb * LIGHT_ENERGY * COLOR.rgb * facing_it * LIGHT_TAKEN, LIGHT_COLOR.a);
+}

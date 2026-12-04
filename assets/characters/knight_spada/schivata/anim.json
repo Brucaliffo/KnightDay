@@ -1,0 +1,18 @@
+{
+ "name": "schivata",
+ "frames": 14,
+ "fps": 12.0,
+ "size": [
+  258,
+  358
+ ],
+ "anchor": [
+  132.39229627970775,
+  353.2374100719424
+ ],
+ "hit": 4,
+ "loop_from": null,
+ "source": "schivata.mp4",
+ "start": 0.8333,
+ "end": 1.92
+}

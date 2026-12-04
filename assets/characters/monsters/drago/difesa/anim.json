@@ -1,0 +1,20 @@
+{
+ "name": "difesa",
+ "frames": 16,
+ "fps": 12,
+ "size": [
+  711,
+  717
+ ],
+ "anchor": [
+  225.5147539649373,
+  708.6060606060606
+ ],
+ "hit": 8,
+ "loop_from": null,
+ "source": "colpito.mp4",
+ "start": 0.0,
+ "end": 0.7,
+ "px": 632.0,
+ "far_leg": 100.0
+}

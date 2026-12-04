@@ -1,0 +1,37 @@
+{
+ "name": "esecuzione",
+ "frames": 144,
+ "fps": 24.0,
+ "size": [
+  1034,
+  526
+ ],
+ "anchor": [
+  258.673392,
+  493.84
+ ],
+ "hit": 104,
+ "loop_from": null,
+ "source": "sepolto.mp4",
+ "start": 0.0,
+ "end": 5.99,
+ "px": 480.0,
+ "sharpen": 70,
+ "blood": [],
+ "gush": [],
+ "prey": [
+  440,
+  470,
+  100000,
+  100001
+ ],
+ "remains": [
+  [
+   421,
+   438,
+   607,
+   82
+  ]
+ ],
+ "soundtrack": "sepolto"
+}

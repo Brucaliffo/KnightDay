@@ -1,0 +1,12 @@
+{
+ "verso":       ["guardia.mp4", 0, 12, -9],
+ "passo_1":     ["camminata.mp4", 8, 13, -12],
+ "passo_2":     ["camminata.mp4", 16, 21, -12],
+ "carica":      ["attacco.mp4", 5, 12, -9],
+ "colpo":       ["attacco.mp4", 13, 20, -4],
+ "carica_forte":["attacco_forte.mp4", 6, 20, -7],
+ "colpo_forte": ["attacco_forte.mp4", 25, 32, -3],
+ "colpito":     ["colpito.mp4", 11, 22, -4],
+ "parata":      ["difesa.mp4", 6, 18, -6],
+ "morte":       ["morte.mp4", 10, 30, -3]
+}

@@ -1,0 +1,41 @@
+{
+ "name": "esecuzione_c_1mano",
+ "frames": 144,
+ "fps": 24.0,
+ "size": [
+  1028,
+  666
+ ],
+ "anchor": [
+  176.2112352,
+  630.38976
+ ],
+ "hit": 82,
+ "loop_from": null,
+ "source": "esplosione_vicino_1mano.mp4",
+ "start": 0.0,
+ "end": 5.99,
+ "px": 480.0,
+ "sharpen": 70,
+ "blood": [
+  [
+   82,
+   500.0,
+   300.0,
+   80
+  ],
+  [
+   87,
+   520.0,
+   450.0,
+   40
+  ]
+ ],
+ "prey": [
+  320.0,
+  350.0,
+  60,
+  82
+ ],
+ "soundtrack": "esecuzione_c_1mano"
+}

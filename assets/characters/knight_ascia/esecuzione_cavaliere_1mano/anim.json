@@ -1,0 +1,27 @@
+{
+ "name": "esecuzione_cavaliere_1mano",
+ "frames": 168,
+ "fps": 24.0,
+ "size": [
+  901,
+  524
+ ],
+ "anchor": [
+  131.25,
+  512.5
+ ],
+ "hit": 48,
+ "loop_from": null,
+ "source": "ascia_1mano.mp4",
+ "start": 0.0,
+ "end": 7.0,
+ "sharpen": 70,
+ "remains": [
+  [
+   298,
+   450,
+   603,
+   67
+  ]
+ ]
+}

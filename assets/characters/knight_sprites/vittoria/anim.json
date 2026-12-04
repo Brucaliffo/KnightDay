@@ -1,0 +1,18 @@
+{
+ "name": "vittoria",
+ "frames": 27,
+ "fps": 12.0,
+ "size": [
+  309,
+  332
+ ],
+ "anchor": [
+  123.444,
+  328.05
+ ],
+ "hit": 9,
+ "loop_from": 9,
+ "source": "vittoria_b.mp4",
+ "start": 0.25,
+ "end": 2.5
+}

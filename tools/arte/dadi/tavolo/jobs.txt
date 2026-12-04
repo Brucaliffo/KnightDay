@@ -1,0 +1,2 @@
+tavolo: gpt-image-2 via Kling, job Ab9_FNcsn2BLTEscvx4y6SgLiv3yX-_7ZATKMlNdzHwnQKulY5lcZj_EkYQheKjDHj5elaN6 (2 images: a used, b spare)
+b -> assets/ui/dadi/tavolo_2.png

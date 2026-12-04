@@ -1,0 +1,18 @@
+{
+ "name": "spallata",
+ "frames": 28,
+ "fps": 12.0,
+ "size": [
+  389,
+  373
+ ],
+ "anchor": [
+  103.45828364534991,
+  368.8524590163934
+ ],
+ "hit": 16,
+ "loop_from": null,
+ "source": "spallata.mp4",
+ "start": 0.25,
+ "end": 2.5833
+}

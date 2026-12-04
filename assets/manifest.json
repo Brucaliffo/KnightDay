@@ -1,0 +1,41 @@
+{
+  "_readme": "One entry per shipped art file. source.kind: ai_generated | licensed | handmade | placeholder. See docs/art/guida-grafica.md.",
+  "assets": [
+    {
+      "path": "assets/backgrounds/foresta/full.png",
+      "role": "arena background",
+      "size": "1832x859 (2.13:1; game shows it ~750 px tall, so resolution is enough)",
+      "status": "in_game",
+      "source": { "kind": "ai_generated", "tool": "TODO: which generator", "date": "2026-11-19", "prompt_ref": "docs/art/guida-grafica.md#3-le-arene" },
+      "license": "TODO: check the generator's terms for commercial use",
+      "technical_checks_passed": true
+    },
+    { "path": "assets/backgrounds/palude/full.png", "role": "arena background", "status": "todo", "source": { "kind": "ai_generated" } },
+    { "path": "assets/backgrounds/rovine/full.png", "role": "arena background", "status": "todo", "source": { "kind": "ai_generated" } },
+    { "path": "assets/backgrounds/villaggio/full.png", "role": "arena background", "status": "todo", "source": { "kind": "ai_generated" } },
+    { "path": "assets/backgrounds/caverna/full.png", "role": "arena background", "status": "todo", "source": { "kind": "ai_generated" } },
+    { "path": "assets/backgrounds/osservatorio/full.png", "role": "arena background", "status": "todo", "source": { "kind": "ai_generated" } },
+    {
+      "path": "assets/characters/knight/",
+      "role": "knight cutout parts (cape, legs, torso_0-3, head_0-3, arm, sword, shield_0-3) + rig.json",
+      "status": "in_game",
+      "source": {
+        "kind": "ai_generated",
+        "tool": "OpenAI image generation",
+        "date": "2026-11-19",
+        "originals": ["art_src/knight/knight_green.webp", "art_src/sword/sword_green.webp", "art_src/shield/shield_green.webp"],
+        "processing": "tools/chroma_key.py (green removal) then tools/cut_knight.py (parts, 4 colour tints)"
+      },
+      "license": "TODO: check OpenAI terms for commercial use",
+      "technical_checks_passed": true
+    },
+    { "path": "assets/ui/menu/sfondo.png", "role": "title screen painting", "size": "1672x941", "status": "in_game", "source": { "kind": "ai_generated", "tool": "GPT image (ChatGPT)", "date": "2026-11-23", "prompt_ref": "docs/prompt/menu/prompt.md" }, "license": "TODO: check the generator's terms for commercial use", "technical_checks_passed": true },
+    { "path": "assets/ui/menu/pulsante_normale.png", "role": "menu button, normal", "size": "400x77", "status": "in_game", "source": { "kind": "ai_generated", "tool": "GPT image (ChatGPT)", "date": "2026-11-23", "prompt_ref": "docs/prompt/menu/prompt.md" }, "license": "TODO: check the generator's terms for commercial use", "technical_checks_passed": true },
+    { "path": "assets/ui/menu/pulsante_sopra.png", "role": "menu button, hover/focus", "size": "400x78", "status": "in_game", "source": { "kind": "ai_generated", "tool": "GPT image (ChatGPT)", "date": "2026-11-23", "prompt_ref": "docs/prompt/menu/prompt.md" }, "license": "TODO: check the generator's terms for commercial use", "technical_checks_passed": true },
+    { "path": "assets/ui/menu/pulsante_premuto.png", "role": "menu button, pressed", "size": "400x76", "status": "in_game", "source": { "kind": "ai_generated", "tool": "GPT image (ChatGPT)", "date": "2026-11-23", "prompt_ref": "docs/prompt/menu/prompt.md" }, "license": "TODO: check the generator's terms for commercial use", "technical_checks_passed": true },
+    { "path": "assets/ui/menu/cornice.png", "role": "menu panel frame (9-slice, 88 px corners)", "size": "489x484", "status": "in_game", "source": { "kind": "ai_generated", "tool": "GPT image (ChatGPT)", "date": "2026-11-23", "prompt_ref": "docs/prompt/menu/prompt.md" }, "license": "TODO: check the generator's terms for commercial use", "technical_checks_passed": true },
+    { "path": "assets/ui/menu/logo.png", "role": "game logo", "size": "900x297", "status": "in_game", "source": { "kind": "ai_generated", "tool": "GPT image (ChatGPT)", "date": "2026-11-23", "prompt_ref": "docs/prompt/menu/prompt.md" }, "license": "TODO: check the generator's terms for commercial use", "technical_checks_passed": true },
+    { "path": "assets/ui/menu/anima.ogv", "role": "title painting clip (loop, shown through its mask)", "size": "1280x720, 240 frames (forward and back)", "status": "in_game", "source": { "kind": "ai_generated", "tool": "Kling 4.0 flash (image to video)", "date": "2026-11-23", "prompt_ref": "docs/prompt/menu/prompt.md#sfondo-animato" }, "license": "TODO: check the generator's terms for commercial use", "technical_checks_passed": true },
+    { "path": "assets/ui/menu/anima_maschera.png", "role": "where the title clip shows", "size": "1280x720", "status": "in_game", "source": { "kind": "ai_generated", "tool": "Kling 4.0 flash (image to video)", "date": "2026-11-23", "prompt_ref": "docs/prompt/menu/prompt.md#sfondo-animato" }, "license": "TODO: check the generator's terms for commercial use", "technical_checks_passed": true }
+  ]
+}

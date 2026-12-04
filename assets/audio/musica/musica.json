@@ -1,0 +1,183 @@
+{
+ "mappa_palude": {
+  "name": "mappa_palude",
+  "source": "mappa/Ciò che affonda, attende.wav",
+  "kind": "loop",
+  "start": 16.192,
+  "end": 164.896,
+  "match": 0.776,
+  "length": 148.7,
+  "lufs_in": -14.1,
+  "gain_db": -3.9
+ },
+ "mappa_rovine": {
+  "name": "mappa_rovine",
+  "source": "mappa/La pietra ricorda.wav",
+  "kind": "loop",
+  "start": 19.947,
+  "end": 174.218,
+  "match": 0.783,
+  "length": 154.27,
+  "lufs_in": -15.3,
+  "gain_db": -2.7
+ },
+ "mappa_foresta": {
+  "name": "mappa_foresta",
+  "source": "mappa/Il sangue non dimentica.wav",
+  "kind": "loop",
+  "start": 7.979,
+  "end": 168.825,
+  "match": 0.806,
+  "length": 160.85,
+  "lufs_in": -16.4,
+  "gain_db": -1.6
+ },
+ "mappa_monti": {
+  "name": "mappa_monti",
+  "source": "mappa/Sopra ogni tempesta.wav",
+  "kind": "loop",
+  "start": 31.211,
+  "end": 213.024,
+  "match": 0.872,
+  "length": 181.81,
+  "lufs_in": -15.1,
+  "gain_db": -2.9
+ },
+ "scontro_palude": {
+  "name": "scontro_palude",
+  "source": "scontri/Annegati.wav",
+  "kind": "loop",
+  "start": 38.955,
+  "end": 110.183,
+  "match": 0.581,
+  "length": 71.23,
+  "lufs_in": -14.3,
+  "gain_db": -3.7
+ },
+ "scontro_rovine": {
+  "name": "scontro_rovine",
+  "source": "scontri/Ossa e colonne.wav",
+  "kind": "loop",
+  "start": 19.243,
+  "end": 92.025,
+  "match": 0.715,
+  "length": 72.78,
+  "lufs_in": -15.9,
+  "gain_db": -2.1
+ },
+ "scontro_foresta": {
+  "name": "scontro_foresta",
+  "source": "scontri/Corna e spine.wav",
+  "kind": "loop",
+  "start": 37.077,
+  "end": 104.393,
+  "match": 0.695,
+  "length": 67.32,
+  "lufs_in": -14.1,
+  "gain_db": -3.9
+ },
+ "scontro_monti": {
+  "name": "scontro_monti",
+  "source": "scontri/Il martello del Troll.wav",
+  "kind": "loop",
+  "start": 30.272,
+  "end": 127.477,
+  "match": 0.626,
+  "length": 97.2,
+  "lufs_in": -15.4,
+  "gain_db": -2.6
+ },
+ "scontro_tana_profonda": {
+  "name": "scontro_tana_profonda",
+  "source": "scontri/Il Custode guarda.wav",
+  "kind": "loop",
+  "start": 15.253,
+  "end": 105.734,
+  "match": 0.603,
+  "length": 90.48,
+  "lufs_in": -15.1,
+  "gain_db": -2.9
+ },
+ "duello": {
+  "name": "duello",
+  "source": "scontri/Cugini.wav",
+  "kind": "loop",
+  "start": 34.496,
+  "end": 114.709,
+  "match": 0.683,
+  "length": 80.21,
+  "lufs_in": -15.3,
+  "gain_db": -2.7
+ },
+ "vittoria": {
+  "name": "vittoria",
+  "source": "scontri/La tana è tua.wav",
+  "kind": "sting",
+  "length": 5.32,
+  "lufs_in": -16.1,
+  "gain_db": -1.9
+ },
+ "sconfitta": {
+  "name": "sconfitta",
+  "source": "scontri/In ginocchio.wav",
+  "kind": "sting",
+  "length": 9.16,
+  "lufs_in": -14.6,
+  "gain_db": -3.4
+ },
+ "taverna": {
+  "name": "taverna",
+  "source": "Città, castello e Osservatorio/Il Giudizio del Custode.wav",
+  "kind": "loop",
+  "start": 34.261,
+  "end": 107.723,
+  "match": 0.626,
+  "length": 73.46,
+  "lufs_in": -15.1,
+  "gain_db": -2.9
+ },
+ "castello": {
+  "name": "castello",
+  "source": "Città, castello e Osservatorio/Il tuo castello.wav",
+  "kind": "loop",
+  "start": 23.467,
+  "end": 122.652,
+  "match": 0.85,
+  "length": 99.19,
+  "lufs_in": -16.8,
+  "gain_db": -1.2
+ },
+ "osservatorio": {
+  "name": "osservatorio",
+  "source": "Città, castello e Osservatorio/Il Vegliante.wav",
+  "kind": "loop",
+  "start": 33.792,
+  "end": 193.721,
+  "match": 0.863,
+  "length": 159.93,
+  "lufs_in": -16.0,
+  "gain_db": -2.0
+ },
+ "menu": {
+  "name": "menu",
+  "source": "Città, castello e Osservatorio/KnightDay.wav",
+  "kind": "loop",
+  "start": 6.336,
+  "end": 91.659,
+  "match": 0.678,
+  "length": 85.32,
+  "lufs_in": -15.0,
+  "gain_db": -3.0
+ },
+ "scontro_testimone": {
+  "name": "scontro_testimone",
+  "source": "scontri/Il Testimone.wav",
+  "kind": "loop",
+  "start": 39.424,
+  "end": 201.681,
+  "match": 0.651,
+  "length": 162.26,
+  "lufs_in": -15.4,
+  "gain_db": -2.6
+ }
+}

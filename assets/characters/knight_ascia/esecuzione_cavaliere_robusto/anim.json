@@ -1,0 +1,27 @@
+{
+ "name": "esecuzione_cavaliere_robusto",
+ "frames": 168,
+ "fps": 24.0,
+ "size": [
+  895,
+  538
+ ],
+ "anchor": [
+  125.0,
+  512.5
+ ],
+ "hit": 54,
+ "loop_from": null,
+ "source": "ascia_robusto.mp4",
+ "start": 0.0,
+ "end": 7.0,
+ "sharpen": 70,
+ "remains": [
+  [
+   403,
+   448,
+   492,
+   86
+  ]
+ ]
+}

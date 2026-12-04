@@ -1,0 +1,41 @@
+{
+ "name": "esecuzione_b_1mano",
+ "frames": 144,
+ "fps": 24.0,
+ "size": [
+  1037,
+  652
+ ],
+ "anchor": [
+  156.0310752,
+  613.09248
+ ],
+ "hit": 74,
+ "loop_from": null,
+ "source": "esplosione_lontano_1mano.mp4",
+ "start": 0.0,
+ "end": 5.99,
+ "px": 480.0,
+ "sharpen": 70,
+ "blood": [
+  [
+   74,
+   600.0,
+   350.0,
+   80
+  ],
+  [
+   79,
+   600.0,
+   480.0,
+   40
+  ]
+ ],
+ "prey": [
+  440.0,
+  470.0,
+  60,
+  74
+ ],
+ "soundtrack": "esecuzione_b_1mano"
+}

@@ -1,0 +1,19 @@
+{
+ "name": "attacco_forte",
+ "frames": 31,
+ "fps": 12,
+ "size": [
+  770,
+  383
+ ],
+ "anchor": [
+  286.92062569802766,
+  376.78958785249455
+ ],
+ "hit": 21,
+ "loop_from": null,
+ "source": "attacco_forte.mp4",
+ "start": 0.4167,
+ "end": 2.98,
+ "hold": 11
+}
