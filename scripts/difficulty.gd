@@ -6,7 +6,9 @@ extends RefCounted
 ##   power   a monster's damage, times its points' (monsters.gd power_of)
 ##   hp      a monster's health, times its points'
 ##   none    chance a bot does nothing against a blow coming at it (no block, no dodge)
-##   parry   chance a bot that blocks waits for the last moment: a perfect parry, which staggers you
+##   learn   how many times in a row a knight may open with the same blow before a monster has read
+##           him: from then on it meets that blow for sure, with a perfect parry (which staggers him)
+##           if it blocks, a dodge if it dodges. It never parries by chance (bot_brain.gd _read).
 ##   skill   added to a monster's eye for openings (bot_brain.gd _skill): punishing a missed blow
 ##   pace    pause between a bot's attacks, times normal (lower = it presses harder)
 ##   combo   chance a bot runs its longest chain instead of a random one
@@ -18,9 +20,9 @@ extends RefCounted
 const DEFAULT := "medio"
 const NAMES := {"facile": "Facile", "medio": "Medio", "difficile": "Difficile"}   # options order
 const LEVELS := {
-	"facile": {"power": 0.7, "hp": 0.8, "none": 0.5, "parry": 0.1, "skill": -0.25, "pace": 1.5, "combo": 0.0, "gold": 0.1, "horse": true, "boss_hp": 0.5, "boss_power": 0.6},
-	"medio": {"power": 1.0, "hp": 1.0, "none": 0.25, "parry": 0.35, "skill": 0.0, "pace": 1.0, "combo": 0.0, "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
-	"difficile": {"power": 1.4, "hp": 1.4, "none": 0.05, "parry": 0.8, "skill": 0.45, "pace": 0.6, "combo": 0.6, "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
+	"facile": {"power": 0.7, "hp": 0.8, "none": 0.5, "learn": 5, "skill": -0.25, "pace": 1.5, "combo": 0.0, "gold": 0.1, "horse": true, "boss_hp": 0.5, "boss_power": 0.6},
+	"medio": {"power": 1.0, "hp": 1.0, "none": 0.25, "learn": 3, "skill": 0.0, "pace": 1.0, "combo": 0.0, "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
+	"difficile": {"power": 1.4, "hp": 1.4, "none": 0.05, "learn": 2, "skill": 0.45, "pace": 0.6, "combo": 0.6, "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
 }
 
 

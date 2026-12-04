@@ -24,6 +24,8 @@ func _init() -> void:
 	_test_parry()
 	_test_out_of_breath()
 	_test_dodge()
+	_test_dodge_never_lost()
+	_test_monster_reads_habits()
 	_test_round_end_and_reset()
 	_test_input_is_clamped()
 	_test_thrust_reach()
@@ -281,6 +283,80 @@ func _test_dodge() -> void:
 	_in(b, -1.0, false, false, 0, 1)  # roll through the attacker
 	_run(sim, 1.0)
 	_check(b.hp == FighterSim.MAX_HP, "dodge i-frames avoid the hit")
+
+
+## A knight's dodge is never swallowed: it calls off his own blow being drawn (as his guard does),
+## a press made while he reels waits until he can move, and one refused for breath says so.
+func _test_dodge_never_lost() -> void:
+	print("dodge never lost")
+	var sim := _duel(300.0)
+	var a: FighterSim = sim.fighters[1]
+	_in(a, 0.0, false, false, 1, 0)
+	_run(sim, 0.1)
+	_check(a.state == FighterSim.State.WINDUP, "drawing a blow")
+	_in(a, 0.0, false, false, 1, 1)
+	_run(sim, 2.0 * DT)
+	_check(a.state == FighterSim.State.DODGE, "a dodge calls the blow off")
+	# Hit: the press made at once is kept until he is free (HIT_TIME is longer than INPUT_BUFFER).
+	var sim2 := _duel(80.0)
+	var k: FighterSim = sim2.fighters[1]
+	var m: FighterSim = sim2.fighters[2]
+	_in(m, 0.0, false, false, 1, 0)
+	var hit_at := -1
+	for i in int(1.0 / DT):
+		sim2.step(DT)
+		if k.state == FighterSim.State.HIT:
+			hit_at = i
+			break
+	_check(hit_at >= 0, "the knight is hit")
+	_in(k, 0.0, false, false, 0, 1)
+	var dodged := false
+	for i in int(0.6 / DT):
+		sim2.step(DT)
+		dodged = dodged or k.state == FighterSim.State.DODGE
+	_check(dodged, "a dodge pressed while hit starts when he is free")
+	# Out of breath: told once.
+	var sim3 := _duel(300.0)
+	var t: FighterSim = sim3.fighters[1]
+	t.stamina = 5.0
+	t.regen = 0.0
+	_in(t, 0.0, false, false, 0, 1)
+	var ev := _types(_run(sim3, 0.4))
+	_check(ev.count("tired") == 1 and t.state == FighterSim.State.IDLE, "a dodge refused for breath says so, once")
+	_in(t, 0.0, true, false, 0, 1)
+	ev = _types(_run(sim3, 0.2))
+	_check(ev.count("tired") == 1 and t.state == FighterSim.State.IDLE, "so does a guard")
+
+
+## A monster parries only a habit: the same opening again and again ("learn" times, by difficulty).
+## Openings that change are met by chance, never with a perfect parry.
+func _test_monster_reads_habits() -> void:
+	print("monsters read a habit, never parry by chance")
+	for varied: bool in [false, true]:
+		var brain := BotBrain.new()
+		brain.profile = Monsters.info("orco")   # it blocks
+		brain.level = Difficulty.of("medio")
+		brain.level = brain.level.duplicate()
+		brain.level["none"] = 0.0
+		var parries: Array = []
+		for n in 6:
+			var atk := "affondo" if varied and n % 2 == 1 else "fendente"
+			var windup := float(FighterSim.ATTACKS[atk]["windup"])
+			var parried := false
+			for st: float in [-1.0, 0.0, windup * 0.5, windup - 0.05]:
+				var frame := {
+					-1000: {"id": -1000, "x": 700.0, "z": 80.0, "state": FighterSim.State.IDLE, "state_t": 1.0,
+						"kind": "orco", "attack": "", "hp": 100.0, "max_hp": 100.0, "stamina": 100.0},
+					1: {"id": 1, "x": 700.0 - Monsters.body("orco") - 60.0, "z": 80.0, "kind": "", "hp": 100.0,
+						"state": FighterSim.State.IDLE if st < 0.0 else FighterSim.State.WINDUP,
+						"state_t": maxf(st, 0.0), "attack": "" if st < 0.0 else atk, "slow": 1.0}}
+				var cmd: Dictionary = brain.think(-1000, frame, DT)
+				parried = parried or (cmd["block"] and cmd["parry"])
+			parries.append(parried)
+		if varied:
+			_check(not parries.has(true), "openings that change: no perfect parry %s" % [parries])
+		else:
+			_check(parries == [false, false, true, true, true, true], "the third same opening is parried %s" % [parries])
 
 
 func _test_round_end_and_reset() -> void:
@@ -928,9 +1004,9 @@ func _test_difficulty() -> void:
 	var h := Difficulty.of("difficile")
 	_check(Difficulty.of("") == m and Difficulty.of("boh") == m, "an unknown choice is medium")
 	_check(m["power"] == 1.0 and m["hp"] == 1.0 and m["pace"] == 1.0, "medium changes nothing")
-	for k: String in ["power", "hp", "parry", "skill", "combo"]:
+	for k: String in ["power", "hp", "skill", "combo"]:
 		_check(float(e[k]) <= float(m[k]) and float(m[k]) <= float(h[k]) and float(e[k]) < float(h[k]), "%s grows with difficulty" % k)
-	for k: String in ["none", "pace"]:
+	for k: String in ["none", "pace", "learn"]:
 		_check(float(e[k]) > float(m[k]) and float(m[k]) > float(h[k]), "%s shrinks with difficulty" % k)
 	# On easy a lair's boss is much softer: a knight in full plate (185 HP with a cure) is not felled
 	# in four blows, and his axe with strength (x1.56) does not need twelve.

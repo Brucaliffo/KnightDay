@@ -43,6 +43,9 @@ const BLOCK_REGEN := 0.0           # behind a raised guard stamina does not come
 const GUARD_MIN := 15.0            # stamina needed to raise the guard: out of breath you cannot block
 const BODY_RADIUS := 36.0
 const INPUT_BUFFER := 0.2
+## A dodge pressed while he cannot move yet (hit, reeling, pinned behind his guard) waits longer:
+## its buffer runs down this much slower, so it starts the moment he is free (0.2 s lasts 0.5 s).
+const LOCKED_DRAIN := 0.4
 # Depth: one standard band for every blow, knight or monster, big or small. Two fighters further
 # apart than this in depth do not hit each other, whatever the attack or the size of the bodies
 # (it used to grow with the bodies, so a big monster reached a knight two lanes away while the
@@ -165,6 +168,7 @@ var stagger_for: float = STAGGER_TIME   # how long this STAGGER lasts (longer fo
 var drink_event: int = 0           # 1: started drinking, 2: healed (read and cleared by the arena)
 var tired_event := false           # a knight's blow did not start for lack of stamina (read and cleared by the arena)
 var _tired_told := false           # ...said once per press
+var _dodge_tired_told := false     # the same for a dodge or a guard refused for lack of breath
 ## A guard raised just in time turns into a perfect parry. A bot's guard does only when the bot
 ## meant it (BotBrain sets it, as often as the difficulty's "parry" says); otherwise it is a block,
 ## even when its reflexes raised it late.
@@ -223,6 +227,7 @@ func apply_input(move_x: float, move_z: float, block: bool, attack_held: bool,
 	in_move = Vector2(clampf(move_x, -1.0, 1.0), clampf(move_z, -1.0, 1.0)).limit_length(1.0)
 	if block and not in_block:
 		_block_fresh = true
+		_dodge_tired_told = false
 	in_block = block
 	in_attack_held = attack_held
 	if attack_seq > _last_attack_seq:
@@ -232,6 +237,7 @@ func apply_input(move_x: float, move_z: float, block: bool, attack_held: bool,
 	if dodge_seq > _last_dodge_seq:
 		_last_dodge_seq = dodge_seq
 		_dodge_buffer = INPUT_BUFFER
+		_dodge_tired_told = false
 	if drink_seq > _last_drink_seq:
 		_last_drink_seq = drink_seq
 		_drink_buffer = INPUT_BUFFER
@@ -412,6 +418,21 @@ func _start_attack(kind: String) -> bool:
 	return true
 
 
+func _start_dodge() -> void:
+	_dodge_buffer = 0.0
+	_attack_buffer = 0.0
+	stamina -= DODGE_COST
+	dodge_vec = in_move.normalized() if in_move.length() > 0.2 else Vector2(-facing, 0)
+	enter(State.DODGE)
+
+
+## Tells the player once per press that he is out of breath (the arena shows "Senza fiato!").
+func _tell_tired() -> void:
+	if kind.is_empty() and not _dodge_tired_told:
+		tired_event = true
+		_dodge_tired_told = true
+
+
 func tick(delta: float, bounds: Rect2) -> void:
 	if entering:
 		state_t += delta
@@ -446,7 +467,8 @@ func tick(delta: float, bounds: Rect2) -> void:
 	var block_pressed := _block_fresh and in_block
 	_block_fresh = false
 	_attack_buffer = maxf(0.0, _attack_buffer - delta)
-	_dodge_buffer = maxf(0.0, _dodge_buffer - delta)
+	var locked := state == State.HIT or state == State.STAGGER or guard_stun > 0.0
+	_dodge_buffer = maxf(0.0, _dodge_buffer - delta * (LOCKED_DRAIN if locked else 1.0))
 	_drink_buffer = maxf(0.0, _drink_buffer - delta)
 	var a := attack_data()
 
@@ -457,6 +479,14 @@ func tick(delta: float, bounds: Rect2) -> void:
 		_attack_buffer = 0.0
 		enter(State.BLOCK)
 		return
+	# A knight's dodge calls it off the same way (a shield's guard could, a two-handed sword's
+	# dodge could not: the press was lost while his own blow played out).
+	if _dodge_buffer > 0.0 and kind.is_empty() \
+			and (state == State.WINDUP or state == State.CHARGE or state == State.RECOVER):
+		if stamina >= DODGE_COST:
+			_start_dodge()
+			return
+		_tell_tired()
 
 	match state:
 		State.IDLE, State.BLOCK:
@@ -470,14 +500,13 @@ func tick(delta: float, bounds: Rect2) -> void:
 			elif _attack_buffer > 0.0 and _start_attack(_choose_opening()):
 				pass
 			elif _dodge_buffer > 0.0 and stamina >= DODGE_COST:
-				_dodge_buffer = 0.0
-				stamina -= DODGE_COST
-				dodge_vec = in_move.normalized() if in_move.length() > 0.2 else Vector2(-facing, 0)
-				enter(State.DODGE)
+				_start_dodge()
 			elif state == State.IDLE and in_block and stamina >= GUARD_MIN:
 				enter(State.BLOCK)
 			elif state == State.BLOCK and not in_block:
 				enter(State.IDLE)
+			elif _dodge_buffer > 0.0 or (block_pressed and state == State.IDLE):
+				_tell_tired()   # a dodge or a guard refused: out of breath
 		State.WINDUP:
 			if state_t >= float(a["windup"]):
 				# Still holding the button at the top of an overhead swing: start charging.
@@ -560,4 +589,4 @@ func tick(delta: float, bounds: Rect2) -> void:
 func to_array() -> Array:
 	return [id, x, z, facing, int(state), state_t, hp, stamina, color_index, wins,
 		maxi(ATTACK_NAMES.find(attack), 0), max_hp, kind, potions, max_stamina, weapon, finish, exec_back,
-		1 if thrown else 0]
+		1 if thrown else 0, slow]

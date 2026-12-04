@@ -6,6 +6,11 @@ extends RefCounted
 ## so the same numbers drive the simulation and the 2.5D drawing.
 
 const GUARD_TURN_RANGE := 420.0   # how far a swing can be for a raised guard to turn to it
+## A knight drawing a blow on a monster keeps on it (_aim_knights): this fast in depth and along
+## the floor, if it is no further than this past the blow's reach.
+const AIM_Z := 60.0
+const AIM_X := 150.0
+const AIM_PAST := 70.0
 const FighterSim = preload("res://scripts/fighter_sim.gd")
 
 const ARENA_MIN := 140.0
@@ -107,6 +112,7 @@ func step(delta: float) -> Array:
 			events.append({"type": "tired", "target": f.id, "x": f.x, "z": f.z, "dir": f.facing})
 			f.tired_event = false
 	_land_executions(events)
+	_aim_knights(list, delta)
 	for a: FighterSim in list:
 		if a.state == FighterSim.State.ACTIVE:
 			_resolve_swing(a, list, events)
@@ -230,6 +236,31 @@ func _land_executions(events: Array) -> void:
 		a.hp = minf(a.max_hp, a.hp + 15.0)   # a finisher is worth the risk
 		events.append({"type": "executed", "attacker": a.id, "target": v.id,
 			"x": v.x, "z": v.z, "dir": a.facing, "weapon": "spada" if a.kind.is_empty() else "mostro"})
+
+
+## A knight drawing a blow keeps on the monster in front of him, as a monster drawing its own keeps
+## on him (FighterSim MONSTER_AIM, MONSTER_STEP): one that drifts off his line in depth, or a step
+## back out of reach, while he winds up is followed, so the same blow from the same place lands.
+func _aim_knights(list: Array, delta: float) -> void:
+	for a: FighterSim in list:
+		if not a.kind.is_empty() or not (a.state == FighterSim.State.WINDUP or a.state == FighterSim.State.CHARGE):
+			continue
+		var best: FighterSim = null
+		for b: FighterSim in list:
+			if b == a or b.kind.is_empty() or b.fixed or not b.can_be_hit():
+				continue
+			var dx := b.x - a.x
+			if dx * a.facing <= 0.0 or absf(dx) > a.reach_on(a.attack, b) + AIM_PAST \
+					or absf(b.z - a.z) > FighterSim.depth_band() * 2.0:
+				continue
+			if best == null or absf(dx) < absf(best.x - a.x):
+				best = b
+		if best == null:
+			continue
+		a.z = clampf(move_toward(a.z, best.z, AIM_Z * delta), Z_MIN, Z_MAX)
+		var short := absf(best.x - a.x) - (a.reach_on(a.attack, best) - 15.0)
+		if short > 0.0:
+			a.x = clampf(a.x + a.facing * minf(short, AIM_X * delta), bounds.position.x, bounds.end.x)
 
 
 static func _floor_dist(a: FighterSim, b: FighterSim) -> float:

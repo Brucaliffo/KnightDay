@@ -34,6 +34,12 @@ var _open_seen := false   # this opening was already weighed
 var profile: Dictionary = {}
 var level: Dictionary = Difficulty.of(Difficulty.DEFAULT)   # how hard it fights (difficulty.gd)
 var _late_guard := false   # this block waits for the last moment: a parry
+## The knight's habits (_read): the blow he opened with last, how many times in a row, and his
+## state a moment ago (to see a new opening start).
+var _o_id := 0
+var _o_prev := -1
+var _last_open := ""
+var _same_open := 0
 
 
 func _can(attack: String) -> bool:
@@ -114,6 +120,7 @@ func think(my_id: int, frame: Dictionary, delta: float) -> Dictionary:
 			round_x = -round_x
 	var o_state := int(other["state"])
 	var o_attack: String = other.get("attack", "")
+	_read(other, o_state, o_attack)
 	_attack_cd -= delta
 
 	# Someone is on his knees: walk up and finish him.
@@ -158,13 +165,18 @@ func think(my_id: int, frame: Dictionary, delta: float) -> Dictionary:
 			var heavy := o_state == FighterSim.State.CHARGE or o_attack == "pesante"
 			var r := _rng.randf()
 			var none := float(level["none"])
-			if r < none:
+			# A blow it has read (the same opening again and again) it meets for sure, and a
+			# guard against it is a perfect parry; any other is a roll, and never a parry.
+			var read := _same_open >= int(level.get("learn", 3))
+			if read and not heavy and o_attack != "spallata":
+				_reaction = "block"
+			elif read or heavy or o_attack == "spallata":
+				_reaction = "dodge" if read or r >= none else "none"
+			elif r < none:
 				_reaction = "none"
-			elif heavy or o_attack == "spallata":
-				_reaction = "dodge"
 			else:
 				_reaction = "block" if (r - none) / (1.0 - none) < 0.67 else "dodge"
-			_late_guard = _rng.randf() < float(level["parry"])
+			_late_guard = read
 			# A monster only does what its clips show.
 			var def := _defence()
 			if def == "":
@@ -273,11 +285,29 @@ func _skill() -> float:
 	return clampf(0.45 + (pts - 8) * 0.0625 + float(level["skill"]), 0.1, 1.0)
 
 
+## Keeps count of how the knight opens: the same blow started from rest (not chained) again and
+## again is a habit a monster reads (difficulty "learn"). Another blow, or another knight, starts over.
+func _read(other: Dictionary, o_state: int, o_attack: String) -> void:
+	var oid := int(other.get("id", 0))
+	if oid != _o_id:
+		_o_id = oid
+		_o_prev = -1
+		_last_open = ""
+		_same_open = 0
+	var drawing := o_state == FighterSim.State.WINDUP or o_state == FighterSim.State.CHARGE
+	var busy := _o_prev == FighterSim.State.WINDUP or _o_prev == FighterSim.State.CHARGE \
+		or _o_prev == FighterSim.State.ACTIVE or _o_prev == FighterSim.State.RECOVER
+	if drawing and _o_prev != -1 and not busy and not o_attack.is_empty():
+		_same_open = _same_open + 1 if o_attack == _last_open else 1
+		_last_open = o_attack
+	_o_prev = o_state
+
+
 ## A guard meant as a parry stays down until the blow is about to land (inside the parry window).
 func _too_early(other: Dictionary, o_state: int, o_attack: String) -> bool:
 	if o_state != FighterSim.State.WINDUP or o_attack.is_empty():
 		return false
-	var slow := float(Monsters.info(str(other.get("kind", ""))).get("slow", 1.0))
+	var slow := float(other.get("slow", Monsters.info(str(other.get("kind", ""))).get("slow", 1.0)))
 	var left := float(FighterSim.timing(o_attack, slow)["windup"]) - float(other["state_t"])
 	return left > FighterSim.PARRY_WINDOW * 0.6
 
@@ -358,6 +388,13 @@ func _monster_tactics(cmd: Dictionary, me: Dictionary, other: Dictionary, dist: 
 				mv.x = round_x
 			if absf(dz) > 8.0:
 				mv.y = signf(dz)
+	if _reaction == "none":
+		# Caught by a blow it does not answer: it takes it where it stands, it does not drift
+		# out of it (the knight's blow would go through the air with nothing shown to say why).
+		if mv.x * dir < 0.0:
+			mv.x = 0.0
+		if _plan != "commit":
+			mv.y = 0.0
 	if my_state == FighterSim.State.WINDUP or my_state == FighterSim.State.CHARGE:
 		# Drawing the blow: keep on him, so stepping back is not enough to make it miss.
 		mv = Vector2(dir if hit_dist > 30.0 else 0.0, signf(dz) if absf(dz) > 6.0 else 0.0)

@@ -886,7 +886,8 @@ static func _fields(arr: Array) -> Dictionary:
 		"weapon": str(arr[15]) if arr.size() > 15 else "",
 		"finish": int(arr[16]) if arr.size() > 16 else 0,
 		"exec_back": float(arr[17]) if arr.size() > 17 else 0.0,
-		"thrown": arr.size() > 18 and int(arr[18]) != 0}
+		"thrown": arr.size() > 18 and int(arr[18]) != 0,
+		"slow": float(arr[19]) if arr.size() > 19 else 1.0}
 
 
 func _on_snapshot(data: Array) -> void:
