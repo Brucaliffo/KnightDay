@@ -58,6 +58,8 @@ func _init() -> void:
 	_test_mud()
 	_test_haunt()
 	_test_gaze()
+	_test_step()
+	_test_zap()
 	if _failures == 0:
 		print("ALL TESTS PASSED")
 	quit(1 if _failures > 0 else 0)
@@ -1493,6 +1495,137 @@ func _test_gaze() -> void:
 		"its blow shatters the stone and frees him")
 	_check(hit >= 0 and absf(hp - k.hp - plain * FighterSim.PETRIFY_STRIKE) < 1.0,
 		"...and hurts %.1f times as much (%.0f, a plain blow %.0f)" % [FighterSim.PETRIFY_STRIKE, hp - k.hp, plain])
+
+
+## The Witness's step (FighterSim "passo"): it fades out (nothing touches it), a shadow spreads
+## behind the knight and follows him till it is held, and it comes back there facing him, drawing its
+## blow at once: a blow like any other, parried with him turned round, missed if he walked out of it.
+func _test_step() -> void:
+	print("the witness's step")
+	var r := _cornuto_fight(700.0, 1100.0, "testimone")
+	var sim: ArenaSim = r[0]
+	var k: FighterSim = r[1]
+	var m: FighterSim = r[2]
+	var ranged: Dictionary = m.ranged
+	var windup := float(ranged["windup"])
+	var stamina := m.stamina
+	var behind := 700.0 - ArenaSim.step_dist(m)
+	_roots(m, 1)
+	var ev := _run(sim, FighterSim.STEP_VANISH + 0.05)
+	var types := _types(ev)
+	_check(m.attack == "passo" and m.stamina < stamina and types.has("step_warn"), "it starts to fade, and a shadow spreads behind him")
+	_check(m.vanished() and not m.can_be_hit(), "gone into smoke, nothing touches it")
+	ev = _run(sim, windup - FighterSim.STEP_VANISH)
+	types = _types(ev)
+	_check(types.has("step_lock") and types.has("step_appear"), "the shadow is held, and it comes back")
+	_check(absf(m.x - behind) < 2.0 and m.facing == 1, "behind him (x %.0f, shadow %.0f), facing him" % [m.x, behind])
+	_check(m.attack == "fendente" and m.state == FighterSim.State.WINDUP and k.facing == -1,
+		"drawing its blow at once; he has turned round to it")
+	var hp := k.hp
+	ev = _run(sim, 1.0)
+	_check(k.hp < hp, "the blow lands on him if he does nothing (%.0f)" % (hp - k.hp))
+	# Turned round, his guard takes it.
+	r = _cornuto_fight(700.0, 1100.0, "testimone")
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	_roots(m, 1)
+	_run(sim, windup + 0.1)
+	hp = k.hp
+	_in(k, 0, true, false, 0, 0)
+	ev = _run(sim, 0.8)
+	_check((_types(ev).has("block") or _types(ev).has("parry")) and hp - k.hp < 10.0,
+		"turned round, his guard takes it (%.0f through)" % (hp - k.hp))
+	# Walking out of the shadow once it is held: the blow falls short.
+	r = _cornuto_fight(700.0, 1100.0, "testimone")
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	_roots(m, 1)
+	_run(sim, windup - FighterSim.STEP_LOCK + 0.02)
+	hp = k.hp
+	for i in int(1.2 / DT):
+		_in(k, 1.0, false, false, 0, 0)
+		sim.step(DT)
+	_check(k.hp == hp, "walking away from the held shadow, the blow falls short")
+	# Against the edge: it comes back in front of him.
+	r = _cornuto_fight(300.0, 900.0, "testimone")
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	_roots(m, 1)
+	_run(sim, windup + 0.1)
+	_check(m.x > k.x and absf(m.x - (300.0 + ArenaSim.step_dist(m))) < 2.0, "no room behind him: in front (x %.0f)" % m.x)
+
+
+## The Witness's lightning (FighterSim "fulmine", its rage's blow from afar, in turn with the step): its
+## hand crackles, then a stream to the nearest knight in front for "active": he stands shaking and
+## loses ZAP_DPS a second; his guard turned to it takes it on his stamina; a dodge as it starts misses it.
+func _zap_fight(knight_x := 500.0) -> Array:
+	var r := _cornuto_fight(knight_x, 900.0, "testimone")
+	var m: FighterSim = r[2]
+	m.ranged_alt = Monsters.info("testimone")["rage"]["ranged"]
+	m.alt_next = true
+	return r
+
+
+func _test_zap() -> void:
+	print("the witness's lightning")
+	var r := _zap_fight()
+	var sim: ArenaSim = r[0]
+	var k: FighterSim = r[1]
+	var m: FighterSim = r[2]
+	var windup := float(m.ranged_alt["windup"])
+	var active := float(m.ranged_alt["active"])
+	var hp := k.hp
+	_roots(m, 1)
+	var ev := _run(sim, windup - 0.05)
+	_check(m.attack == "fulmine" and _types(ev).has("zap_warn") and k.hp == hp, "its hand crackles first, nothing yet")
+	ev = _run(sim, 0.3)
+	_check(_types(ev).has("zap_start") and k.state == FighterSim.State.HIT, "the stream reaches him: he stands shaking")
+	ev = _run(sim, active)
+	var lost := hp - k.hp
+	var want := FighterSim.ZAP_DPS * m.power * active
+	_check(absf(lost - want) < 1.5 and _types(ev).has("zap_end"), "%.1f lost over the stream (%.1f)" % [lost, want])
+	_run(sim, 1.0)
+	_roots(m, 2)
+	_run(sim, 0.1)
+	_check(m.attack == "passo", "the next blow from afar is the step, in turn")
+	# Behind his guard, facing it: his stamina takes it.
+	r = _zap_fight()
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	hp = k.hp
+	var sta := k.stamina
+	_in(k, 0, true, false, 0, 0)
+	_roots(m, 1)
+	ev = _run(sim, windup + active + 0.1)
+	_check(k.hp == hp and k.stamina < sta - 10.0 and _types(ev).has("zap_guard"),
+		"his guard takes it: no life lost, %.0f stamina" % (sta - k.stamina))
+	# A dodge as it starts: missed altogether.
+	r = _zap_fight()
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	hp = k.hp
+	_roots(m, 1)
+	_run(sim, windup - 0.1)
+	_in(k, 0, false, false, 0, 1)
+	ev = _run(sim, active + 0.3)
+	var start: Array = ev.filter(func(e: Dictionary) -> bool: return e["type"] == "zap_start")
+	_check(k.hp == hp and start.size() == 1 and bool(start[0]["miss"]), "dodged as it starts: it misses him")
+	# Out of its reach: nothing.
+	r = _zap_fight()
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	m.x = ArenaSim.ARENA_MAX
+	k.x = ArenaSim.ARENA_MIN   # the floor's two ends: 1000 apart
+	hp = k.hp
+	_roots(m, 1)
+	_run(sim, windup + active)
+	_check(k.hp == hp, "out of its reach (%.0f away), nothing" % absf(m.x - k.x))
 
 
 ## The slime's clod (FighterSim "zolla"): it lands where he stood when it took aim, through a guard;

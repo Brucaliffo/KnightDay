@@ -113,7 +113,18 @@ var _variant: Array = VARIANTS[0]
 var _finish_n := 0                # which finisher the server picked (FighterSim.finish)
 var _one_hand := false             # the knight it finishes holds a one-handed set (use_finish_for)
 var _rage := 0.0                   # 0..1, the red glow of a raging monster (_show_rage)
-var _stone := 0.0                  # 0..1, how far up the guardian's stone has climbed him (PETRIFIED)
+var _aura: Node2D
+var shaking := false               # the Witness's lightning is on him (game.gd, ArenaZap.shaking)
+var _charred := 0.0                 # ...how far it has charred him (0..1)
+const CHARRED := Color(0.55, 0.45, 0.38)   # charred through: his colours this dark
+const CHAR_SMOKE := Color(0.62, 0.62, 0.6)   # ...grey smoke rising off him
+const CHAR_IN := 1.1                # charring this much a second under the lightning
+const CHAR_OUT := 0.25              # ...and coming back this much a second after
+var _wisps: Array = []              # the Witness's rage: spectral smoke off it, {p, v, r, life, age} global
+const WISP := Color(0.03, 0.02, 0.05)
+var _stone := 0.0                   # 0..1, how far up the guardian's stone has climbed him (PETRIFIED)
+var _gone := 0.0                    # the Witness gone into smoke (0 seen, 1 gone)
+const STEP_BACK := 0.18             # ...and back out of it this fast
 var _root_free := -1.0             # seconds since the roots let him go (they sink back), -1 when none
 var _ghost := Vector2.ONE          # see-through ghost: opacity at the top and at the bottom
 var _scene_light: Dictionary = SceneLight.NEUTRAL   # the arena's light (set_light)
@@ -541,6 +552,10 @@ func _ready() -> void:
 	_overlay = Node2D.new()
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
+	_aura = Node2D.new()   # behind the figure: the Witness's spectral smoke
+	_aura.draw.connect(_draw_wisps)
+	add_child(_aura)
+	move_child(_aura, 0)
 
 
 ## The arena's light (SceneLight.analyse of its painting).
@@ -575,6 +590,8 @@ func apply(f: Dictionary, delta: float) -> void:
 		anim_t = st
 	else:
 		anim_t += delta
+	if shaking and new_state == FighterSim.State.HIT:
+		anim_t = minf(anim_t, FighterSim.ZAP_HOLD)   # the lightning holds him in one pose
 	var was_down := is_downed()
 	if state == FighterSim.State.ROOTED and new_state != FighterSim.State.ROOTED:
 		_root_free = 0.0
@@ -628,6 +645,27 @@ func apply(f: Dictionary, delta: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("flash", 1.0 if _flash > 0.0 else 0.0)
 	var dodging := state == FighterSim.State.DODGE and anim_t < FighterSim.DODGE_IFRAMES
 	modulate.a = 0.7 if dodging else 1.0
+	# The Witness's step: it fades into smoke, and back out of it on the shadow (scripts/arena_step.gd).
+	if attack == "passo" and (state == FighterSim.State.WINDUP or state == FighterSim.State.ACTIVE):
+		_gone = 1.0 if state == FighterSim.State.ACTIVE else clampf(anim_t / FighterSim.STEP_VANISH, 0.0, 1.0)
+	else:
+		_gone = maxf(0.0, _gone - delta / STEP_BACK)
+	modulate.a *= 1.0 - _gone
+	# The Witness's lightning on him (game.gd from ArenaZap): he shakes where he stands.
+	_flip.position = Vector2(randf_range(-3.0, 3.0), randf_range(-1.5, 1.5)) if shaking else Vector2.ZERO
+	# ...and it chars him: he darkens while it is on him, and slowly comes back after, smoking.
+	_charred = clampf(_charred + (CHAR_IN if shaking else -CHAR_OUT) * delta, 0.0, 1.0)
+	_sprite.modulate = Color.WHITE.lerp(CHARRED, _charred)
+	if _charred > 0.1 and monster.is_empty() and randf() < delta * 30.0 * _charred:
+		var h := _stored_px * absf(scale.y)
+		_wisps.append({"p": global_position + Vector2(randf_range(-0.12, 0.12) * h, -h * randf_range(0.2, 0.9)),
+			"v": Vector2(randf_range(-12.0, 12.0), -randf_range(50.0, 90.0)) * h / 300.0,
+			"r": randf_range(0.05, 0.09) * h, "life": randf_range(0.9, 1.5), "age": 0.0})
+	if monster.is_empty():
+		for w: Dictionary in _wisps:
+			w["age"] = float(w["age"]) + delta
+			w["p"] = (w["p"] as Vector2) + (w["v"] as Vector2) * delta
+		_wisps = _wisps.filter(func(w: Dictionary) -> bool: return float(w["age"]) < float(w["life"]))
 	if _crush_t >= 0.0 and state != FighterSim.State.DEAD:   # a new round
 		_crush_t = -1.0
 		_sprite.visible = true
@@ -690,6 +728,7 @@ func apply(f: Dictionary, delta: float) -> void:
 	if not monster.is_empty() and _anims.has("distanza") and Monsters.info(monster).has("ranged"):
 		_prefetch(_anims["distanza"])
 	_overlay.queue_redraw()
+	_aura.queue_redraw()
 
 
 func _anim_named(names: Array) -> Dictionary:
@@ -991,6 +1030,19 @@ func eyes_point() -> Vector2:
 func chest_point() -> Vector2:
 	var ahead := float(CHEST_X.get(_set_dir.trim_suffix("/").get_file(), 0.0))
 	return _sprite.get_global_transform() * Vector2(_stored_px * ahead, -_stored_px * 0.62)
+
+
+## Its free hand on screen (global), if the clip shown says ("hand" in its anim.json, written by
+## tools/mano_mostro.py; null in a frame where it is not out front): the Witness's lightning leaves it.
+## Vector2.INF otherwise.
+func hand_point() -> Vector2:
+	if _anim.is_empty():
+		return Vector2.INF
+	var hands: Array = _anim["meta"].get("hand", [])
+	if _idx < 0 or _idx >= hands.size() or hands[_idx] == null:
+		return Vector2.INF
+	var p := Vector2(float(hands[_idx][0]), float(hands[_idx][1]))
+	return _sprite.get_global_transform() * (p - _anchor())
 
 
 func _anchor() -> Vector2:
@@ -1438,7 +1490,49 @@ func _show_rage(f: Dictionary, delta: float) -> void:
 	var on := hp > 0.0 and hp < float(f.get("max_hp", FighterSim.MAX_HP)) * 0.5
 	_rage = move_toward(_rage, 1.0 if on else 0.0, delta * 2.0)
 	var pulse := 0.7 + 0.3 * sin(_time * 5.0)
+	if str(Monsters.info(monster).get("rage_look", "")) == "spettrale":
+		_spectral_smoke(delta)
+		return
 	(_sprite.material as ShaderMaterial).set_shader_parameter("rage", _rage * pulse)
+
+
+## The Witness raging (monsters.gd "rage_look" "spettrale"): instead of the red glow, pale spectral
+## smoke rises off its whole figure and trails back (drawn in _draw_overlay, in screen space).
+func _spectral_smoke(delta: float) -> void:
+	var h := _stored_px * absf(scale.y)
+	var feet := global_position
+	var n := 0
+	if _rage > 0.0 and _gone < 0.9 and state != FighterSim.State.DEAD:
+		n = int(delta * 40.0 * _rage) + (1 if randf() < fmod(delta * 40.0 * _rage, 1.0) else 0)
+	for i in n:
+		var up := randf_range(0.0, 0.9)
+		var wide := h * 0.17 * (1.0 - up * 0.5)
+		_wisps.append({"p": feet + Vector2(randf_range(-wide, wide) - facing * h * 0.05, -h * up),
+			"v": Vector2(-facing * randf_range(15.0, 45.0), -randf_range(25.0, 60.0)) * h / 370.0,
+			"r": randf_range(0.07, 0.13) * h, "life": randf_range(1.0, 1.8), "age": 0.0})
+	for w: Dictionary in _wisps:
+		w["age"] = float(w["age"]) + delta
+		w["p"] = (w["p"] as Vector2) + (w["v"] as Vector2) * delta
+	_wisps = _wisps.filter(func(w: Dictionary) -> bool: return float(w["age"]) < float(w["life"]))
+
+
+## The smoke: the Witness's black, behind it (on _aura); a charred knight's grey, in front of him
+## (on _overlay).
+func _draw_wisps() -> void:
+	if monster.is_empty() or _wisps.is_empty():
+		return
+	_puffs_on(_aura, WISP, 0.07)
+
+
+func _puffs_on(node: Node2D, col: Color, alpha: float) -> void:
+	node.draw_set_transform_matrix(node.get_global_transform().affine_inverse())
+	for w: Dictionary in _wisps:
+		var u := float(w["age"]) / float(w["life"])
+		var a := sin(u * PI) * alpha * (1.0 - _gone)
+		var r := float(w["r"]) * (0.6 + 1.0 * u)
+		# Many faint rings, denser inward: a puff with no edge.
+		for i in 6:
+			node.draw_circle(w["p"], r * (1.0 - i * 0.14), Color(col, a))
 
 
 const ROOT_DARK := Color("140c05")
@@ -1556,6 +1650,8 @@ func _draw_root_splinters(h: float, cx: float, free: float) -> void:
 
 
 func _draw_overlay() -> void:
+	if monster.is_empty() and not _wisps.is_empty():
+		_puffs_on(_overlay, CHAR_SMOKE, 0.06)
 	_overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / scale)
 	var top := -_stored_px * scale.y - 22.0
 	# Charging a heavy blow: a pulsing red glow above the knight, the "get away" warning.

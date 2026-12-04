@@ -43,6 +43,7 @@ var hold_until: float = 0.0
 ## The walkable floor. A fixed monster standing past the right edge (the dragon) widens it to
 ## where it stands (game.gd): bodies keep the knights out of it.
 var bounds: Rect2 = BOUNDS
+var _dt := 0.0   # this step's delta (the lightning hurts by the second)
 ## The slime's clods in flight (FighterSim "zolla"): {by, x0, z0, x, z, t}; and the puddles they left
 ## on the floor: {x, z, until} (an arena time).
 var clods: Array = []
@@ -91,6 +92,7 @@ func _free_color() -> int:
 func step(delta: float) -> Array:
 	var events: Array = []
 	time += delta
+	_dt = delta
 	var list: Array = fighters.values()
 	# The countdown, and once the round is won: whatever is pressed (by a player or a bot), everyone
 	# stays put; the winner holds his victory pose (or his finisher's last frame).
@@ -122,10 +124,13 @@ func step(delta: float) -> Array:
 			f.tired_event = false
 	_land_executions(events)
 	_rumble_roots(list, events)
+	_step_through(list, events)
+	_zap_warn(list, events)
 	_aim_knights(list, delta)
 	for a: FighterSim in list:
 		if a.state == FighterSim.State.ACTIVE:
 			_resolve_swing(a, list, events)
+	_zap_end(list, events)
 	_fly_mud(list, delta, events)
 	_slip_knights(list, events)
 	_separate(list, delta)
@@ -311,6 +316,12 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 	var atk := a.attack_data()
 	if atk.has("mud"):
 		_throw_mud(a, events)
+		return
+	if atk.has("step"):
+		_step_appear(a, events)
+		return
+	if atk.has("zap"):
+		_zap(a, list, events)
 		return
 	for b: FighterSim in list:
 		if b == a or a.ally(b) or not b.can_be_hit() or a.hit_this_swing.has(b.id):
@@ -539,7 +550,8 @@ func _slip_knights(list: Array, events: Array) -> void:
 ## thrown): where the nearest knight in front of it stands, shown on the ground there ("mud_aim").
 func _rumble_roots(list: Array, events: Array) -> void:
 	for a: FighterSim in list:
-		if a.state != FighterSim.State.WINDUP or not a.is_ranged() or a.rumbled:
+		if a.state != FighterSim.State.WINDUP or not a.is_ranged() or a.rumbled or a.attack == "passo" \
+				or a.attack == "fulmine":
 			continue
 		if a.attack == "zolla":
 			if a.state_t < float(a.attack_data()["windup"]) - FighterSim.MUD_LOCK:
@@ -579,6 +591,147 @@ func _rumble_roots(list: Array, events: Array) -> void:
 					e["from_z"] = a.z
 					e["flight"] = lands_in
 				events.append(e)
+
+
+## The Witness's lightning (FighterSim "fulmine"): its hand crackles all its windup ("zap_warn").
+func _zap_warn(list: Array, events: Array) -> void:
+	for a: FighterSim in list:
+		if a.state == FighterSim.State.WINDUP and a.attack == "fulmine" and not a.rumbled:
+			a.rumbled = true
+			var e := _event("zap_warn", a, a)
+			e["flight"] = float(a.attack_data()["windup"]) - a.state_t
+			events.append(e)
+
+
+## Its stream of lightning, each tick of its "active" (FighterSim.ZAP_*): on its first it goes to the
+## nearest knight in front of it ("zap_start"; a dodge then misses it: "dodge", and it strikes the
+## air); then it hurts him, or wears his guard ("zap_guard" each time it turns from one to the other).
+func _zap(a: FighterSim, list: Array, events: Array) -> void:
+	if a.zap_target == -1:
+		a.zap_target = -2
+		var t: FighterSim = null
+		for b: FighterSim in list:
+			if b.kind.is_empty() and b.can_be_hit() and (b.x - a.x) * a.facing >= -8.0 \
+					and absf(b.x - a.x) <= FighterSim.ZAP_RANGE and (t == null or absf(b.x - a.x) < absf(t.x - a.x)):
+				t = b
+		if t != null and t.state == FighterSim.State.DODGE and t.state_t < FighterSim.DODGE_IFRAMES:
+			events.append(_event("dodge", a, t))
+			t = null
+		var e := _event("zap_start", a, t if t != null else a)
+		e["miss"] = t == null
+		events.append(e)
+		if t == null:
+			return
+		a.zap_target = t.id
+	var b: FighterSim = fighters.get(a.zap_target)
+	if b == null:
+		return
+	if not b.can_be_hit() or (b.x - a.x) * a.facing < -8.0 or absf(b.x - a.x) > FighterSim.ZAP_RANGE:
+		a.zap_target = -2
+		events.append(_event("zap_end", a, b))
+		return
+	var guarded := b.state == FighterSim.State.BLOCK and (a.x - b.x) * b.facing >= 0.0 and b.stamina > 0.0
+	if guarded:
+		b.stamina = maxf(0.0, b.stamina - FighterSim.ZAP_GUARD * _dt)
+		if b.stamina <= 0.0:
+			b.enter(FighterSim.State.IDLE)   # no guard left: it gets through
+	else:
+		b.hp = maxf(0.0, b.hp - FighterSim.ZAP_DPS * a.power * _dt)
+		if b.hp <= 0.0:
+			var dies := not b.kind.is_empty()
+			b.enter(FighterSim.State.DEAD if dies else FighterSim.State.DOWNED)
+			var k := _event("kill" if dies else "downed", a, b)
+			k["hp"] = 0.0
+			k["zap"] = true
+			events.append(k)
+			a.zap_target = -2
+			events.append(_event("zap_end", a, b))
+			return
+		if b.state != FighterSim.State.HIT:
+			b.enter(FighterSim.State.HIT)
+		b.state_t = minf(b.state_t, FighterSim.ZAP_HOLD)   # held reeling, shaking, while it lasts
+	if guarded != a.zap_guarded:
+		a.zap_guarded = guarded
+		var g := _event("zap_guard", a, b)
+		g["on"] = guarded
+		events.append(g)
+
+
+## Its stream ends with its "active" (or the Witness is struck down): "zap_end".
+func _zap_end(list: Array, events: Array) -> void:
+	for a: FighterSim in list:
+		if a.zap_target >= 0 and not (a.state == FighterSim.State.ACTIVE and a.attack == "fulmine"):
+			events.append(_event("zap_end", a, fighters.get(a.zap_target, a)))
+			a.zap_target = -2
+
+
+## The Witness's step (FighterSim "passo"): as it starts to fade it picks the nearest knight and
+## a shadow spreads behind him ("step_warn"); the shadow follows him (step_spot) till STEP_LOCK before
+## it comes back, then stays ("step_lock").
+func _step_through(list: Array, events: Array) -> void:
+	for a: FighterSim in list:
+		if a.state != FighterSim.State.WINDUP or a.attack != "passo":
+			continue
+		var t: FighterSim = fighters.get(a.step_target)
+		if not a.rumbled:
+			a.rumbled = true
+			for b: FighterSim in list:
+				if b.kind.is_empty() and b.can_be_hit() and (t == null or absf(b.x - a.x) < absf(t.x - a.x)):
+					t = b
+			if t == null:
+				continue
+			a.step_target = t.id
+			var e := _event("step_warn", a, t)
+			e["from_x"] = a.x
+			e["from_z"] = a.z
+			e["flight"] = float(a.attack_data()["windup"]) - a.state_t
+			e["dist"] = step_dist(a)
+			e["body"] = a.body
+			e["lo"] = bounds.position.x   # the floor's ends: wider in a fight seen from further back
+			e["hi"] = bounds.end.x
+			events.append(e)
+		if t == null or a.step_locked:
+			continue
+		a.step_at = step_spot(t.x, t.z, t.facing, step_dist(a), a.body, bounds)
+		if a.state_t >= float(a.attack_data()["windup"]) - FighterSim.STEP_LOCK:
+			a.step_locked = true
+			var e := _event("step_lock", a, t)
+			e["x"] = a.step_at.x
+			e["z"] = a.step_at.y
+			events.append(e)
+
+
+## Out of its step: on the shadow, facing him, drawing its blow at once ("step_appear").
+func _step_appear(a: FighterSim, events: Array) -> void:
+	if a.step_at.x != a.step_at.x:   # NAN: nobody to step behind
+		a.begin_blow("fendente")
+		return
+	var e := {"type": "step_appear", "attacker": a.id, "target": a.step_target, "from_x": a.x, "from_z": a.z,
+		"x": a.step_at.x, "z": a.step_at.y, "dir": a.facing, "attack": "passo"}
+	a.x = a.step_at.x
+	a.z = a.step_at.y
+	var t: FighterSim = fighters.get(a.step_target)
+	if t != null and absf(t.x - a.x) > 1.0:
+		a.facing = 1 if t.x > a.x else -1
+	e["dir"] = a.facing
+	a.begin_blow("fendente")
+	events.append(e)
+
+
+## How far behind the knight the Witness comes back: a little inside its blow's reach.
+static func step_dist(a: FighterSim) -> float:
+	return a.reach_of("fendente") - FighterSim.STEP_SHORT
+
+
+## Where the shadow lies: behind a knight at (x, z) facing `facing`, `dist` away; in front of him
+## if behind is past the edge of the arena (`body`: the Witness's half-width, kept inside).
+static func step_spot(x: float, z: float, facing: int, dist: float, body: float, bnds: Rect2) -> Vector2:
+	var lo := bnds.position.x + body
+	var hi := bnds.end.x - body
+	var behind := x - facing * dist
+	if behind < lo or behind > hi:
+		behind = clampf(x + facing * dist, lo, hi)
+	return Vector2(behind, z)
 
 
 ## Roots hold him until the monster that raised them has struck at him: a blow it winds up or charges
@@ -628,11 +781,11 @@ const SPACE_PUSH := 400.0   # floor units/s
 func _separate(list: Array, delta: float) -> void:
 	for i in list.size():
 		var a: FighterSim = list[i]
-		if not a.is_alive() or a.entering:
+		if not a.is_alive() or a.entering or a.vanished():
 			continue
 		for j in range(i + 1, list.size()):
 			var b: FighterSim = list[j]
-			if not b.is_alive() or b.entering:
+			if not b.is_alive() or b.entering or b.vanished():
 				continue
 			var d := Vector2(b.x - a.x, (b.z - a.z) * 2.0)
 			var len := d.length()

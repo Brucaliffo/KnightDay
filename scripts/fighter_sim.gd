@@ -118,6 +118,12 @@ const ATTACKS := {
 	"sguardo": {"windup": 1.8, "active": 0.2, "recover": 0.7, "reach": 0.0, "depth": 0.0,
 		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
 		"parryable": false, "breaks_guard": false},
+	"passo": {"windup": 1.0, "active": 0.05, "recover": 0.0, "reach": 0.0, "depth": 0.0,
+		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
+		"parryable": false, "breaks_guard": false},
+	"fulmine": {"windup": 0.6, "active": 1.2, "recover": 0.5, "reach": 0.0, "depth": 0.0,
+		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
+		"parryable": false, "breaks_guard": false},
 	"zolla": {"windup": 1.0, "active": 0.1, "recover": 0.9, "reach": 0.0, "depth": 0.0,
 		"damage": 10.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
 		"parryable": false, "breaks_guard": false},
@@ -182,12 +188,31 @@ const PETRIFY_RISE := 1.0
 const PETRIFY_STRIKE := 1.5
 const EYES := Vector2(0.55, 0.86)   # its eyes: this share of its half-width in front, of its height
                                     # (monsters.gd "height") up
+## The Witness's step (monsters.gd "ranged" "passo", docs/design/attacchi-a-distanza.md): it fades
+## into smoke for STEP_VANISH and is gone (no blow touches it, nothing pushes it); a shadow spreads on
+## the floor behind the knight (the "step_warn" event), following him till STEP_LOCK before the end,
+## then held there ("step_lock"); it comes back on the shadow facing him and draws its own blow at
+## once (ArenaSim._step_appear): parried, dodged, or out of reach of the shadow, like any blow.
+const STEP_VANISH := 0.4
+const STEP_LOCK := 0.3
+const STEP_SHORT := 40.0            # the shadow this much nearer him than its blow's reach
+## The Witness's lightning (its rage's blow from afar, monsters.gd "rage" "ranged" "fulmine"): its
+## free hand crackles all the windup (the "zap_warn" event: the cue), then a stream of lightning leaves
+## it for the whole of "active" and goes to the nearest knight in front of it, within ZAP_RANGE
+## (ArenaSim._zap). A knight dodging as it starts is missed altogether; one behind his guard, facing it,
+## loses ZAP_GUARD stamina a second instead (no guard left: it gets through); otherwise he stands
+## shaking (held in HIT) and loses ZAP_DPS a second.
+const ZAP_DPS := 6.0
+const ZAP_GUARD := 18.0
+const ZAP_RANGE := 900.0
+const ZAP_HOLD := 0.16              # ...held this far into his reeling (HIT), the clip's pose
+
 ## The basic overhead cut, used as "typical reach" by the bot and tests.
 const REACH: float = 105.0
 const DEPTH_REACH: float = 24.0
 
 ## Stable integer ids for the network snapshot.
-const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata", "radici", "zolla", "spettri", "sguardo"]
+const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata", "radici", "zolla", "spettri", "sguardo", "passo", "fulmine"]
 
 var id: int = 0
 var display_name: String = ""
@@ -215,6 +240,13 @@ var rumbled := false               # ...the ground under the knights has stirred
 var rooted_by: int = 0             # a knight ROOTED: the monster whose roots hold him
 var root_for: float = 0.0          # ...for at most this long
 var mud_at := Vector2(NAN, NAN)    # a monster's clod: where it will land (x, z; set MUD_LOCK before it throws)
+var step_at := Vector2(NAN, NAN)   # the Witness's step: where it comes back (behind step_target)
+var step_target: int = -1
+var step_locked := false
+var ranged_alt: Dictionary = {}    # a second blow from afar, taken in turn with "ranged" (the Witness's rage)
+var alt_next := false              # ...the next one is it
+var zap_target: int = -1           # its lightning: on him (-1 not yet chosen, -2 on nobody)
+var zap_guarded := false           # ...and he has it on his guard
 var in_mud := false                # a knight: standing in a puddle already (he slips stepping into one)
 var weapon: String = ""           # a knight's weapon: picks his clips (sprite_knight_view.gd)
 var potions: int = 0               # healing potions he brought (the map's inventory)
@@ -329,7 +361,21 @@ func enter(s: State) -> void:
 ## Can a normal attack touch this knight? Not when down or being executed.
 func can_be_hit() -> bool:
 	return state != State.DEAD and state != State.DOWNED and state != State.EXECUTED \
-		and state != State.EXECUTING and not entering   # an execution cannot be interrupted
+		and state != State.EXECUTING and not entering and not vanished()   # an execution cannot be interrupted
+
+
+## The Witness gone into smoke, mid-step: nothing touches it till it comes back.
+func vanished() -> bool:
+	return attack == "passo" and (state == State.ACTIVE or (state == State.WINDUP and state_t >= STEP_VANISH))
+
+
+## Starts a blow at no cost (the Witness's, as it comes back out of its step).
+func begin_blow(p_attack: String) -> void:
+	hit_this_swing.clear()
+	state = State.WINDUP
+	state_t = 0.0
+	attack = p_attack
+	combo = 1
 
 
 ## Has a pending attack press; used by the arena to turn it into an execution.
@@ -433,17 +479,26 @@ func attack_data() -> Dictionary:
 		d["recover"] = float(gust[3])
 		d["lunge"] = 0.0
 		d["cost"] = 0.0
-	elif is_ranged() and not ranged.is_empty():
+	elif is_ranged():
 		d = d.duplicate()   # its own times, not stretched by its slowness: the clip is cut for them
-		d[{"radici": "roots", "zolla": "mud", "spettri": "haunt", "sguardo": "petrify"}.get(attack, "roots")] = true
+		d[{"radici": "roots", "zolla": "mud", "spettri": "haunt", "sguardo": "petrify", "passo": "step",
+			"fulmine": "zap"}.get(attack, "roots")] = true
+		var r := ranged if attack == str(ranged.get("kind", "")) else ranged_alt
 		for k in ["windup", "active", "recover"]:
-			d[k] = float(ranged.get(k, d[k]))
+			d[k] = float(r.get(k, d[k]))
 	return d
 
 
 ## Is the blow under way its blow from afar (monsters.gd "ranged": roots, clod)?
 func is_ranged() -> bool:
-	return attack != "" and attack == str(ranged.get("kind", ""))
+	return attack != "" and (attack == str(ranged.get("kind", "")) or attack == str(ranged_alt.get("kind", "")))
+
+
+## Its blow from afar to raise now: "ranged", or in turn with it "ranged_alt" if it has one.
+func next_ranged() -> String:
+	if alt_next and not ranged_alt.is_empty():
+		return str(ranged_alt.get("kind", ""))
+	return str(ranged.get("kind", "radici"))
 
 
 ## Is a knight this far from it (along the floor) where its flames fall?
@@ -498,6 +553,11 @@ func _start_attack(kind: String) -> bool:
 	hit_this_swing.clear()
 	rumbled = false
 	mud_at = Vector2(NAN, NAN)
+	step_at = Vector2(NAN, NAN)
+	step_target = -1
+	step_locked = false
+	zap_target = -1
+	zap_guarded = false
 	state = State.WINDUP
 	state_t = 0.0
 	attack = kind
@@ -595,8 +655,10 @@ func tick(delta: float, bounds: Rect2) -> void:
 				drink_event = 1
 				enter(State.DRINK)
 			elif _special_buffer > 0.0 and not ranged.is_empty() and state == State.IDLE \
-					and _start_attack(str(ranged.get("kind", "radici"))):
+					and _start_attack(next_ranged()):
 				_special_buffer = 0.0
+				if not ranged_alt.is_empty():
+					alt_next = not alt_next
 			elif _attack_buffer > 0.0 and _start_attack(_choose_opening()):
 				pass
 			elif _dodge_buffer > 0.0 and stamina >= DODGE_COST:

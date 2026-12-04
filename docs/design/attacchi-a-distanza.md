@@ -2,7 +2,7 @@
 
 Stato: **il cornuto è fatto** (le radici, nel codice e provato); **il melmoide è fatto** (la zolla di
 fango); **il cavaliere caduto è fatto** (gli spettri); **il guardiano è fatto** (lo sguardo di
-pietra); il Testimone è ancora una proposta. Riguarda i quattro mostri soli delle tane di livello 3
+pietra); **il Testimone è fatto** (il passo dietro di te). Riguarda i quattro mostri soli delle tane di livello 3
 (`melmoide`, `cavaliere_caduto`, `cornuto`, `guardiano`) e il Testimone dell'Osservatorio.
 
 ## Il problema
@@ -150,6 +150,37 @@ Si dissolve e **ricompare dietro il cavaliere** in ~1 s, già con il colpo caric
 - Non serve solo contro chi scappa: lo usa anche contro chi lo tiene a distanza con le stoccate.
 - Cosa insegna: guardare dietro di sé; è il boss finale, deve chiedere tutto quello imparato prima.
 
+Com'è nel codice (`scripts/monsters.gd` "ranged" "passo", `FighterSim` "passo", `vanished()` e
+`begin_blow`, `ArenaSim._step_through` e `_step_appear`). Parte con le stesse regole degli altri colpi a
+distanza e va verso il cavaliere più vicino. Il gesto dura 1 s e costa 30 di fiato: in 0,4 s
+(`STEP_VANISH`) svanisce in fumo scuro e da lì non si può colpire né spingere. Intanto un'ombra si allarga
+per terra dietro il cavaliere (evento `step_warn`) e lo segue fino a 0,3 s dalla fine (`STEP_LOCK`), poi
+si ferma (`step_lock`). Lui ricompare sull'ombra, girato verso il cavaliere (`step_appear`), e parte subito
+un fendente normale (0,42 s di carica). Il cavaliere si gira da solo verso di lui: il colpo si para, si
+schiva, o si evita allontanandosi dall'ombra. L'ombra sta a 248 px dal cavaliere (la portata del fendente
+meno 40, `STEP_SHORT`); se dietro non c'è spazio nell'arena compare davanti. Nessuna clip nuova: usa la
+`guardia` mentre svanisce. L'ombra e il fumo sono disegnati (`scripts/arena_step.gd`), la dissolvenza è
+`SpriteKnightView._gone`.
+
+### Testimone in rabbia: il fulmine e il fumo nero
+
+Sotto metà vita il Testimone non diventa rosso come gli altri mostri in rabbia: gli esce **fumo nero** dietro,
+che si trascina all'indietro (`monsters.gd` "rage_look" "spettrale", `SpriteKnightView._spectral_smoke`).
+E prende un secondo colpo a distanza, **il fulmine**, che alterna al passo (il primo dopo la rabbia è il
+fulmine; `monsters.gd` "rage" "ranged", `FighterSim.ranged_alt` e `next_ranged`):
+
+- Carica 0,6 s: la mano scheletrica libera crepita di scintille (evento `zap_warn`).
+- Poi per 1,2 s una scarica continua dalla mano al cavaliere più vicino davanti a lui, entro 900 px
+  (`ArenaSim._zap`, `zap_start` / `zap_end`). Colpito, resta fermo e trema (tenuto in HIT) e perde 6 di
+  vita al secondo (`ZAP_DPS`, 7 in tutto).
+- In guardia girato verso di lui: perde 18 di fiato al secondo invece della vita (`ZAP_GUARD`,
+  `zap_guard`); finito il fiato la guardia cade e la scarica passa.
+- Schivando quando parte, lo evita del tutto.
+
+Nessuna clip nuova: usa la `guardia`, dove tiene la mano tesa. Dove sia la mano in ogni fotogramma
+(guardia, camminata, difesa, colpito) lo scrive `tools/mano_mostro.py` in `anim.json` ("hand"). La scarica
+e le scintille sono disegnate (`scripts/arena_zap.gd`).
+
 ## Perché funziona contro lo schema
 
 | Schema di oggi | Cosa succede adesso |
@@ -189,7 +220,7 @@ motore comune è quindi piccolo:
 | Melmoide | lancia la zolla | la zolla in volo, la pozza, il cavaliere che scivola | **fatto**: il gesto è una clip Kling (`distanza`, 18 crediti); la zolla è uno spruzzo di grumi del suo fango, la pozza è disegnata (`scripts/arena_mud.gd`); la caduta è la clip `sbalzato` del cavaliere |
 | Cavaliere caduto | spada piantata, richiamo | spettri che escono dalla spada e gli girano attorno; lui si dimena | gli spettri sono la clip `spettro/volo` (`scripts/arena_spirits.gd`, 18 crediti, vedi `docs/prompt/mostri/spettro/clip.prompt.md`), lui si dimena con i suoi colpi, in una clip Kling insieme agli spettri, una per arma (`spettri`: `art_src/knight/robusto/spettri.mp4` e `art_src/armi/<arma>/spettri.mp4`, 18 crediti l'una; gira nel tratto `flail_from`-`flail_to`, due giri esatti nei 3,5 s in cui lo tengono: lì il gioco non disegna i suoi spettri intorno a lui, solo il volo dalla spada e quello via quando lo lasciano); il gesto è una clip Kling (`distanza`, 18 crediti: `art_src/mostri/cavaliere_caduto/distanza.mp4`, 0-2,75 s, colpo al fotogramma 26) |
 | Guardiano | le rune si accendono fino agli occhi, fissa | raggio dagli occhi, il cavaliere diventa pietra dai piedi in su | il raggio è disegnato (`scripts/arena_gaze.gd`), la pietra è nello shader del cavaliere (`knight_tint.gdshader`, `stone`) sul suo ultimo fotogramma, fermo; schegge di pietra quando si rompe o si sbriciola; il gesto è una clip Kling (`distanza`, 18 crediti: `art_src/mostri/guardiano/distanza.mp4`, a 24 al secondo, tolto il tratto 36-51 dello sguardo fisso, raggio al fotogramma 29; la polvere ai piedi lasciata) |
-| Testimone | si dissolve e ricompare | ombra dietro il cavaliere | un effetto sui suoi disegni, senza clip nuova |
+| Testimone | si dissolve e ricompare | ombra dietro il cavaliere | **fatto**, zero crediti: svanisce nel fumo (`SpriteKnightView._gone`), l'ombra e il fumo sono disegnati (`scripts/arena_step.gd`), nessuna clip nuova |
 
 Le clip si fanno come le altre (Kling, poi `tools/video_to_sprites.py`); come sempre, prima si scelgono
 insieme i fotogrammi di partenza e di arrivo.

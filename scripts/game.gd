@@ -27,6 +27,8 @@ const Effects = preload("res://scripts/effects.gd")
 const ArenaMud = preload("res://scripts/arena_mud.gd")
 const ArenaSpirits = preload("res://scripts/arena_spirits.gd")
 const ArenaGaze = preload("res://scripts/arena_gaze.gd")
+const ArenaStep = preload("res://scripts/arena_step.gd")
+const ArenaZap = preload("res://scripts/arena_zap.gd")
 const Hud = preload("res://scripts/hud.gd")
 const BotBrain = preload("res://scripts/bot_brain.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -96,6 +98,8 @@ var _effects: Effects = null
 var _mud: ArenaMud = null
 var _spirits: ArenaSpirits = null
 var _gaze: ArenaGaze = null
+var _step: ArenaStep = null
+var _zap: ArenaZap = null
 var _hud: Hud = null
 var _camera: Camera2D = null
 
@@ -160,6 +164,13 @@ func _build_visuals(location: String) -> void:
 	_gaze = ArenaGaze.new()   # the stone guardian's beam: over everyone
 	_gaze.name = "Gaze"
 	_field.add_child(_gaze)
+	_step = ArenaStep.new()   # the Witness's step: its shadow on the floor, its smoke over everyone
+	_step.name = "Step"
+	_field.add_child(_step)
+	_field.move_child(_step, _floor.get_index() + 1)
+	_zap = ArenaZap.new()   # the Witness's lightning: over everyone
+	_zap.name = "Zap"
+	_field.add_child(_zap)
 	_effects.floor_layer = _floor
 	if where != "":   # the weather's layers in front of the knights (the forest's fog on the ground)
 		var air_front := ArenaAir.new()
@@ -363,9 +374,12 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	var n_monsters := 0
 	# A lair's swarm: nobody on the floor at first, the knight in the middle (_next_swarm).
 	var swarm := entries.any(func(x: Dictionary) -> bool: return int(x.get("swarm", 0)) > 0)
+	# The Witness's fight is seen from as far back as the swarm: its step behind the knight wants room.
+	var wide := swarm or entries.any(func(x: Dictionary) -> bool: return str(x.get("kind", "")) == Monsters.GUARDIAN)
 	if swarm:
 		m["swarm"] = true
 		m["on_floor"] = int(entries.filter(func(x: Dictionary) -> bool: return int(x.get("swarm", 0)) > 0)[0]["swarm"])
+	if wide:
 		# Seen from further back (match_begin), the floor reaches as near the screen's edges as
 		# the usual one does: ARENA_MIN from the left edge, at this size.
 		var reach := (640.0 - ArenaSim.ARENA_MIN) / SWARM_ZOOM
@@ -411,7 +425,7 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	var go: String = (omens["go"] as Array).pick_random()
 	for h: int in m["humans"]:
 		match_begin.rpc_id(h, mid, location, names, sim.hold_until, ready, go, music_for(entries), intro,
-			str(Settings.get_value("difficolta")), SWARM_ZOOM if swarm else 1.0)   # the host's: on "difficile" nobody sees the bars
+			str(Settings.get_value("difficolta")), SWARM_ZOOM if wide else 1.0)   # the host's: on "difficile" nobody sees the bars
 
 
 ## A monster too big for the stage (monsters.gd "fixed": the dragon) stands where its "at" says,
@@ -546,6 +560,8 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 				f.power *= float(level.get("boss_power", 1.0))
 				f.max_hp *= float(level.get("boss_hp", 1.0))
 			f.hp = f.max_hp
+			if OS.get_environment("MOSTRO_VITA") != "":   # test: the monsters start with this share of their life
+				f.hp = f.max_hp * clampf(OS.get_environment("MOSTRO_VITA").to_float(), 0.01, 1.0)
 		f.parry_ok = false   # a bot parries only when it means to (BotBrain "parry", per difficulty)
 		var brain := BotBrain.new()
 		brain.profile = profile
@@ -569,6 +585,10 @@ func _rage(b: Dictionary, f: FighterSim) -> void:
 	brain.profile = brain.profile.duplicate()
 	brain.profile["slow"] = float(brain.profile.get("slow", 1.0)) * float(rage.get("slow", 1.0))
 	brain.profile["combo"] = int(rage.get("combo", brain.profile.get("combo", 2)))
+	if rage.has("ranged"):   # a second blow from afar, in turn with its own (the Witness's lightning)
+		f.ranged_alt = rage["ranged"]
+		f.alt_next = true
+		brain.profile["ranged_alt"] = rage["ranged"]
 
 
 ## Lair waves: once every monster on the field is down, the next wave (one monster, or two in
@@ -771,7 +791,7 @@ func match_begin(mid: int, location: String, names: Dictionary, countdown: float
 	current_match = mid
 	roster = names
 	_build_visuals(location)
-	if zoom < 1.0:   # a lair's swarm: seen from further back, on a wider floor
+	if zoom < 1.0:   # a lair's swarm, the Witness: seen from further back, on a wider floor
 		_zoom_to(zoom, Vector2(640.0, SWARM_PIN_Y))
 	# Counted from now, once the arena is built (the server started it a moment ago).
 	_countdown_end = _now() + countdown if countdown > 0.0 else 0.0
@@ -999,6 +1019,8 @@ func _latest_frame() -> Dictionary:
 	return {} if _snapshots.is_empty() else _snapshots[-1]["f"]
 
 
+const STEP_JUMP := 150.0   # a fighter moved further than this between two snapshots stepped out of sight
+
 ## Remote knights are interpolated between the two snapshots around (now - INTERP_DELAY).
 ## The local knight uses the newest snapshot, to keep input lag as small as possible.
 func _render_frame() -> Dictionary:
@@ -1021,8 +1043,9 @@ func _render_frame() -> Dictionary:
 				var t1: float = _snapshots[older + 1]["t"]
 				var alpha := clampf((rt - t0) / maxf(0.001, t1 - t0), 0.0, 1.0)
 				f = (f1[id] as Dictionary).duplicate()
-				f["x"] = lerpf(float(f0[id]["x"]), float(f1[id]["x"]), alpha)
-				f["z"] = lerpf(float(f0[id]["z"]), float(f1[id]["z"]), alpha)
+				if absf(float(f1[id]["x"]) - float(f0[id]["x"])) < STEP_JUMP:   # not across the Witness's step
+					f["x"] = lerpf(float(f0[id]["x"]), float(f1[id]["x"]), alpha)
+					f["z"] = lerpf(float(f0[id]["z"]), float(f1[id]["z"]), alpha)
 		out[id] = f
 	return out
 
@@ -1083,6 +1106,28 @@ func _process(delta: float) -> void:
 					chests[id] = (_views[id] as SpriteKnightView).chest_point()
 			_gaze.chests = chests
 			_gaze.show_frame(frame, delta)
+		if _step != null:
+			_step.show_frame(frame, delta)
+		if _zap != null:
+			var hands := {}   # the Witness's free hand as drawn: its lightning leaves it
+			var chests := {}
+			for id: int in _views:
+				var v = _views[id]
+				if not v is SpriteKnightView:
+					continue
+				if (v as SpriteKnightView).monster.is_empty():
+					chests[id] = (v as SpriteKnightView).chest_point()
+				else:
+					var at: Vector2 = (v as SpriteKnightView).hand_point()
+					if at != Vector2.INF:
+						hands[id] = at
+			_zap.hands = hands
+			_zap.chests = chests
+			_zap.show_frame(frame, delta)
+			var shaking := _zap.shaking()
+			for id: int in _views:
+				if _views[id] is SpriteKnightView:
+					(_views[id] as SpriteKnightView).shaking = shaking.has(id)
 		# The fallen taken off the field go on playing their fall to its last frame, and lie there.
 		for c: Array in _corpses:
 			if is_instance_valid(c[0]):
@@ -1404,6 +1449,10 @@ func _on_event(e: Dictionary) -> void:
 			if by is SpriteKnightView and not by.monster.is_empty():
 				e["from_h"] = float(Monsters.info(by.monster).get("height", 300.0)) * FighterSim.EYES.y
 		_gaze.on_event(e)
+	if _step != null:
+		_step.on_event(e)
+	if _zap != null:
+		_zap.on_event(e)
 	if e.get("fire", false) and (type == "hit" or type == "downed"):
 		# The dragon's flames: no blood, the knight smokes and sparks.
 		if target != null:

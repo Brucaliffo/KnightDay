@@ -423,7 +423,8 @@ func _monster_tactics(cmd: Dictionary, me: Dictionary, other: Dictionary, dist: 
 			mv.x = 0.0
 		if _plan != "commit":
 			mv.y = 0.0
-	if str(me.get("attack", "")) == str(profile.get("ranged", {}).get("kind", "-")) and my_state != FighterSim.State.IDLE:
+	var rkinds := [str(profile.get("ranged", {}).get("kind", "-")), str(profile.get("ranged_alt", {}).get("kind", "-"))]
+	if str(me.get("attack", "")) in rkinds and my_state != FighterSim.State.IDLE:
 		mv = Vector2.ZERO   # raising its roots, drawing back its clod: planted
 	elif my_state == FighterSim.State.WINDUP or my_state == FighterSim.State.CHARGE:
 		# Drawing the blow: keep on him, so stepping back is not enough to make it miss.
