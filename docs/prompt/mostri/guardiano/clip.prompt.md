@@ -11,11 +11,16 @@ FINE: `It holds no weapon. The runes keep glowing steadily without flashing. The
 
 - **guardia**: `It stands in place in its boxing stance, fists raised, and moves slowly and heavily: the stone shoulders rise and fall, the fists shift slightly, the torn cloth sways, the weight shifts a little. Seamless idle loop, ending in the starting pose. Both feet stay planted in the same place.`
 - **camminata**: `It walks in place with slow heavy grinding steps as if on a treadmill, lifting one stone foot and then the other, fists held up; the body does not move across the frame. Seamless walking loop.`
+  Rifatta due volte, scartate: `camminata_girata_scartata.mp4` (flash, 18 crediti, `left foot forward, then right
+  foot forward`: a metà si girava verso sinistra) e `camminata_papera_scartata.mp4` (`kling-video-v4_0` con
+  `inizio_16x9.png` anche come `tail_image`, 30 crediti, `marches in place ... never pausing`: due passi regolari ma
+  a ginocchia alte, una papera)
 - **attacco**: `It pulls the rear stone fist back and throws one heavy straight punch forward at chest height, then returns to the starting stance. Feet stay planted, the body does not travel across the frame.`
 - **attacco_forte**: `It slowly raises both clenched stone fists together high above its head, holds them for a moment, then hammers them straight down to the ground just in front of it, then straightens to the starting stance. Feet stay planted.`
 - **colpito**: `It suddenly flinches by itself: head and torso jerk backward stiffly, both feet stay planted, then it returns to the starting stance.`
 - **difesa**: `In the first second it raises both stone forearms crossed in front of its face and chest in a defensive guard, then holds that pose steadily until the end. Both feet stay planted.`
 - **morte**: `Its strength fails: the runes slowly fade out and go dark, the knees give way and the stone body collapses forward on the spot into a heavy lifeless heap, and lies completely still until the end.`
+- **distanza** (FINE senza `The runes keep glowing steadily without flashing`): `It stops and straightens up: the orange runes on its stone body light up brighter one after another, from its fists up its arms and chest to its eyes, which blaze orange. Then it thrusts its head forward and stares hard ahead, eyes blazing, holding the stare for a moment, then slowly returns to its boxing stance as the runes calm down. It does not travel across the frame.`
 
 ## Rifatto: attacco
 
@@ -27,21 +32,30 @@ cloud at the fist`, poi fermo fino alla fine.
 ## Esportazione
 
 `tools/video_to_sprites.py <clip>.mp4 --name <clip> --out assets/characters/monsters/guardiano --feet 0.1 --px 480` più
-(fotogrammi a 12 al secondo; `--ref-first` in tutte tranne la camminata):
+(fotogrammi a 24 al secondo, `--fps 24`: il guardiano è il più lento, carica i colpi 1,9 volte più piano e il gioco
+stira le clip sui suoi tempi; a 12 al secondo andava a scatti; `--ref-first` in tutte tranne la camminata):
 
-- **guardia**: `--start 0 --end 0.5133 --pingpong`: solo i fotogrammi 0-6, dopo tira pugni nell'aria
-- **camminata**: `--start 1.0 --end 1.93` senza `--ref-first` (nei primi fotogrammi si sposta di 80 px);
-  giro 12-23 (si chiude a 24); poi `"steps": [4]`, `"stride": 216` in `anim.json`
-- **attacco**: `--start 0.0833 --end 1.68 --fps 24 --drop 7-9 --hit 7`: a 24 al secondo (il colpo è presto, a 12 la
-  carica aveva 5 fotogrammi stirati su 0,72 s: scattava); tolti i fotogrammi 7-9, strisciate sfocate con alone verde
-- **attacco_forte**: `--start 0.5833 --end 2.93 --hit 17 --hold 6 --retouch colpo_forte_polvere.json` (toglie la
-  polvere a destra del pugno)
-- **colpito**: `--start 0.75 --end 1.3467 --hit 1` (dal fotogramma 9: al 7-8 passa una cosa sfocata in alto)
-- **difesa**: `--start 0.25 --end 2.98 --loop-from 7`
+- **guardia**: `--start 0 --end 0.5133 --pingpong`: solo i fotogrammi 0-6 del video a 12, dopo tira pugni nell'aria
+- **camminata**: `--start 1.0 --end 1.97 --steps 8 --stride 216` senza `--ref-first` (nei primi fotogrammi si sposta
+  di 80 px); giro 12-23 a 12 al secondo (si chiude a 24, il migliore del video). Il passo di Kling è irregolare e si
+  richiude solo su una gamba, ma le due rifatte sono peggio: si tiene questa
+- **attacco**: da `attacco_48.mp4`, il video a 48 al secondo con i fotogrammi intermedi
+  (`ffmpeg -i attacco.mp4 -vf "minterpolate=fps=48:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1" -crf 12`):
+  `--fps 48 --start 0.0833 --end 1.68 --drop 13-19 --hit 13`: tolte le strisciate sfocate con alone verde; la carica
+  ha 13 fotogrammi invece di 7
+- **attacco_forte**: `--start 0.5833 --end 2.93 --hit 34 --hold 12 --retouch tools/arte/mostri/guardiano/colpo_forte_polvere_24.json`
+  (toglie la polvere a destra del pugno)
+- **colpito**: `--start 0.75 --end 1.3467 --hit 2` (dal fotogramma 18 del video: al 14-17 passa una cosa sfocata in alto)
+- **difesa**: `--start 0.25 --end 2.98 --loop-from 14`
 - **morte**: `--start 1.0 --end 2.7633` (si sbriciola in un mucchio di pietre)
+- **distanza** (lo sguardo di pietra): `--start 0 --end 3.0 --hit 29 --drop 36-51`: le rune si accendono dai pugni
+  agli occhi, si sporge e fissa (raggio al 29), tolta metà dello sguardo fisso (il gioco gli dà 0,7 s per tornare in
+  guardia); la polvere che fa ai piedi mentre fissa è lasciata
+  Poi `tools/occhi_mostro.py assets/characters/monsters/guardiano/distanza`: scrive in `anim.json` dove sono gli occhi
+  in ogni fotogramma (il raggio parte da lì anche quando si sporge)
 
 `--px 480`: salvate alte 480 px come il video (prima 300: nel gioco le pietre sembravano impastate).
-`body` 158, `shift` 7 da `tests/measure_body.gd`. Suoni: `video_to_sounds.py guardiano`. Crediti: 126 + 18.
+`body` 158, `shift` 7 da `tests/measure_body.gd`. Suoni: `video_to_sounds.py guardiano`. Crediti: 126 + 18 + 18 + 30 + 18.
 
 ## Finish "la pietrificazione" (attuale: `pietrificazione.mp4`)
 

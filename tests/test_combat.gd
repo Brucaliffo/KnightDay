@@ -57,6 +57,7 @@ func _init() -> void:
 	_test_roots()
 	_test_mud()
 	_test_haunt()
+	_test_gaze()
 	if _failures == 0:
 		print("ALL TESTS PASSED")
 	quit(1 if _failures > 0 else 0)
@@ -1425,6 +1426,73 @@ func _test_haunt() -> void:
 	_in(m, 0, false, false, 1, 0)
 	ev = _run(sim, 1.5)
 	_check(held and _types(ev).has("hit") and k.state != FighterSim.State.HAUNTED, "its blow strikes him and lets him go")
+
+
+## The stone guardian's gaze (FighterSim "sguardo"): on every knight in front of it, through a guard;
+## a dodge as the beam goes saves him; caught, he is a statue (no damage) until the hold is over, and
+## its blow on him shatters the stone and hurts PETRIFY_STRIKE times as much.
+func _test_gaze() -> void:
+	print("the stone guardian's gaze")
+	var r := _cornuto_fight(300.0, 1000.0, "guardiano")
+	var sim: ArenaSim = r[0]
+	var k: FighterSim = r[1]
+	var m: FighterSim = r[2]
+	var ranged: Dictionary = m.ranged
+	var windup := float(ranged["windup"])
+	var stamina := m.stamina
+	_in(k, 0, true, false, 0, 0)   # the guard up: it does not help
+	_roots(m, 1)
+	var ev := _run(sim, windup + 0.1)
+	var types := _types(ev)
+	_check(m.attack == "sguardo" and m.stamina < stamina, "its runes light up, and it costs it breath")
+	_check(types.has("gaze_warn") and types.has("petrified") and types.find("gaze_warn") < types.find("petrified"),
+		"its eyes blaze before the beam")
+	var warn: Dictionary = ev[types.find("gaze_warn")]
+	_check(absf(float(warn["flight"]) - FighterSim.GAZE_WARN) < DT * 1.5, "the eyes blaze %.2f s before" % float(warn["flight"]))
+	_check(k.state == FighterSim.State.PETRIFIED, "far off, at another depth, behind his guard, he is turned to stone")
+	var at := Vector2(k.x, k.z)
+	var hp := k.hp
+	for i in int(1.0 / DT):
+		_in(k, -1.0, false, false, i / 20, i / 15, 1.0)   # walk, swing, dodge: nothing
+		sim.step(DT)
+	_check(k.state == FighterSim.State.PETRIFIED and Vector2(k.x, k.z) == at, "a statue: he does not move, swing or dodge")
+	_check(k.hp == hp, "the stone does not hurt him")
+	ev = _run(sim, float(ranged["hold"]))
+	_check(k.state != FighterSim.State.PETRIFIED and _types(ev).has("unpetrified"), "the stone crumbles off him after %.1f s" % float(ranged["hold"]))
+	# A dodge as the beam goes saves him.
+	r = _cornuto_fight(300.0, 1000.0, "guardiano")
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	_roots(m, 1)
+	ev = []
+	for i in int((windup + 0.2) / DT):
+		if m.attack == "sguardo" and m.state == FighterSim.State.WINDUP and absf(windup - m.state_t - 0.05) < DT * 0.5:
+			_in(k, 0, false, false, 0, 1, 1.0)
+		ev.append_array(sim.step(DT))
+	_check(_types(ev).has("dodge") and k.state != FighterSim.State.PETRIFIED, "a dodge as the beam goes saves him")
+	# Its blow shatters the stone, harder.
+	r = _cornuto_fight(700.0, 900.0, "guardiano")
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	m.z = k.z
+	_roots(m, 1)
+	_run(sim, windup + float(ranged["active"]) + float(ranged["recover"]) + 0.15)
+	var held := k.state == FighterSim.State.PETRIFIED
+	hp = k.hp
+	_in(m, 0, false, false, 1, 0)
+	ev = _run(sim, 2.0)
+	var hit := -1
+	for i in ev.size():
+		if str(ev[i]["type"]) == "hit" and int(ev[i]["target"]) == k.id:
+			hit = i
+			break
+	var plain := float(FighterSim.ATTACKS["fendente"]["damage"]) * m.power
+	_check(held and hit >= 0 and bool(ev[hit].get("shatter", false)) and k.state != FighterSim.State.PETRIFIED,
+		"its blow shatters the stone and frees him")
+	_check(hit >= 0 and absf(hp - k.hp - plain * FighterSim.PETRIFY_STRIKE) < 1.0,
+		"...and hurts %.1f times as much (%.0f, a plain blow %.0f)" % [FighterSim.PETRIFY_STRIKE, hp - k.hp, plain])
 
 
 ## The slime's clod (FighterSim "zolla"): it lands where he stood when it took aim, through a guard;

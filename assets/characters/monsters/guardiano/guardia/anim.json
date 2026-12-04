@@ -1,7 +1,7 @@
 {
  "name": "guardia",
- "frames": 12,
- "fps": 12,
+ "frames": 24,
+ "fps": 24.0,
  "size": [
   355,
   494
@@ -10,7 +10,7 @@
   169.45857271132118,
   488.0842105263157
  ],
- "hit": 6,
+ "hit": 12,
  "loop_from": null,
  "source": "guardia.mp4",
  "start": 0.0,

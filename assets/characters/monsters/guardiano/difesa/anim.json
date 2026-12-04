@@ -1,7 +1,7 @@
 {
  "name": "difesa",
- "frames": 33,
- "fps": 12,
+ "frames": 66,
+ "fps": 24.0,
  "size": [
   498,
   502
@@ -10,8 +10,8 @@
   244.757749409608,
   496.16842105263146
  ],
- "hit": 16,
- "loop_from": 7,
+ "hit": 33,
+ "loop_from": 14,
  "source": "difesa.mp4",
  "start": 0.25,
  "end": 2.98,

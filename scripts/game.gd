@@ -26,6 +26,7 @@ const WeatherSound = preload("res://scripts/weather_sound.gd")
 const Effects = preload("res://scripts/effects.gd")
 const ArenaMud = preload("res://scripts/arena_mud.gd")
 const ArenaSpirits = preload("res://scripts/arena_spirits.gd")
+const ArenaGaze = preload("res://scripts/arena_gaze.gd")
 const Hud = preload("res://scripts/hud.gd")
 const BotBrain = preload("res://scripts/bot_brain.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -94,6 +95,7 @@ var _breath_at: Dictionary = {}   # fighter id -> when he breathes out next
 var _effects: Effects = null
 var _mud: ArenaMud = null
 var _spirits: ArenaSpirits = null
+var _gaze: ArenaGaze = null
 var _hud: Hud = null
 var _camera: Camera2D = null
 
@@ -155,6 +157,9 @@ func _build_visuals(location: String) -> void:
 	_spirits.name = "Spirits"
 	_field.add_child(_spirits)
 	_field.move_child(_spirits, _world.get_index())
+	_gaze = ArenaGaze.new()   # the stone guardian's beam: over everyone
+	_gaze.name = "Gaze"
+	_field.add_child(_gaze)
 	_effects.floor_layer = _floor
 	if where != "":   # the weather's layers in front of the knights (the forest's fog on the ground)
 		var air_front := ArenaAir.new()
@@ -1064,6 +1069,20 @@ func _process(delta: float) -> void:
 			_spirits.filmed = _views.keys().filter(func(id: int) -> bool:
 				return _views[id] is SpriteKnightView and _views[id].films_haunt())
 			_spirits.show_frame(frame, delta)
+		if _gaze != null:
+			var eyes := {}   # the guardian's eyes as its gesture draws them: the beam leaves them
+			for id: int in _views:
+				if _views[id] is SpriteKnightView and not (_views[id] as SpriteKnightView).monster.is_empty():
+					var at: Vector2 = (_views[id] as SpriteKnightView).eyes_point()
+					if at != Vector2.INF:
+						eyes[id] = at
+			_gaze.eyes = eyes
+			var chests := {}   # ...and strikes the knights on the chest
+			for id: int in _views:
+				if _views[id] is SpriteKnightView and (_views[id] as SpriteKnightView).monster.is_empty():
+					chests[id] = (_views[id] as SpriteKnightView).chest_point()
+			_gaze.chests = chests
+			_gaze.show_frame(frame, delta)
 		# The fallen taken off the field go on playing their fall to its last frame, and lie there.
 		for c: Array in _corpses:
 			if is_instance_valid(c[0]):
@@ -1360,6 +1379,8 @@ func _spill(target, at: Vector2, dir: int, amount: int, ground: float) -> void:
 
 const FIRE_SPARK := Color("ff8a2a")
 const ROOT_EARTH := Color("4a3018")
+## The guardian's stone on a knight: its dust and chips.
+const STONE_DUST := Color("a39d92")
 
 
 func _on_event(e: Dictionary) -> void:
@@ -1377,6 +1398,12 @@ func _on_event(e: Dictionary) -> void:
 		_mud.on_event(e)
 	if _spirits != null:
 		_spirits.on_event(e)
+	if _gaze != null:
+		if type == "gaze_warn":   # its eyes: how high, from the monster's size
+			var by = _views.get(int(e.get("attacker", 0)))
+			if by is SpriteKnightView and not by.monster.is_empty():
+				e["from_h"] = float(Monsters.info(by.monster).get("height", 300.0)) * FighterSim.EYES.y
+		_gaze.on_event(e)
 	if e.get("fire", false) and (type == "hit" or type == "downed"):
 		# The dragon's flames: no blood, the knight smokes and sparks.
 		if target != null:
@@ -1399,6 +1426,10 @@ func _on_event(e: Dictionary) -> void:
 			else:
 				_spill(target, body, dir, 30 if heavy else 14, ground)
 				_feedback(0.8 if heavy else 0.45, 0.11 if heavy else 0.06)
+			if e.get("shatter", false):   # a statue struck: the stone flies off him in chips
+				_effects.sparks(body, 40, STONE_DUST)
+				_effects.sparks(body + Vector2(0, -50), 20, Color("6f6a62"))
+				_feedback(0.9, 0.12)
 				if heavy:
 					_effects.float_text(body + Vector2(0, -90), "Colpo pesante!", Color("b3302c"))
 		"kill", "downed":
@@ -1509,6 +1540,15 @@ func _on_event(e: Dictionary) -> void:
 		"haunt_warn":   # the fallen knight calls: the ground stirs pale under him (the cue to dodge)
 			_effects.sparks(Vector2(x, ground - 6.0), 14, Color("b9c3c9"))
 			_feedback(0.3, 0.0)
+		"gaze_warn":   # the guardian's eyes blaze: its beam is coming (ArenaGaze draws it; the cue to dodge)
+			_feedback(0.3, 0.0)
+		"petrified":   # the beam got him: stone climbs him (his view greys him from the feet up)
+			_effects.sparks(Vector2(x, ground - 8.0), 22, STONE_DUST)
+			_effects.sparks(body, 12, Color("ffae4a"))
+			_feedback(0.55, 0.06)
+		"unpetrified":   # the stone crumbles off him by itself
+			_effects.sparks(body, 26, STONE_DUST)
+			_effects.sparks(Vector2(x, ground - 20.0), 14, Color("6f6a62"))
 		"haunted":   # the spectres are on him (ArenaSpirits draws them circling him)
 			_effects.sparks(body, 20, Color("cfd8de"))
 			_feedback(0.55, 0.06)

@@ -482,7 +482,7 @@ func _ranged(me: Dictionary, other: Dictionary, hit_dist: float, hurt: float, de
 	var o_state := int(other["state"])
 	if int(me["state"]) != FighterSim.State.IDLE or _ranged_cd > 0.0 \
 			or float(me.get("stamina", 0.0)) < float(FighterSim.ATTACKS[str(profile["ranged"].get("kind", "radici"))]["cost"]) \
-			or o_state == FighterSim.State.ROOTED or o_state == FighterSim.State.HAUNTED or o_state == FighterSim.State.SLIPPED or o_state == FighterSim.State.DOWNED \
+			or o_state == FighterSim.State.ROOTED or o_state == FighterSim.State.HAUNTED or o_state == FighterSim.State.PETRIFIED or o_state == FighterSim.State.SLIPPED or o_state == FighterSim.State.DOWNED \
 			or o_state == FighterSim.State.EXECUTED or o_state == FighterSim.State.DEAD:
 		return false
 	var run := _struck_t < STRUCK_TIME and hit_dist > FighterSim.REACH + RUN_GAP

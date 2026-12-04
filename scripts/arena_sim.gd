@@ -108,9 +108,12 @@ func step(delta: float) -> Array:
 	var was_downed := {}
 	for f: FighterSim in list:
 		was_downed[f.id] = f.state == FighterSim.State.DOWNED
+		var stone := f.state == FighterSim.State.PETRIFIED
 		f.tick(delta, bounds)
 		if was_downed[f.id] and f.state == FighterSim.State.DEAD:
 			events.append({"type": "bled_out", "target": f.id, "x": f.x, "z": f.z, "dir": f.facing})
+		if stone and f.state != FighterSim.State.PETRIFIED:   # the stone crumbles off him by itself
+			events.append({"type": "unpetrified", "target": f.id, "x": f.x, "z": f.z, "dir": f.facing})
 		if f.drink_event != 0:
 			events.append({"type": "drink" if f.drink_event == 1 else "healed", "target": f.id, "x": f.x, "z": f.z, "dir": f.facing})
 			f.drink_event = 0
@@ -319,7 +322,7 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 		if atk.has("gust"):
 			_resolve_gust(a, b, atk, events)
 			continue
-		if atk.has("roots") or atk.has("haunt"):
+		if atk.has("roots") or atk.has("haunt") or atk.has("petrify"):
 			_resolve_roots(a, b, events)
 			continue
 		if absf(dx) > a.reach_on(a.attack, b) or dx * a.facing < -8.0:
@@ -357,7 +360,9 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 			continue
 
 		var bashed := _shield_bash(a)
-		b.hp = maxf(0.0, b.hp - float(atk["damage"]) * a.power * (a.bash if bashed else 1.0))
+		var shatter := b.state == FighterSim.State.PETRIFIED   # a statue: the blow breaks the stone, harder
+		b.hp = maxf(0.0, b.hp - float(atk["damage"]) * a.power * (a.bash if bashed else 1.0) \
+			* (FighterSim.PETRIFY_STRIKE if shatter else 1.0))
 		b.knock_v = 0.0 if b.fixed else a.facing * float(atk["knock"])
 		var killed := b.hp <= 0.0
 		# A lethal blow does not kill a knight outright: he drops to his knees, open to an
@@ -373,6 +378,8 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 			b.stagger_for = FighterSim.HIT_TIME + a.bash_stun
 		var e := _event("kill" if dies else ("downed" if killed else "hit"), a, b)
 		e["hp"] = b.hp
+		if shatter:
+			e["shatter"] = true
 		events.append(e)
 
 
@@ -430,7 +437,8 @@ func _resolve_gust(a: FighterSim, b: FighterSim, atk: Dictionary, events: Array)
 
 ## The horned one's roots (FighterSim "radici"): they come up under every knight in front of it, at
 ## any distance and depth, through a guard; a dodge at that moment saves him. Caught, he is ROOTED.
-## The fallen knight's spectres (FighterSim "spettri") alike: caught, he is HAUNTED.
+## The fallen knight's spectres (FighterSim "spettri") alike: caught, he is HAUNTED; the stone
+## guardian's gaze (FighterSim "sguardo"): PETRIFIED.
 func _resolve_roots(a: FighterSim, b: FighterSim, events: Array) -> void:
 	if not b.kind.is_empty() or (b.x - a.x) * a.facing < -8.0:
 		return
@@ -439,11 +447,12 @@ func _resolve_roots(a: FighterSim, b: FighterSim, events: Array) -> void:
 		events.append(_event("dodge", a, b))
 		return
 	var haunt := a.attack == "spettri"
-	b.enter(FighterSim.State.HAUNTED if haunt else FighterSim.State.ROOTED)
+	var stone := a.attack == "sguardo"
+	b.enter(FighterSim.State.PETRIFIED if stone else (FighterSim.State.HAUNTED if haunt else FighterSim.State.ROOTED))
 	b.rooted_by = a.id
 	b.root_for = float(a.ranged.get("hold", 2.0))
 	b.knock_v = 0.0
-	events.append(_event("haunted" if haunt else "rooted", a, b))
+	events.append(_event("petrified" if stone else ("haunted" if haunt else "rooted"), a, b))
 
 
 ## The slime throws its clod (FighterSim "zolla") at the spot it aimed at (mud_at), once a throw.
@@ -517,7 +526,7 @@ func _slip_knights(list: Array, events: Array) -> void:
 				inside = true
 				break
 		if inside and not b.in_mud and b.can_be_hit() and b.state != FighterSim.State.SLIPPED \
-				and b.state != FighterSim.State.ROOTED and b.state != FighterSim.State.HAUNTED and b.state != FighterSim.State.EXECUTING:
+				and b.state != FighterSim.State.ROOTED and b.state != FighterSim.State.HAUNTED and b.state != FighterSim.State.PETRIFIED and b.state != FighterSim.State.EXECUTING:
 			var going := b.dodge_vec.x * 1.5 if b.state == FighterSim.State.DODGE else b.in_move.x
 			b.enter(FighterSim.State.SLIPPED)
 			b.knock_v = clampf(going, -1.5, 1.5) * FighterSim.SLIP_SLIDE
@@ -553,13 +562,18 @@ func _rumble_roots(list: Array, events: Array) -> void:
 			events.append(e)
 			continue
 		var haunt := a.attack == "spettri"
+		var gaze := a.attack == "sguardo"
 		var lands_in := float(a.attack_data()["windup"]) - a.state_t
-		if lands_in > (FighterSim.HAUNT_WARN if haunt else FighterSim.ROOT_WARN):
+		if lands_in > (FighterSim.HAUNT_WARN if haunt else (FighterSim.GAZE_WARN if gaze else FighterSim.ROOT_WARN)):
 			continue
 		a.rumbled = true
 		for b: FighterSim in list:
 			if b.kind.is_empty() and b.can_be_hit() and (b.x - a.x) * a.facing >= -8.0:
-				var e := _event("haunt_warn" if haunt else "rumble", a, b)
+				var e := _event("haunt_warn" if haunt else ("gaze_warn" if gaze else "rumble"), a, b)
+				if gaze:   # its eyes blaze: the beam leaves them as the gesture ends
+					e["from_x"] = a.x + a.facing * a.body * FighterSim.EYES.x
+					e["from_z"] = a.z
+					e["flight"] = lands_in
 				if haunt:   # they leave its planted sword and fly to him, there as they rise round him
 					e["from_x"] = a.x + a.facing * a.body * FighterSim.SWORD_OUT
 					e["from_z"] = a.z
@@ -573,7 +587,7 @@ func _rumble_roots(list: Array, events: Array) -> void:
 ## if the monster dies, is gone or finishes someone; FighterSim lets go after root_for anyway.
 func _release_roots() -> void:
 	for b: FighterSim in fighters.values():
-		if b.state != FighterSim.State.ROOTED and b.state != FighterSim.State.HAUNTED:
+		if b.state != FighterSim.State.ROOTED and b.state != FighterSim.State.HAUNTED and b.state != FighterSim.State.PETRIFIED:
 			continue
 		var m: FighterSim = fighters.get(b.rooted_by)
 		if m == null or not m.is_alive() or m.state == FighterSim.State.EXECUTING:

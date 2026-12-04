@@ -1,8 +1,8 @@
 # Gli attacchi a distanza dei mostri di livello 3
 
 Stato: **il cornuto è fatto** (le radici, nel codice e provato); **il melmoide è fatto** (la zolla di
-fango); **il cavaliere caduto è nel codice** (gli spettri, da provare in gioco); gli altri sono ancora
-una proposta. Riguarda i quattro mostri soli delle tane di livello 3
+fango); **il cavaliere caduto è fatto** (gli spettri); **il guardiano è fatto** (lo sguardo di
+pietra); il Testimone è ancora una proposta. Riguarda i quattro mostri soli delle tane di livello 3
 (`melmoide`, `cavaliere_caduto`, `cornuto`, `guardiano`) e il Testimone dell'Osservatorio.
 
 ## Il problema
@@ -102,9 +102,18 @@ Con `tests/schema_fuga.gd` (stoccata, due schivate indietro, attesa; 8 scontri, 
 cade 62 volte (zolle e pozze), il melmoide lo colpisce 30 volte (senza zolla 0) e i suoi colpi a segno
 scendono da 88 a 72. Il giocatore del banco non guarda dove mette i piedi: ci passa sopra di continuo.
 
-### Guardiano di pietra: da decidere
+### Guardiano di pietra: lo sguardo di pietra
 
-Il muro di massi alle spalle è tolto (troppo lavoro per quello che dà). Resta da scegliere cosa fa.
+(Il muro di massi alle spalle è tolto: troppo lavoro per quello che dà.) Si ferma e si raddrizza, le rune
+gli si accendono dai pugni agli occhi, e fissa davanti a sé: **dagli occhi parte un raggio arancione verso
+ogni cavaliere davanti a lui**, a qualunque distanza.
+
+- Il gesto: carica 1,8 s, costa 30 di fiato; gli occhi si accendono 0,5 s prima del raggio (l'avviso).
+- Preso: la pietra gli sale dai piedi in 1 s, poi è una statua (non cammina, non para, non colpisce, non
+  schiva) per 3 s, con un leggero tremito. Lo sguardo non toglie vita.
+- Si evita: solo schivando quando parte il raggio. Parare non serve.
+- Il primo colpo che lo raggiunge da statua rompe la pietra e fa **1,5 volte** il danno; se nessuno lo
+  colpisce, dopo 3 s la pietra si sbriciola e lui è libero.
 
 ### Cavaliere caduto: gli spettri
 
@@ -147,7 +156,7 @@ Si dissolve e **ricompare dietro il cavaliere** in ~1 s, già con il colpo caric
 |---|---|
 | Stoccata e via, indietro | dopo il colpo e fuga il mostro ti riprende subito |
 | Restare lontani ad aspettare | dopo 1,5 s fuori portata arriva il colpo a distanza |
-| Scappare | le radici e gli spettri ti fermano, il fango ti fa cadere; il Testimone ti raggiunge |
+| Scappare | le radici e gli spettri ti fermano, lo sguardo ti fa statua, il fango ti fa cadere; il Testimone ti raggiunge |
 | Parare tutto | la guardia non ferma nessuno dei cinque |
 
 E la parata perfetta a schema (già fatta) punisce chi ripete la stessa apertura da vicino: da lontano e
@@ -179,6 +188,7 @@ motore comune è quindi piccolo:
 | Cornuto | il gesto di far crescere | radici che spuntano e lo avvolgono | **fatto**, zero crediti: il gesto è `assets/characters/monsters/cornuto/distanza` (93 fotogrammi, dai 0-92 della finish a una mano, ritagliati con `tools/cornuto_gesto.py`; si carica all'inizio dello scontro); il cavaliere avvolto è una clip Kling (`radici`, solo fotogramma di partenza, 30 crediti l'una): `art_src/knight/robusto/radici.mp4` per la spada a due mani e `art_src/armi/spada_scudo/radici.mp4` per i cavalieri con lo scudo (ascia e mazza usano questa, come il bruciato); le radici si avvolgono una volta e poi lui si dibatte in ciclo, le punte sul terreno sfumate con `tools/radici_bordi.py`; si carica all'inizio di uno scontro col cornuto. Quando lo lasciano, schegge di radice disegnate (`SpriteKnightView._draw_root_splinters`); senza clip (un set nuovo) le radici sono disegnate (`_draw_roots`) |
 | Melmoide | lancia la zolla | la zolla in volo, la pozza, il cavaliere che scivola | **fatto**: il gesto è una clip Kling (`distanza`, 18 crediti); la zolla è uno spruzzo di grumi del suo fango, la pozza è disegnata (`scripts/arena_mud.gd`); la caduta è la clip `sbalzato` del cavaliere |
 | Cavaliere caduto | spada piantata, richiamo | spettri che escono dalla spada e gli girano attorno; lui si dimena | gli spettri sono la clip `spettro/volo` (`scripts/arena_spirits.gd`, 18 crediti, vedi `docs/prompt/mostri/spettro/clip.prompt.md`), lui si dimena con i suoi colpi, in una clip Kling insieme agli spettri, una per arma (`spettri`: `art_src/knight/robusto/spettri.mp4` e `art_src/armi/<arma>/spettri.mp4`, 18 crediti l'una; gira nel tratto `flail_from`-`flail_to`, due giri esatti nei 3,5 s in cui lo tengono: lì il gioco non disegna i suoi spettri intorno a lui, solo il volo dalla spada e quello via quando lo lasciano); il gesto è una clip Kling (`distanza`, 18 crediti: `art_src/mostri/cavaliere_caduto/distanza.mp4`, 0-2,75 s, colpo al fotogramma 26) |
+| Guardiano | le rune si accendono fino agli occhi, fissa | raggio dagli occhi, il cavaliere diventa pietra dai piedi in su | il raggio è disegnato (`scripts/arena_gaze.gd`), la pietra è nello shader del cavaliere (`knight_tint.gdshader`, `stone`) sul suo ultimo fotogramma, fermo; schegge di pietra quando si rompe o si sbriciola; il gesto è una clip Kling (`distanza`, 18 crediti: `art_src/mostri/guardiano/distanza.mp4`, a 24 al secondo, tolto il tratto 36-51 dello sguardo fisso, raggio al fotogramma 29; la polvere ai piedi lasciata) |
 | Testimone | si dissolve e ricompare | ombra dietro il cavaliere | un effetto sui suoi disegni, senza clip nuova |
 
 Le clip si fanno come le altre (Kling, poi `tools/video_to_sprites.py`); come sempre, prima si scelgono

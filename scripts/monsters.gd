@@ -53,7 +53,7 @@ const ResFile = preload("res://scripts/res_file.gd")
 ##            standing nearer or further; a knight's "fire" (WorldSim.fire_resist) scales it, and the
 ##            arena draws the flames (arena_fire.gd)
 ##   ranged   optional: its blow from afar against a knight who keeps away (docs/design/attacchi-a-distanza.md):
-##            {"kind": the blow (FighterSim "radici", "zolla", "spettri"), "windup", "active", "recover": its times in
+##            {"kind": the blow (FighterSim "radici", "zolla", "spettri", "sguardo"), "windup", "active", "recover": its times in
 ##            seconds (its "distanza" clip is cut for them), "hold": how long the roots hold him}.
 ##            When it comes: bot_brain.gd _ranged, how often: difficulty.gd "ranged_cd"
 ##   zoom     optional: the fighters of this fight are drawn this much smaller, as from further away
@@ -83,7 +83,7 @@ const TYPES := {
 	"cornuto": {"hit": [146.0, 217.0], "stats": [6, 7, 2, 3], "body": 158.0, "shift": 5.0, "height": 360.0, "speed": 0.7, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 4.33, "exec_time": 5.9, "exec_1mano": [5.29], "ranged": {"kind": "radici", "windup": 1.5, "active": 0.2, "recover": 0.6, "hold": 3.0}},
 	"orco": {"hit": [330.0, 346.0], "stats": [3, 3, 1, 1], "body": 100.0, "height": 270.0, "speed": 0.85, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1},
 	"troll": {"hit": [431.0, 264.0], "stats": [4, 6, 1, 1], "body": 180.0, "shift": 22.0, "height": 340.0, "speed": 0.6, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 0, "finish": "devour", "exec_hit": 2.33, "exec_time": 5.9},
-	"guardiano": {"hit": [246.0, 200.0], "stats": [6, 8, 1, 3], "body": 158.0, "shift": 7.0, "height": 330.0, "speed": 0.6, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 3.92, "exec_time": 5.9},
+	"guardiano": {"hit": [246.0, 200.0], "stats": [6, 8, 1, 3], "body": 158.0, "shift": 7.0, "height": 330.0, "speed": 0.6, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 3.92, "exec_time": 5.9, "ranged": {"kind": "sguardo", "windup": 1.8, "active": 0.2, "recover": 0.7, "hold": 3.0}},
 	# The guardian of the Observatory (level 4, WorldSim.start_guardian): 24 points. "rage": under
 	# half its life it winds up faster and chains more blows (bot_brain.gd, game.gd).
 	"testimone": {"hit": [288.0, 241.0], "stats": [5, 8, 5, 6], "body": 84.0, "shift": 19.0, "height": 370.0, "speed": 1.0, "attacks": ["fendente", "rovescio"], "heavy": true, "defence": "dodge", "combo": 2, "rage": {"slow": 0.75, "combo": 3}, "finish": "devour", "exec_hit": 4.17, "exec_time": 5.9, "exec_b": [3.21, 5.9, 200.0, 0.9], "exec_c": [3.21, 5.9], "exec_1mano": [3.42, 3.08, 3.42]},
@@ -122,6 +122,7 @@ const CLIP_FOR := {
 	"radici": "distanza",
 	"zolla": "distanza",
 	"spettri": "distanza",
+	"sguardo": "distanza",
 }
 
 const ART_DIR := "res://assets/characters/monsters/"

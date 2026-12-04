@@ -5,7 +5,7 @@ const Monsters = preload("res://scripts/monsters.gd")
 ## The arena is a floor seen from the side: x is left/right, z is depth (0 = back, Z_MAX = front).
 
 enum State { IDLE, WINDUP, ACTIVE, RECOVER, BLOCK, DODGE, STAGGER, HIT, DEAD, CHARGE,
-	DOWNED, EXECUTING, EXECUTED, DRINK, ROOTED, SLIPPED, HAUNTED }
+	DOWNED, EXECUTING, EXECUTED, DRINK, ROOTED, SLIPPED, HAUNTED, PETRIFIED }
 
 const MAX_HP := 100.0
 const MAX_STAMINA := 100.0
@@ -115,6 +115,9 @@ const ATTACKS := {
 	"spettri": {"windup": 1.7, "active": 0.2, "recover": 0.7, "reach": 0.0, "depth": 0.0,
 		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
 		"parryable": false, "breaks_guard": false},
+	"sguardo": {"windup": 1.8, "active": 0.2, "recover": 0.7, "reach": 0.0, "depth": 0.0,
+		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
+		"parryable": false, "breaks_guard": false},
 	"zolla": {"windup": 1.0, "active": 0.1, "recover": 0.9, "reach": 0.0, "depth": 0.0,
 		"damage": 10.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
 		"parryable": false, "breaks_guard": false},
@@ -168,12 +171,23 @@ const SLIP_SLIDE := 300.0           # floor units/s he slides on in the way he w
 const HAUNT_DPS := 4.0
 const HAUNT_WARN := 0.8             # they come out of its planted sword this long before they are on him
 const SWORD_OUT := 1.1              # ...from its blade on the ground: this many times its half-width in front
+## The stone guardian's gaze (monsters.gd "ranged" "sguardo", docs/design/attacchi-a-distanza.md): its
+## runes light up to its eyes; GAZE_WARN before, its eyes blaze (the "gaze_warn" event: the cue to
+## dodge), then a beam goes to every knight in front of it, at any distance, through a guard. Caught,
+## he is PETRIFIED: stone climbs him (PETRIFY_RISE, drawn) and he stands a statue (no walking, guard,
+## blow or dodge) for the profile's "hold"; no damage, but the first blow that reaches him shatters
+## the stone and does PETRIFY_STRIKE times its damage.
+const GAZE_WARN := 0.5
+const PETRIFY_RISE := 1.0
+const PETRIFY_STRIKE := 1.5
+const EYES := Vector2(0.55, 0.86)   # its eyes: this share of its half-width in front, of its height
+                                    # (monsters.gd "height") up
 ## The basic overhead cut, used as "typical reach" by the bot and tests.
 const REACH: float = 105.0
 const DEPTH_REACH: float = 24.0
 
 ## Stable integer ids for the network snapshot.
-const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata", "radici", "zolla", "spettri"]
+const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata", "radici", "zolla", "spettri", "sguardo"]
 
 var id: int = 0
 var display_name: String = ""
@@ -303,7 +317,7 @@ func enter(s: State) -> void:
 	state_t = 0.0
 	stagger_for = STAGGER_TIME
 	thrown = false
-	if s != State.ROOTED and s != State.HAUNTED:
+	if s != State.ROOTED and s != State.HAUNTED and s != State.PETRIFIED:
 		rooted_by = 0
 	if s != State.BLOCK:
 		guard_stun = 0.0
@@ -421,7 +435,7 @@ func attack_data() -> Dictionary:
 		d["cost"] = 0.0
 	elif is_ranged() and not ranged.is_empty():
 		d = d.duplicate()   # its own times, not stretched by its slowness: the clip is cut for them
-		d[{"radici": "roots", "zolla": "mud", "spettri": "haunt"}.get(attack, "roots")] = true
+		d[{"radici": "roots", "zolla": "mud", "spettri": "haunt", "sguardo": "petrify"}.get(attack, "roots")] = true
 		for k in ["windup", "active", "recover"]:
 			d[k] = float(ranged.get(k, d[k]))
 	return d
@@ -548,6 +562,7 @@ func tick(delta: float, bounds: Rect2) -> void:
 	_block_fresh = false
 	_attack_buffer = maxf(0.0, _attack_buffer - delta)
 	var locked := state == State.HIT or state == State.STAGGER or state == State.ROOTED or state == State.SLIPPED or state == State.HAUNTED \
+		or state == State.PETRIFIED \
 		or guard_stun > 0.0
 	_dodge_buffer = maxf(0.0, _dodge_buffer - delta * (LOCKED_DRAIN if locked else 1.0))
 	_drink_buffer = maxf(0.0, _drink_buffer - delta)
@@ -636,6 +651,10 @@ func tick(delta: float, bounds: Rect2) -> void:
 			if state_t >= root_for:
 				enter(State.IDLE)
 		State.HAUNTED:   # the spectres round him (ArenaSim._haunt_knights hurts him)
+			knock_v = 0.0
+			if state_t >= root_for:
+				enter(State.IDLE)
+		State.PETRIFIED:   # a statue: the first blow on him shatters it (ArenaSim), or it crumbles
 			knock_v = 0.0
 			if state_t >= root_for:
 				enter(State.IDLE)

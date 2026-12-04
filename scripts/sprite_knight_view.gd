@@ -32,6 +32,7 @@ const WEAPON_DIRS := {"spada": "res://assets/characters/knight_spada/",
 ## their guard and walk, mid-tones ~30% brighter and colour stronger than knight_sprites (here both measured back within ~3%).
 const SET_GRADE := Vector3(0.96, 1.15, 0.75)
 const KNIGHT_PX := 240.0
+const CHEST_X := {"knight_sprites": -0.10, "knight_spada": 0.27, "knight_ascia": 0.27, "knight_mazza": 0.27}
 const PLACEHOLDER_DARK := 0.32     # brightness of the knight standing in for a monster without art
 const CONTACT_PX := 17.0           # the shadow starts this far up behind the feet: seen at 3/4 the
                                     # far foot stands higher, and must not float over its shadow
@@ -112,6 +113,7 @@ var _variant: Array = VARIANTS[0]
 var _finish_n := 0                # which finisher the server picked (FighterSim.finish)
 var _one_hand := false             # the knight it finishes holds a one-handed set (use_finish_for)
 var _rage := 0.0                   # 0..1, the red glow of a raging monster (_show_rage)
+var _stone := 0.0                  # 0..1, how far up the guardian's stone has climbed him (PETRIFIED)
 var _root_free := -1.0             # seconds since the roots let him go (they sink back), -1 when none
 var _ghost := Vector2.ONE          # see-through ghost: opacity at the top and at the bottom
 var _scene_light: Dictionary = SceneLight.NEUTRAL   # the arena's light (set_light)
@@ -864,6 +866,11 @@ func _show_frame() -> void:
 				_anim = _anim_named(["colpito", "guardia"])
 				_idx = int(int(_anim["meta"]["frames"]) * 0.35)
 				tilt = -0.5 * sin(clampf(anim_t / FighterSim.SLIP_TIME, 0.0, 1.0) * PI)
+			FighterSim.State.PETRIFIED:
+				# A statue in the pose he was caught in (the frame shown before); once the stone is up
+				# he shakes in it, trying to break free.
+				if anim_t >= FighterSim.PETRIFY_RISE:
+					tilt = sin(_time * 38.0) * 0.006 + sin(_time * 13.0) * 0.004
 			FighterSim.State.HAUNTED when films_haunt():
 				_anim = _anims[HAUNT_CLIP]
 				# Every other round mirrored: he turns on the ones behind him.
@@ -921,6 +928,11 @@ func _show_frame() -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("ground",
 		Vector2(_anchor().y, _stored_px * GROUND_BAND) if on_ground else Vector2.ZERO)
 	(_sprite.material as ShaderMaterial).set_shader_parameter("set_grade", SET_GRADE if _anim.get("grade", false) else Vector3.ONE)
+	# The guardian's stone climbs him from his feet (PETRIFY_RISE), and goes at once when he is free
+	# (game.gd breaks it into chips).
+	_stone = clampf(anim_t / FighterSim.PETRIFY_RISE, 0.0, 1.0) if state == FighterSim.State.PETRIFIED else 0.0
+	(_sprite.material as ShaderMaterial).set_shader_parameter("stone",
+		Vector2(_anchor().y - _stored_px * 1.15 * _stone, _stored_px * 0.06) if _stone > 0.0 else Vector2.ZERO)
 	_sprite.position = Vector2(-_shift, bob) * (_stored_px / STORED_PX)   # shift is in 300 px units
 	_flip.rotation = tilt * facing if state == FighterSim.State.DEAD else tilt
 	_flip.scale.x = -facing if turned else facing
@@ -957,6 +969,28 @@ static func crop_of(a: Dictionary, i: int) -> Vector4:
 ## The stored frame's top-left corner in the body sprite's own coordinates (films are placed by it).
 func film_offset() -> Vector2:
 	return -_anchor()
+
+
+## Where its eyes are on screen (global), if the clip shown says ("eyes" in its anim.json, one point
+## per frame, written by tools/occhi_mostro.py): the stone guardian's gaze leaves them as it leans
+## in (scripts/arena_gaze.gd). Vector2.INF when the clip does not say.
+func eyes_point() -> Vector2:
+	if _anim.is_empty():
+		return Vector2.INF
+	var eyes: Array = _anim["meta"].get("eyes", [])
+	if _idx < 0 or _idx >= eyes.size():
+		return Vector2.INF
+	var p := Vector2(float(eyes[_idx][0]), float(eyes[_idx][1]))
+	return _sprite.get_global_transform() * (p - _anchor())
+
+
+## His chest on screen (global), as drawn this frame: the stone guardian's beam strikes him there
+## (scripts/arena_gaze.gd). Each set stands differently over its feet (the anchor): measured on its
+## guard at 0.62 of his height, three quarters of the way from his back to his front (CHEST_X, a
+## share of his height ahead of the anchor; the one-handed sets carry the body ahead of the feet).
+func chest_point() -> Vector2:
+	var ahead := float(CHEST_X.get(_set_dir.trim_suffix("/").get_file(), 0.0))
+	return _sprite.get_global_transform() * Vector2(_stored_px * ahead, -_stored_px * 0.62)
 
 
 func _anchor() -> Vector2:

@@ -45,6 +45,9 @@ uniform vec2 ghost = vec2(1.0);
 // A raging monster (sprite_knight_view.gd _show_rage): 0..1, a red glow on the edges of the figure
 // and a redder cast all over.
 uniform float rage = 0.0;
+// Turned to stone by the guardian's gaze (sprite_knight_view.gd, FighterSim.PETRIFIED): the stone has
+// climbed him up to stored-frame row x (from his feet), its rough edge y pixels tall. y 0: no stone.
+uniform vec2 stone = vec2(0.0);
 // A frame cropped to its figure (sprite_knight_view.gd): x, y where this texture sits in the stored
 // frame, z, w the stored frame's size, in pixels. 0: the texture is the whole frame. Every position
 // above (cut_rect, prey, the ghost's fade) is in the stored frame.
@@ -68,6 +71,38 @@ varying vec4 modulated;
 
 void vertex() {
 	modulated = COLOR;
+}
+
+// Smooth value noise, 0-1, cells of 1.
+float stone_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453);
+	float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453);
+	float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453);
+	float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453);
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Thin broken veins in the stone: the borders between random cells (stored-frame pixels), only
+// some of them, so they read as cracks and not as a paving.
+float stone_cracks(vec2 px) {
+	vec2 p = px / 26.0;
+	vec2 i = floor(p);
+	float d1 = 9.0, d2 = 9.0;
+	vec2 near = vec2(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 c = i + vec2(float(x), float(y));
+			vec2 o = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
+			float d = length(c + o - p);
+			if (d < d1) { d2 = d1; d1 = d; near = c; } else if (d < d2) { d2 = d; }
+		}
+	}
+	float line = 1.0 - smoothstep(0.0, 0.06, d2 - d1);
+	float some = step(0.45, fract(sin(dot(near, vec2(41.3, 17.9))) * 5113.7));
+	return line * some;
 }
 
 // The picture as drawn smaller than stored (big monsters are stored at 480 px and drawn at
@@ -217,6 +252,18 @@ void fragment() {
 		float edge = c.a * (1.0 - near / 8.0);
 		c.rgb = mix(c.rgb, c.rgb * vec3(1.3, 0.75, 0.7), 0.5 * rage);
 		c.rgb += vec3(1.0, 0.12, 0.05) * edge * 1.6 * rage;
+	}
+	if (stone.y > 0.0) {
+		float n = stone_noise(vec2(fpx.x / 9.0, 0.0)) * 0.7 + stone_noise(fpx / 4.0) * 0.3;
+		float rough = (n - 0.5) * stone.y;                       // a ragged line, not a straight one
+		float cover = smoothstep(0.0, stone.y * 0.6, fpx.y - stone.x + rough);
+		float l = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+		vec3 rock = vec3(0.56, 0.54, 0.5) * (0.45 + 0.9 * l);
+		rock *= 1.0 - 0.3 * stone_cracks(fpx);
+		rock *= 0.88 + 0.24 * stone_noise(fpx / 15.0);   // mottled
+		c.rgb = mix(c.rgb, rock, cover);
+		float rim = cover * (1.0 - smoothstep(stone.y * 0.6, stone.y * 1.4, fpx.y - stone.x + rough));
+		c.rgb += vec3(0.22, 0.2, 0.16) * rim;                    // the dust where the stone is climbing
 	}
 	c.rgb = mix(c.rgb, vec3(1.0, 0.35, 0.3), flash * 0.5);
 	if (cut_mode != 0) {
