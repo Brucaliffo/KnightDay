@@ -289,6 +289,7 @@ var _dragon_since := -INF          # ...and when
 var _weather_shown := ""           # the land whose weather broke last (the big notice)...
 var _weather_since := -INF         # ...and when
 var _ambience: Dictionary = {}     # zone -> AudioStreamPlayer of its sound loop
+var _near_view := Rect2()          # the map around what the camera shows (_view_area): only there is drawn again
 var _sounds: MapSounds = null      # my steps, my horse, Seals, castles, a zone's scattered calls
 var _me_moving := false
 var _fx_on := true
@@ -1196,6 +1197,7 @@ func _process(delta: float) -> void:
 	_update_air(delta)
 	_update_ambience(delta)
 	_update_loot_panel()
+	_near_view = _view_area()
 	if OS.get_environment("UI_TEST") in ["shop", "castello"] and not _ui_test_done and world.me.has("shop"):
 		_ui_test_done = true
 		open_shop()
@@ -1203,10 +1205,15 @@ func _process(delta: float) -> void:
 			village._enter_shop(OS.get_environment("UI_MERCHANT"))
 	queue_redraw()
 	_overlay.queue_redraw()
+	# The breath of the lairs and the windows of the places: only those near the screen move (all of
+	# them, every frame, were most of the map's drawing). The others keep their last picture until
+	# they come near again, drawn anew before they show.
 	for life: Node2D in _lair_life.values():
-		life.queue_redraw()
+		if _near_view.has_point(life.global_position):
+			life.queue_redraw()
 	for life: Node2D in _place_life:
-		life.queue_redraw()
+		if _near_view.has_point(life.global_position):
+			life.queue_redraw()
 	_wards.queue_redraw()
 	if _text_layer != null:
 		_text_layer.queue_redraw()
@@ -1577,6 +1584,18 @@ const OBSERVATORY_MUSIC := 900.0     # how near the Observatory its music begins
 const MUSIC_IN_TOWN_DB := -6.0
 
 
+## The map the camera shows, grown by most of a screen on each side: the tilted view shows a little
+## more than the camera's rectangle, and what is drawn just outside is ready when the view moves.
+func _view_area() -> Rect2:
+	var size := get_viewport_rect().size / _camera.zoom
+	return Rect2(_camera.get_screen_center_position() - size * 0.5, size).grow(maxf(size.x, size.y) * 0.6)
+
+
+## Something at p, of this reach around it, near enough to the screen to be drawn.
+func _near(p: Vector2, reach: float) -> bool:
+	return _near_view.grow(reach).has_point(p)
+
+
 func _exit_tree() -> void:
 	Music.want("mappa", "")
 	Music.want("citta", "")
@@ -1702,19 +1721,26 @@ func _draw() -> void:
 	# Observatory.
 	var o := WorldSim.OBSERVATORY
 	var me_at := _my_pos()
-	_safe_band(o, WorldSim.OBSERVATORY_RADIUS, Color(0.98, 0.86, 0.52), me_at)
+	if _near_view.size == Vector2.ZERO:
+		_near_view = _view_area()
+	if _near(o, WorldSim.OBSERVATORY_RADIUS):
+		_safe_band(o, WorldSim.OBSERVATORY_RADIUS, Color(0.98, 0.86, 0.52), me_at)
 	if not _marker_tex.has("osservatorio"):
 		_tower(o, 1.6, Color("8a8070"))
 		_label(font, o + Vector2(0, 70), "Osservatorio", 30, Color("f0e2b8"))
 	# Castles.
 	for i in WorldSim.CASTLES.size():
 		var c: Vector2 = WorldSim.CASTLES[i]
+		if not _near(c, WorldSim.CASTLE_RADIUS):
+			continue   # the safe bands are many rings each: only those on screen
 		_safe_band(c, WorldSim.CASTLE_RADIUS, (PALETTE[i] as Color).lerp(Color.WHITE, 0.25), me_at)
 		if _castle_marker(i) == "":
 			_castle(c, PALETTE[i])
 	# Towns (safe).
 	for t: Dictionary in world.towns:
 		var p: Vector2 = t["pos"]
+		if not _near(p, WorldSim.TOWN_RADIUS):
+			continue
 		_safe_band(p, WorldSim.TOWN_RADIUS, Color(1.0, 0.82, 0.45), me_at)
 		if _town_marker(t) == "":
 			_town(p)
@@ -1722,6 +1748,8 @@ func _draw() -> void:
 	# Lairs.
 	var my := _my_pos()
 	for l: Dictionary in world.lairs:
+		if not _near(l["pos"], 300.0):
+			continue
 		if not _lair_sprites.has(int(l["id"])):
 			_lair(l, font, my)
 		else:

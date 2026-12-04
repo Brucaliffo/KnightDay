@@ -439,11 +439,11 @@ func _here() -> String:
 
 
 func _process(delta: float) -> void:
-	Watchdog.step = "piazza"
 	_time += delta
 	_update_sound(delta)
 	if mode == "":
 		return
+	Watchdog.step = "piazza"   # only when open: closed, it made every slow frame on the map look like the square's
 	var me: Dictionary = world.me
 	if not me.has("shop") or int(me.get("state", 0)) != WorldSim.PState.FREE:
 		close()

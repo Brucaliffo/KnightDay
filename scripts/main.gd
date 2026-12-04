@@ -83,6 +83,12 @@ func _quit_clean(code := 0) -> void:
 	if _quitting:
 		return
 	_quitting = true
+	# Nothing of the game runs on while it closes: Music.release() takes every player's stream away,
+	# and the map's sound loops (world_view.gd _update_ambience) would play them again, streamless.
+	# (The world, the arena and the menus each have their own process mode: each is stopped.)
+	process_mode = Node.PROCESS_MODE_DISABLED
+	for n: Node in get_children():
+		n.process_mode = Node.PROCESS_MODE_DISABLED
 	ArenaView.drain()
 	SpriteKnightView.drain()
 	Music.release()

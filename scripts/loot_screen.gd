@@ -618,9 +618,9 @@ func _rpc(method: String, args: Array) -> void:
 
 
 func _process(delta: float) -> void:
-	Watchdog.step = "bottino"
 	if not visible:
 		return
+	Watchdog.step = "bottino"   # only when shown: hidden, it made every hitch look like the loot's
 	_time += delta
 	_open_t += delta
 	_until = maxf(0.0, _until - delta)
