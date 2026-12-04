@@ -640,6 +640,7 @@ const SWARM_ZOOM := 0.8          # the swarm is seen from further back: all draw
 const SWARM_PIN_Y := 309.0        # ...the floor kept where it is painted (its middle row stays put)
 const SWARM_EVERY := [3.0, 6.0]   # seconds between one group and the next, drawn each time
 const SWARM_CLEARED := 1.2        # ...or this long once the floor is clear
+const FALLEN_SEEN := 0.5          # a fallen monster is taken off the field no sooner (seen dead first)
 const SWARM_IN := 70.0            # where they stop on coming in, this far inside the edge of the floor...
 const SWARM_DEPTH := 140.0        # ...this much further for each one behind on the same side
 const SWARM_OUT := 400.0          # they start this far outside it (off screen)...
@@ -663,6 +664,12 @@ func _next_swarm(mid: int, m: Dictionary, delta: float) -> void:
 	var room := mini(int(m["on_floor"]) - standing, reserve.size())
 	if float(m["next_in"]) > 0.0 or room <= 0:
 		return
+	# One just fallen waits a beat before making room: taken off in the very moment it died (the
+	# next group ready, held only by a full floor), no screen had seen it dead yet, and its view
+	# went with it instead of staying on the ground as a corpse.
+	for f: FighterSim in sim.fighters.values():
+		if not f.kind.is_empty() and not f.is_alive() and f.state_t < FALLEN_SEEN:
+			return
 	# The fallen make room (the arena holds MAX_FIGHTERS, and the top bars only the living).
 	for f: FighterSim in sim.fighters.values():
 		if not f.kind.is_empty() and not f.is_alive():
