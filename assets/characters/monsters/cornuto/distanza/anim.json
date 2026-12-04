@@ -1,0 +1,18 @@
+{
+ "name": "distanza",
+ "frames": 93,
+ "fps": 24.0,
+ "size": [
+  1004,
+  548
+ ],
+ "anchor": [
+  254.722672,
+  503.7168
+ ],
+ "hit": 40,
+ "loop_from": null,
+ "source": "finish_1mano.mp4 (esecuzione_1mano 0-92, tools/cornuto_gesto.py)",
+ "px": 480.0,
+ "sharpen": 70
+}

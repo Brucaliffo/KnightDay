@@ -5,7 +5,7 @@ const Monsters = preload("res://scripts/monsters.gd")
 ## The arena is a floor seen from the side: x is left/right, z is depth (0 = back, Z_MAX = front).
 
 enum State { IDLE, WINDUP, ACTIVE, RECOVER, BLOCK, DODGE, STAGGER, HIT, DEAD, CHARGE,
-	DOWNED, EXECUTING, EXECUTED, DRINK }
+	DOWNED, EXECUTING, EXECUTED, DRINK, ROOTED }
 
 const MAX_HP := 100.0
 const MAX_STAMINA := 100.0
@@ -108,6 +108,10 @@ const ATTACKS := {
 	"spallata": {"windup": 0.16, "active": 0.12, "recover": 0.38, "reach": 78.0, "depth": 26.0,
 		"damage": 5.0, "knock": 520.0, "cost": 18.0, "lunge": 360.0, "guard_dmg": 0.0,
 		"parryable": false, "breaks_guard": true},
+	# A monster's blow from afar (monsters.gd "ranged"): its times come from there (attack_data).
+	"radici": {"windup": 1.5, "active": 0.2, "recover": 1.0, "reach": 0.0, "depth": 0.0,
+		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
+		"parryable": false, "breaks_guard": false},
 }
 # A weapon whose clip for a blow is a different move: the mace's "spallata" is a swing of the mace
 # ("Sbilanciato!"), drawn as far out as a cut, not a shove with the shield.
@@ -125,12 +129,19 @@ const FIRE_TIME := 0.5
 const GUST_DAMAGE := 6.0
 const GUST_KNOCK := 1300.0          # floor units/s: ~560 back, eased by KNOCK_FRICTION (into its fire)
 const THROWN_TIME := 2.7            # his "sbalzato" clip: flying, on his back, up again
+## The horned one's roots (monsters.gd "ranged" "radici", docs/design/attacchi-a-distanza.md): they
+## come up under the feet of every knight in front of it, at any distance and depth, through a guard;
+## only a dodge at the right moment saves him. Its gesture is not cut short by a blow (it takes the
+## damage and goes on: ArenaSim._resolve_swing), so stabbing it from afar does not stop it either. Caught, he stands ROOTED (no walking, guard, blow or
+## dodge) for the profile's "hold", or until the monster starts another blow (ArenaSim._release_roots).
+## The ground stirs this long before they come up (the "rumble" event).
+const ROOT_WARN := 0.4
 ## The basic overhead cut, used as "typical reach" by the bot and tests.
 const REACH: float = 105.0
 const DEPTH_REACH: float = 24.0
 
 ## Stable integer ids for the network snapshot.
-const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata"]
+const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata", "radici"]
 
 var id: int = 0
 var display_name: String = ""
@@ -152,6 +163,10 @@ var gust: Array = []               # its shove is a beat of its wings: [reach, w
 var thrown := false                 # a knight: blown back by the wings (STAGGER for THROWN_TIME), his own clip
 var fire_zone: Array = []          # its strong blow is fire, landing this far from it [near, far] (monsters.gd "fire")
 var fire_mult: float = 1.0         # a knight: the dragon's fire on him, times this (WorldSim.fire_resist)
+var ranged: Dictionary = {}        # a monster's blow from afar (monsters.gd "ranged"): started by special_seq
+var rumbled := false               # ...the ground under the knights has stirred (ArenaSim "rumble")
+var rooted_by: int = 0             # a knight ROOTED: the monster whose roots hold him
+var root_for: float = 0.0          # ...for at most this long
 var weapon: String = ""           # a knight's weapon: picks his clips (sprite_knight_view.gd)
 var potions: int = 0               # healing potions he brought (the map's inventory)
 var regen: float = 1.0             # stamina regeneration, times normal (vigour potion)
@@ -210,6 +225,8 @@ var _attack_buffer: float = 0.0
 var _dodge_buffer: float = 0.0
 var _last_drink_seq: int = 0
 var _drink_buffer: float = 0.0
+var _last_special_seq: int = 0
+var _special_buffer: float = 0.0
 
 
 func _init(p_id: int, p_name: String, p_color: int, p_x: float, p_z: float) -> void:
@@ -223,7 +240,7 @@ func _init(p_id: int, p_name: String, p_color: int, p_x: float, p_z: float) -> v
 ## Inputs come from an untrusted client: clamp them, and treat presses as
 ## increasing counters so a dropped unreliable packet never loses an attack.
 func apply_input(move_x: float, move_z: float, block: bool, attack_held: bool,
-		attack_seq: int, dodge_seq: int, drink_seq: int = 0) -> void:
+		attack_seq: int, dodge_seq: int, drink_seq: int = 0, special_seq: int = 0) -> void:
 	in_move = Vector2(clampf(move_x, -1.0, 1.0), clampf(move_z, -1.0, 1.0)).limit_length(1.0)
 	if block and not in_block:
 		_block_fresh = true
@@ -241,6 +258,9 @@ func apply_input(move_x: float, move_z: float, block: bool, attack_held: bool,
 	if drink_seq > _last_drink_seq:
 		_last_drink_seq = drink_seq
 		_drink_buffer = INPUT_BUFFER
+	if special_seq > _last_special_seq:
+		_last_special_seq = special_seq
+		_special_buffer = INPUT_BUFFER
 
 
 func enter(s: State) -> void:
@@ -248,6 +268,8 @@ func enter(s: State) -> void:
 	state_t = 0.0
 	stagger_for = STAGGER_TIME
 	thrown = false
+	if s != State.ROOTED:
+		rooted_by = 0
 	if s != State.BLOCK:
 		guard_stun = 0.0
 	if s != State.WINDUP and s != State.CHARGE and s != State.ACTIVE and s != State.RECOVER:
@@ -269,6 +291,7 @@ func attack_pressed() -> bool:
 ## Forgets a buffered attack press (a monster still sizing the knight up, see ArenaSim.engage_at).
 func drop_attack() -> void:
 	_attack_buffer = 0.0
+	_special_buffer = 0.0
 
 
 ## Stands still in guard, whatever is pressed (the countdown before a fight, ArenaSim.hold_until).
@@ -279,6 +302,7 @@ func hold() -> void:
 	_attack_buffer = 0.0
 	_dodge_buffer = 0.0
 	_drink_buffer = 0.0
+	_special_buffer = 0.0
 
 
 func start_execution(victim_id: int) -> void:
@@ -360,6 +384,11 @@ func attack_data() -> Dictionary:
 		d["recover"] = float(gust[3])
 		d["lunge"] = 0.0
 		d["cost"] = 0.0
+	elif attack == "radici" and not ranged.is_empty():
+		d = d.duplicate()   # its own times, not stretched by its slowness: the clip is cut for them
+		d["roots"] = true
+		for k in ["windup", "active", "recover"]:
+			d[k] = float(ranged.get(k, d[k]))
 	return d
 
 
@@ -388,6 +417,7 @@ func reset_for_round(p_x: float, p_z: float) -> void:
 	_attack_buffer = 0.0
 	_dodge_buffer = 0.0
 	_drink_buffer = 0.0
+	_special_buffer = 0.0
 	hit_this_swing.clear()
 	enter(State.IDLE)
 
@@ -411,6 +441,7 @@ func _start_attack(kind: String) -> bool:
 	stamina -= cost
 	_attack_buffer = 0.0
 	hit_this_swing.clear()
+	rumbled = false
 	state = State.WINDUP
 	state_t = 0.0
 	attack = kind
@@ -467,14 +498,15 @@ func tick(delta: float, bounds: Rect2) -> void:
 	var block_pressed := _block_fresh and in_block
 	_block_fresh = false
 	_attack_buffer = maxf(0.0, _attack_buffer - delta)
-	var locked := state == State.HIT or state == State.STAGGER or guard_stun > 0.0
+	var locked := state == State.HIT or state == State.STAGGER or state == State.ROOTED or guard_stun > 0.0
 	_dodge_buffer = maxf(0.0, _dodge_buffer - delta * (LOCKED_DRAIN if locked else 1.0))
 	_drink_buffer = maxf(0.0, _drink_buffer - delta)
+	_special_buffer = maxf(0.0, _special_buffer - delta)
 	var a := attack_data()
 
 	# Raising the guard calls off a blow still being drawn back (or its follow-through): the
 	# stamina it cost is gone, but the hit coming in is blocked. Not once it lands (ACTIVE).
-	if block_pressed and stamina >= GUARD_MIN and attack != "spallata" \
+	if block_pressed and stamina >= GUARD_MIN and attack != "spallata" and attack != "radici" \
 			and (state == State.WINDUP or state == State.CHARGE or state == State.RECOVER):
 		_attack_buffer = 0.0
 		enter(State.BLOCK)
@@ -497,6 +529,9 @@ func tick(delta: float, bounds: Rect2) -> void:
 				potions -= 1
 				drink_event = 1
 				enter(State.DRINK)
+			elif _special_buffer > 0.0 and not ranged.is_empty() and state == State.IDLE \
+					and _start_attack(str(ranged.get("kind", "radici"))):
+				_special_buffer = 0.0
 			elif _attack_buffer > 0.0 and _start_attack(_choose_opening()):
 				pass
 			elif _dodge_buffer > 0.0 and stamina >= DODGE_COST:
@@ -546,6 +581,10 @@ func tick(delta: float, bounds: Rect2) -> void:
 		State.STAGGER:
 			if state_t >= stagger_for:
 				enter(State.IDLE)
+		State.ROOTED:
+			knock_v = 0.0
+			if state_t >= root_for:
+				enter(State.IDLE)
 		State.DRINK:
 			if state_t >= DRINK_TIME:
 				hp = minf(max_hp, hp + DRINK_HEAL)
@@ -553,7 +592,7 @@ func tick(delta: float, bounds: Rect2) -> void:
 				enter(State.IDLE)
 
 	if state == State.IDLE or state == State.DODGE or state == State.HIT \
-			or state == State.STAGGER or state == State.RECOVER or state == State.DRINK:
+			or state == State.STAGGER or state == State.RECOVER or state == State.DRINK or state == State.ROOTED:
 		stamina = minf(max_stamina, stamina + STAMINA_REGEN * regen * delta)
 	elif state == State.BLOCK:
 		stamina = minf(max_stamina, stamina + STAMINA_REGEN * BLOCK_REGEN * regen * delta)
@@ -573,6 +612,8 @@ func tick(delta: float, bounds: Rect2) -> void:
 				v.y = in_move.y * MONSTER_AIM
 				# A monster lunges into its blow: stepping back is not enough to make it miss.
 				v.x = in_move.x * maxf(WINDUP_SPEED, WALK_SPEED * speed_mult * MONSTER_STEP)
+			if attack == "radici":
+				v = Vector2.ZERO   # planted, its arms raised over the ground
 		State.DRINK:
 			v = in_move * DRINK_SPEED
 		State.ACTIVE:

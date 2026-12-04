@@ -2,6 +2,21 @@
 
 Cose note che non bloccano il gioco. Quando una è risolta, toglila da qui.
 
+## Importanti
+
+### Testi da riscrivere con la propria voce
+
+Su Reddit, dopo il trailer, più persone hanno riconosciuto i testi come scritti dall'IA: lineette lunghe "—",
+frasi a effetto, giri tipici. Questo allontana i giocatori. Vanno rivisti tutti insieme, riscritti da Danilo con
+parole sue (senza rileggere prima la versione dell'IA, per non copiarne i tic); l'IA al massimo corregge gli errori
+o traduce alla lettera.
+
+- [ ] cartelli del trailer (`docs/trailer_vigilans.md`)
+- [ ] prologo e finale (`scripts/prologo_testi.gd`, `art_src/finale/sceneggiatura.md`)
+- [ ] racconto dell'oste e lore (`scripts/oste_lore.gd`, `docs/KnightDay_Lore.md`)
+- [ ] testi del gioco: menu, oggetti, mostri, mercanti (italiano nel codice, inglese in `assets/lingue/en.json`, 933 voci)
+- [ ] pagine itch, Steam e YouTube (`docs/itch_pagina.md`, `docs/changelog_itch.md`, `docs/youtube/`)
+
 ## Minori
 
 ### Prestazioni

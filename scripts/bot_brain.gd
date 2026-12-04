@@ -14,6 +14,15 @@ const PROBE_GAP := 45.0
 const PROBE_TIME := Vector2(0.3, 0.9)
 const RETREAT_TIME := Vector2(0.25, 0.5)
 
+## Its blow from afar (monsters.gd "ranged", _ranged): when the knight has kept this far past its
+## reach for FAR_TIME, or backs off this far within STRUCK_TIME of hitting it (hit and run).
+const FAR_GAP := 120.0
+const FAR_TIME := 1.5
+const RUN_GAP := 60.0
+const STRUCK_TIME := 3.0
+const FIRST_RANGED := 3.0    # not in the first seconds of the fight
+const RAGE_RANGED := 0.7     # under half its life, its pause between them times this
+
 ## A blow is started well inside its depth band: the knight keeps moving while it winds up.
 const AIM := 0.5
 ## Closer than this along x (share of both half-widths) he is beside us, not in front.
@@ -40,6 +49,10 @@ var _o_id := 0
 var _o_prev := -1
 var _last_open := ""
 var _same_open := 0
+var _far_t := 0.0                 # how long the knight has kept out of its reach (FAR_GAP)
+var _struck_t := INF              # since the knight last hit it
+var _my_hp := -1.0
+var _ranged_cd := FIRST_RANGED
 
 
 func _can(attack: String) -> bool:
@@ -57,7 +70,9 @@ func _init() -> void:
 
 func think(my_id: int, frame: Dictionary, delta: float) -> Dictionary:
 	# parry: this guard is meant as a perfect parry (FighterSim.parry_ok); any other is a plain block.
-	var cmd := {"move": Vector2.ZERO, "block": false, "held": false, "attack": false, "dodge": false, "parry": false}
+	# special: its blow from afar (FighterSim.ranged).
+	var cmd := {"move": Vector2.ZERO, "block": false, "held": false, "attack": false, "dodge": false, "parry": false,
+		"special": false}
 	if not frame.has(my_id):
 		return cmd
 	var me: Dictionary = frame[my_id]
@@ -344,6 +359,15 @@ func _monster_tactics(cmd: Dictionary, me: Dictionary, other: Dictionary, dist: 
 	var hurt := float(me.get("hp", 100.0)) / maxf(float(me.get("max_hp", 100.0)), 1.0)
 	var o_tired := float(other.get("stamina", 100.0)) < 25.0
 	_plan_t -= delta
+	if _ranged(me, other, hit_dist, hurt, delta):
+		cmd["special"] = true
+		cmd["move"] = Vector2.ZERO
+		# Then it walks up to him while the roots hold him, and strikes (which lets him go).
+		_plan = "commit"
+		var r: Dictionary = profile["ranged"]
+		_plan_t = float(r.get("windup", 1.5)) + float(r.get("recover", 1.0)) + float(r.get("hold", 2.0))
+		_attack_cd = 0.0
+		return cmd
 	# Openings: a knight that just swung, reels or is out of breath gets it now.
 	var open := o_state == FighterSim.State.RECOVER or o_state == FighterSim.State.HIT \
 		or o_state == FighterSim.State.STAGGER or o_tired
@@ -395,7 +419,9 @@ func _monster_tactics(cmd: Dictionary, me: Dictionary, other: Dictionary, dist: 
 			mv.x = 0.0
 		if _plan != "commit":
 			mv.y = 0.0
-	if my_state == FighterSim.State.WINDUP or my_state == FighterSim.State.CHARGE:
+	if str(me.get("attack", "")) == "radici" and my_state != FighterSim.State.IDLE:
+		mv = Vector2.ZERO   # raising its roots: planted
+	elif my_state == FighterSim.State.WINDUP or my_state == FighterSim.State.CHARGE:
 		# Drawing the blow: keep on him, so stepping back is not enough to make it miss.
 		mv = Vector2(dir if hit_dist > 30.0 else 0.0, signf(dz) if absf(dz) > 6.0 else 0.0)
 	if cmd["block"]:
@@ -434,6 +460,35 @@ func _monster_tactics(cmd: Dictionary, me: Dictionary, other: Dictionary, dist: 
 		else:
 			_plan_t = maxf(_plan_t, 0.6)
 	return cmd
+
+
+## Whether to raise its blow from afar now (monsters.gd "ranged"): the knight keeps out of its reach
+## (FAR_GAP for FAR_TIME), or hit it and backed off (hit and run). Never with him at hand, held, or
+## down; once in a while (difficulty "ranged_cd"), more often in its rage.
+func _ranged(me: Dictionary, other: Dictionary, hit_dist: float, hurt: float, delta: float) -> bool:
+	if not profile.has("ranged"):
+		return false
+	var hp := float(me.get("hp", 0.0))
+	if _my_hp >= 0.0 and hp < _my_hp - 0.5:
+		_struck_t = 0.0
+	_my_hp = hp
+	_struck_t += delta
+	_ranged_cd -= delta
+	_far_t = _far_t + delta if hit_dist > FighterSim.REACH + FAR_GAP else 0.0
+	var o_state := int(other["state"])
+	if int(me["state"]) != FighterSim.State.IDLE or _ranged_cd > 0.0 \
+			or float(me.get("stamina", 0.0)) < float(FighterSim.ATTACKS["radici"]["cost"]) \
+			or o_state == FighterSim.State.ROOTED or o_state == FighterSim.State.DOWNED \
+			or o_state == FighterSim.State.EXECUTED or o_state == FighterSim.State.DEAD:
+		return false
+	var run := _struck_t < STRUCK_TIME and hit_dist > FighterSim.REACH + RUN_GAP
+	if _far_t < FAR_TIME and not run:
+		return false
+	var cd: Array = level.get("ranged_cd", [5.0, 8.0])
+	_ranged_cd = _rng.randf_range(float(cd[0]), float(cd[1])) * (RAGE_RANGED if hurt < 0.5 else 1.0)
+	_far_t = 0.0
+	_struck_t = INF
+	return true
 
 
 ## A monster too big to move (monsters.gd "fixed": the dragon): it bites whoever comes under its

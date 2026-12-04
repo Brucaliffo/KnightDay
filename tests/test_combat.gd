@@ -54,6 +54,7 @@ func _init() -> void:
 	_test_monster_tactics()
 	_test_difficulty()
 	_test_dragon()
+	_test_roots()
 	if _failures == 0:
 		print("ALL TESTS PASSED")
 	quit(1 if _failures > 0 else 0)
@@ -1206,3 +1207,139 @@ func _test_dragon() -> void:
 		ev = _run(sim, 1.2)
 		_check(d.finish == int(turn[1]) and d.zone_turn != bool(turn[0]),
 			"between jaws and fire: finisher %d, then the other (got %d)" % [int(turn[1]), d.finish])
+
+
+## The horned one's roots (monsters.gd "ranged", docs/design/attacchi-a-distanza.md): they hold a knight
+## far off in front of it, through a guard, for "hold" at most; the ground stirs first; a dodge as they
+## come up saves him, one too early does not; they let go when it starts another blow; its brain
+## raises them on a knight who keeps away, not on one who fights it.
+func _cornuto_fight(knight_x: float, monster_x := 1000.0) -> Array:
+	var sim := ArenaSim.new()
+	sim.single_round = true
+	var k := sim.add_fighter(1, "K")
+	var m := sim.add_fighter(-997, "cornuto")
+	var p := Monsters.info("cornuto")
+	m.kind = "cornuto"
+	m.body = Monsters.body("cornuto")
+	m.slow = float(p["slow"])
+	m.speed_mult = float(p["speed"])
+	m.ranged = p["ranged"]
+	m.max_hp = 600.0
+	m.hp = m.max_hp
+	m.max_stamina = Monsters.stamina_of(Monsters.stat("cornuto", Monsters.STA))
+	m.stamina = m.max_stamina
+	k.x = knight_x
+	m.x = monster_x
+	k.z = 60.0
+	m.z = 120.0
+	sim.step(DT)
+	return [sim, k, m]
+
+
+func _roots(m: FighterSim, n: int) -> void:
+	m.apply_input(0, 0, false, false, 0, 0, 0, n)
+
+
+func _test_roots() -> void:
+	print("the horned one's roots")
+	var r := _cornuto_fight(300.0)
+	var sim: ArenaSim = r[0]
+	var k: FighterSim = r[1]
+	var m: FighterSim = r[2]
+	var ranged: Dictionary = m.ranged
+	var windup := float(ranged["windup"])
+	var stamina := m.stamina
+	_roots(m, 1)
+	var ev := _run(sim, windup + 0.1)
+	var types := _types(ev)
+	_check(m.attack == "radici" and m.stamina < stamina, "it raises its roots, and it costs it breath")
+	_check(types.has("rumble") and types.has("rooted") and types.find("rumble") < types.find("rooted"),
+		"the ground stirs under him before the roots come up")
+	_check(k.state == FighterSim.State.ROOTED, "far off, at another depth, the knight is held")
+	var at := Vector2(k.x, k.z)
+	for i in int(1.0 / DT):
+		_in(k, -1.0, false, false, i / 20, i / 15, 1.0)   # walk, swing, dodge: nothing
+		sim.step(DT)
+	_check(k.state == FighterSim.State.ROOTED and Vector2(k.x, k.z) == at, "held: he does not move, swing or dodge")
+	_run(sim, float(ranged["hold"]))
+	_check(k.state != FighterSim.State.ROOTED, "the roots let him go after %.1f s" % float(ranged["hold"]))
+	# A raised guard does not stop them.
+	r = _cornuto_fight(300.0)
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	_in(k, 0, true, false, 0, 0)
+	_roots(m, 1)
+	_run(sim, windup + 0.1)
+	_check(k.state == FighterSim.State.ROOTED, "the guard does not stop them")
+	# A blow on it while it raises them does not stop it.
+	r = _cornuto_fight(700.0, 900.0)
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	m.z = k.z
+	_roots(m, 1)
+	sim.step(DT)
+	_in(k, 0, false, false, 1, 0)
+	ev = _run(sim, windup + 0.1)
+	_check(_types(ev).has("hit") and k.state == FighterSim.State.ROOTED, "a blow on it does not stop the roots")
+	# A dodge as they come up saves him; one too early does not.
+	for early: float in [0.12, 0.8]:
+		r = _cornuto_fight(300.0)
+		sim = r[0]
+		k = r[1]
+		m = r[2]
+		_roots(m, 1)
+		var dodged := false
+		ev = []
+		for i in int((windup + 0.3) / DT):
+			if not dodged and m.state == FighterSim.State.WINDUP and m.state_t >= windup - early:
+				_in(k, 0, false, false, 0, 1, 1.0)
+				dodged = true
+			ev.append_array(sim.step(DT))
+		if early < 0.5:
+			_check(k.state != FighterSim.State.ROOTED and _types(ev).has("dodge"), "a dodge as they come up saves him")
+		else:
+			_check(k.state == FighterSim.State.ROOTED, "a dodge %.1f s early does not" % early)
+	# Its next blow lets him go: he can still guard or dodge it.
+	r = _cornuto_fight(300.0)
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	_roots(m, 1)
+	_run(sim, windup + float(ranged["active"]) + float(ranged["recover"]) + 0.15)
+	_check(k.state == FighterSim.State.ROOTED, "still held when it is done raising them")
+	_in(m, 0, false, false, 1, 0)
+	sim.step(DT)
+	_check(m.state == FighterSim.State.WINDUP and k.state != FighterSim.State.ROOTED, "its next blow lets him go (%s %s %s)" % [FighterSim.State.keys()[m.state], m.attack, FighterSim.State.keys()[k.state]])
+	# Its brain: roots for the knight who keeps away, none for the one who fights it.
+	for keep_away: bool in [true, false]:
+		r = _cornuto_fight(300.0 if keep_away else 700.0, 1000.0)
+		sim = r[0]
+		k = r[1]
+		m = r[2]
+		var brain := BotBrain.new()
+		brain.profile = Monsters.info("cornuto")
+		brain._rng.seed = 7
+		var a := 0
+		var s := 0
+		var raised := 0.0
+		for i in int(8.0 / DT):
+			var frame := {}
+			for f: FighterSim in [k, m]:
+				frame[f.id] = {"id": f.id, "x": f.x, "z": f.z, "state": f.state, "state_t": f.state_t, "kind": f.kind,
+					"attack": f.attack, "hp": f.hp, "max_hp": f.max_hp, "stamina": f.stamina, "slow": f.slow}
+			var cmd: Dictionary = brain.think(m.id, frame, DT)
+			a += int(cmd["attack"])
+			s += int(cmd["special"])
+			m.apply_input(cmd["move"].x, cmd["move"].y, cmd["block"], cmd["held"], a, 0, 0, s)
+			if keep_away:   # backs off to the wall and waits there
+				k.apply_input(-1.0, 0, false, false, 0, 0)
+			k.hp = k.max_hp
+			sim.step(DT)
+			if m.attack == "radici" and raised == 0.0:
+				raised = float(i) * DT
+		if keep_away:
+			_check(raised > 0.0, "it raises its roots on a knight who keeps away (after %.1f s)" % raised)
+		else:
+			_check(raised == 0.0, "none for a knight who stands and fights it")

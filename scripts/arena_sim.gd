@@ -112,6 +112,8 @@ func step(delta: float) -> Array:
 			events.append({"type": "tired", "target": f.id, "x": f.x, "z": f.z, "dir": f.facing})
 			f.tired_event = false
 	_land_executions(events)
+	_release_roots()
+	_rumble_roots(list, events)
 	_aim_knights(list, delta)
 	for a: FighterSim in list:
 		if a.state == FighterSim.State.ACTIVE:
@@ -307,6 +309,9 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 		if atk.has("gust"):
 			_resolve_gust(a, b, atk, events)
 			continue
+		if atk.has("roots"):
+			_resolve_roots(a, b, events)
+			continue
 		if absf(dx) > a.reach_on(a.attack, b) or dx * a.facing < -8.0:
 			continue
 		var dz := b.z - a.z
@@ -348,8 +353,12 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 		# A lethal blow does not kill a knight outright: he drops to his knees, open to an
 		# execution. A monster just dies (it has its own death clip, and no head to take).
 		var dies := killed and not b.kind.is_empty()
-		b.enter(FighterSim.State.DEAD if dies else (FighterSim.State.DOWNED if killed else FighterSim.State.HIT))
-		if bashed and not killed and a.bash_stun > 0.0:   # a heavy shield's bash: he reels longer
+		var rooting := b.attack == "radici" and b.state == FighterSim.State.WINDUP
+		if rooting and not killed:
+			b.knock_v = 0.0   # raising its roots: it takes the blow and goes on (FighterSim.ROOT_WARN)
+		else:
+			b.enter(FighterSim.State.DEAD if dies else (FighterSim.State.DOWNED if killed else FighterSim.State.HIT))
+		if bashed and not killed and not rooting and a.bash_stun > 0.0:   # a heavy shield's bash: he reels longer
 			b.enter(FighterSim.State.STAGGER)
 			b.stagger_for = FighterSim.HIT_TIME + a.bash_stun
 		var e := _event("kill" if dies else ("downed" if killed else "hit"), a, b)
@@ -407,6 +416,49 @@ func _resolve_gust(a: FighterSim, b: FighterSim, atk: Dictionary, events: Array)
 	e["hp"] = b.hp
 	e["gust"] = true
 	events.append(e)
+
+
+## The horned one's roots (FighterSim "radici"): they come up under every knight in front of it, at
+## any distance and depth, through a guard; a dodge at that moment saves him. Caught, he is ROOTED.
+func _resolve_roots(a: FighterSim, b: FighterSim, events: Array) -> void:
+	if not b.kind.is_empty() or (b.x - a.x) * a.facing < -8.0:
+		return
+	a.hit_this_swing.append(b.id)
+	if b.state == FighterSim.State.DODGE and b.state_t < FighterSim.DODGE_IFRAMES:
+		events.append(_event("dodge", a, b))
+		return
+	b.enter(FighterSim.State.ROOTED)
+	b.rooted_by = a.id
+	b.root_for = float(a.ranged.get("hold", 2.0))
+	b.knock_v = 0.0
+	events.append(_event("rooted", a, b))
+
+
+## The ground stirs under the knights a moment before the roots come up (FighterSim.ROOT_WARN): the
+## cue to dodge, shown where each of them stands.
+func _rumble_roots(list: Array, events: Array) -> void:
+	for a: FighterSim in list:
+		if a.state != FighterSim.State.WINDUP or a.attack != "radici" or a.rumbled:
+			continue
+		if a.state_t < float(a.attack_data()["windup"]) - FighterSim.ROOT_WARN:
+			continue
+		a.rumbled = true
+		for b: FighterSim in list:
+			if b.kind.is_empty() and b.can_be_hit() and (b.x - a.x) * a.facing >= -8.0:
+				events.append(_event("rumble", a, b))
+
+
+## Roots let go once the monster that raised them starts another blow (so that blow is never a sure
+## one: he can still guard or dodge it), dies, or is gone; FighterSim lets go after root_for anyway.
+func _release_roots() -> void:
+	for b: FighterSim in fighters.values():
+		if b.state != FighterSim.State.ROOTED:
+			continue
+		var m: FighterSim = fighters.get(b.rooted_by)
+		var striking := m != null and (m.state == FighterSim.State.WINDUP or m.state == FighterSim.State.CHARGE) \
+			and m.attack != "radici"
+		if m == null or not m.is_alive() or striking or m.state == FighterSim.State.EXECUTING:
+			b.enter(FighterSim.State.IDLE)
 
 
 const SPACE_PUSH := 400.0   # floor units/s

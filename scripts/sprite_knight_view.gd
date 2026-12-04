@@ -36,6 +36,7 @@ const PLACEHOLDER_DARK := 0.32     # brightness of the knight standing in for a 
 const CONTACT_PX := 17.0           # the shadow starts this far up behind the feet: seen at 3/4 the
                                     # far foot stands higher, and must not float over its shadow
 const RIM_PX := 8.0                 # width of the scene's rim light, in stored-frame pixels
+const GROUND_BAND := 0.18          # finisher films: how high above the feet their ground lies (share of the figure)
 const STORED_PX := 300.0           # knight height in the stored frames (video_to_sprites.HEIGHT_PX)
 const TINT_SHADER := preload("res://scripts/knight_tint.gdshader")
 ## How much the characters are painted over in the arena (knight_tint.gdshader "paint").
@@ -50,7 +51,8 @@ const BLEED_SPEED := 1.5            # bled out: the collapse plays faster than t
 # themselves): a fight never shows them, so they are not decoded for it.
 const MAP_CLIPS := ["camminata_citta", "fermo_citta", "camminata_fronte", "camminata_schiena", "sguaina"]
 const LAZY_CLIPS := ["esecuzione", "esecuzione_1mano", "esecuzione_b", "esecuzione_b_1mano",
-	"esecuzione_c", "esecuzione_c_1mano"]  # a monster's clips decoded only when about to show (prefetch_finish)
+	"esecuzione_c", "esecuzione_c_1mano", "distanza"]  # a monster's clips decoded only when about to show
+	# (prefetch_finish); "distanza": its blow from afar (monsters.gd "ranged"), decoded as its fight starts
 ## A knight finishing a knight: one film with both of them, the executor's set has one per kind of victim
 ## (FILM + "1mano": a one-handed set, FILM + "robusto": the two-handed sword); decoded only when about to show.
 const FILM := "esecuzione_cavaliere_"
@@ -59,6 +61,9 @@ const FILM := "esecuzione_cavaliere_"
 ## knight_spada's, unarmed (set_weapon); a set with neither is put together from its clips (burn).
 ## Decoded only when he kneels before the dragon (prefetch_burn).
 const BURN_CLIP := "bruciato"
+## Held by the horned one's roots (FighterSim.ROOTED): they come up and bind him, then he strains in
+## them (loop_from). Decoded as a fight with a monster that roots starts (prefetch_roots).
+const ROOT_CLIP := "radici"
 const UPLOADS_PER_FRAME := 6       # finisher textures made per frame while the knight kneels
 const CROP_PAD := 8                 # transparent margin kept round a cropped frame (filtering, mipmaps, rim)
 const KNEEL_INTRO_TIME := 0.7      # the drop to the knees is played this fast, then the sway loops
@@ -97,6 +102,7 @@ var _variant: Array = VARIANTS[0]
 var _finish_n := 0                # which finisher the server picked (FighterSim.finish)
 var _one_hand := false             # the knight it finishes holds a one-handed set (use_finish_for)
 var _rage := 0.0                   # 0..1, the red glow of a raging monster (_show_rage)
+var _root_free := -1.0             # seconds since the roots let him go (they sink back), -1 when none
 var _ghost := Vector2.ONE          # see-through ghost: opacity at the top and at the bottom
 var _scene_light: Dictionary = SceneLight.NEUTRAL   # the arena's light (set_light)
 var _shadow: Sprite2D               # the silhouette cast on the ground
@@ -154,13 +160,16 @@ func set_weapon(weapon: String) -> void:
 		_anims.erase("crollo_decapitato")
 	# Burning (BURN_CLIP): the one-handed sets share one film, unarmed (knight_spada's), never the
 	# two-handed sword's.
-	if not own.has(BURN_CLIP):
-		_anims.erase(BURN_CLIP)
-		var shared: String = WEAPON_DIRS["spada"] + BURN_CLIP + "/"
+	# So are the roots (ROOT_CLIP): with his shield, as in knight_spada's.
+	for clip: String in [BURN_CLIP, ROOT_CLIP]:
+		if own.has(clip):
+			continue
+		_anims.erase(clip)
+		var shared: String = WEAPON_DIRS["spada"] + clip + "/"
 		if ResFile.exists(shared + "anim.json"):
-			_anims[BURN_CLIP] = {"meta": JSON.parse_string(FileAccess.get_file_as_string(shared + "anim.json")),
+			_anims[clip] = {"meta": JSON.parse_string(FileAccess.get_file_as_string(shared + "anim.json")),
 				"frames": [] as Array[Texture2D], "rects": [] as Array[Rect2i], "crops": [] as Array[Vector2i],
-				"lazy": BURN_CLIP, "dir": WEAPON_DIRS["spada"], "grade": true}
+				"lazy": clip, "dir": WEAPON_DIRS["spada"], "grade": true}
 
 
 ## Draw a monster (scripts/monsters.gd) instead of a knight. Call before adding to the tree.
@@ -281,7 +290,7 @@ static func _start_load(base_dir: String, draw_px: float, urgent := true, only :
 		var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base + "anim.json"))
 		if name == "guardia":
 			stored = float(meta.get("px", STORED_PX))
-		if only.is_empty() and (name.begins_with(FILM) or name == BURN_CLIP or not base_dir.begins_with(KNIGHT_ROOT) and name in LAZY_CLIPS):
+		if only.is_empty() and (name.begins_with(FILM) or name == BURN_CLIP or name == ROOT_CLIP or not base_dir.begins_with(KNIGHT_ROOT) and name in LAZY_CLIPS):
 			clips.append([name, meta, -1, name])
 			continue
 		clips.append([name, meta, paths.size(), name])
@@ -369,6 +378,13 @@ func prefetch_finish() -> void:
 		for k in ["esecuzione_b", "esecuzione_c"]:
 			if _anims.has(k):
 				_prefetch(_anims[k])
+
+
+## A fight with a monster that roots (monsters.gd "ranged"): his film of being bound decodes now,
+## it may come at any moment. Called every frame of such a fight; nothing once it is decoded.
+func prefetch_roots() -> void:
+	if monster.is_empty() and _anims.has(ROOT_CLIP):
+		_prefetch(_anims[ROOT_CLIP])
 
 
 func _prefetch(a: Dictionary) -> void:
@@ -530,6 +546,12 @@ func apply(f: Dictionary, delta: float) -> void:
 	else:
 		anim_t += delta
 	var was_down := is_downed()
+	if state == FighterSim.State.ROOTED and new_state != FighterSim.State.ROOTED:
+		_root_free = 0.0
+	elif new_state == FighterSim.State.ROOTED or _root_free >= ROOT_FREE:
+		_root_free = -1.0
+	elif _root_free >= 0.0:
+		_root_free += delta
 	state = new_state
 	attack = new_attack
 	facing = f["facing"]
@@ -633,6 +655,10 @@ func apply(f: Dictionary, delta: float) -> void:
 				if ahead > 0 and ahead <= moved and moved < n / 2:
 					_voice.step()
 					break
+	# Its blow from afar ("distanza", left for later like a finisher) decodes in the background as
+	# the fight starts: it may come at any moment.
+	if not monster.is_empty() and _anims.has("distanza") and Monsters.info(monster).has("ranged"):
+		_prefetch(_anims["distanza"])
 	_overlay.queue_redraw()
 
 
@@ -652,6 +678,9 @@ func _attack_frame(a: Dictionary) -> int:
 	var gust: Array = Monsters.info(monster).get("gust", []) if not monster.is_empty() else []
 	if attack == "spallata" and gust.size() >= 4:   # its wings: the clip "ali" at the server's times
 		data = {"windup": gust[1], "active": gust[2], "recover": gust[3]}
+	var ranged: Dictionary = Monsters.info(monster).get("ranged", {}) if not monster.is_empty() else {}
+	if attack == str(ranged.get("kind", "")):   # its blow from afar: the clip is cut for its own times
+		data = ranged
 	match state:
 		FighterSim.State.WINDUP:
 			var from := 0
@@ -795,6 +824,18 @@ func _show_frame() -> void:
 					_anim = _anim_named(["ferito", "guardia"])
 					var lf = _anim["meta"].get("loop_from")
 					_idx = int(lf) if lf != null else int(_anim["meta"]["frames"]) - 1
+			FighterSim.State.ROOTED when _anims.has(ROOT_CLIP):
+				# Bound once, then straining in the roots (its loop_from).
+				_anim = _anims[ROOT_CLIP]
+				_idx = _once_then_loop(_anim, anim_t)
+			FighterSim.State.ROOTED:
+				# No film (a monster rooted): the guard pose, breathing slower, straining against the
+				# roots drawn round him (_draw_roots).
+				_anim = _anim_named(["guardia"])
+				var n: int = _anim["meta"]["frames"]
+				_idx = posmod(int(_time * float(_anim["meta"]["fps"]) * 0.5), n) if _anims.has("guardia") else 0
+				var pull := clampf((anim_t - ROOT_GROW) / 0.3, 0.0, 1.0)
+				tilt = (sin(_time * 6.5) * 0.022 + sin(_time * 17.0) * 0.008) * pull
 			_:
 				if _finish_t >= 0.0:
 					_anim = _anims["esecuzione"]
@@ -819,6 +860,10 @@ func _show_frame() -> void:
 	_sprite.texture = frames[_idx]
 	_sprite.offset = -_anchor() + Vector2(_crop_at())
 	(_sprite.material as ShaderMaterial).set_shader_parameter("crop", crop_of(_anim, _idx))
+	# A finisher film lays earth and blood round the feet: that ground is not lit as a body.
+	var on_ground: bool = _anim["meta"].has("prey") or str(_anim["meta"].get("name", "")).begins_with("esecuzione")
+	(_sprite.material as ShaderMaterial).set_shader_parameter("ground",
+		Vector2(_anchor().y, _stored_px * GROUND_BAND) if on_ground else Vector2.ZERO)
 	(_sprite.material as ShaderMaterial).set_shader_parameter("set_grade", SET_GRADE if _anim.get("grade", false) else Vector3.ONE)
 	_sprite.position = Vector2(-_shift, bob) * (_stored_px / STORED_PX)   # shift is in 300 px units
 	_flip.rotation = tilt * facing if state == FighterSim.State.DEAD else tilt
@@ -1303,6 +1348,120 @@ func _show_rage(f: Dictionary, delta: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("rage", _rage * pulse)
 
 
+const ROOT_DARK := Color("140c05")
+const ROOT_MID := Color("2c1b0c")
+const ROOT_LIGHT := Color("4a3017")
+const ROOT_GROW := 0.55   # seconds for the roots to shoot up and coil round him
+const ROOT_TIGHT := 0.8   # by then they have cinched tight on him
+const ROOT_FREE := 0.5    # seconds for them to loosen, snap and sink back once he is free
+## [phase, turns, top (share of his height), radius (share), thickness (share), delay (s)] of each root.
+const ROOTS := [[0.3, 1.3, 0.70, 0.075, 0.050, 0.00], [2.4, 1.0, 0.55, 0.085, 0.056, 0.05],
+	[4.2, 1.5, 0.48, 0.070, 0.042, 0.12], [1.2, 0.8, 0.32, 0.090, 0.048, 0.02],
+	[5.3, 1.2, 0.72, 0.065, 0.036, 0.18], [3.3, 1.6, 0.78, 0.080, 0.032, 0.26]]
+
+
+## Where his legs stand from his anchor, as a share of his height (measured on the guard's first
+## frame: the one-handed sets are anchored on the back foot, the two-handed one on the front foot).
+func _legs_share() -> float:
+	return 0.125 if WEAPON_DIRS.values().has(_set_dir) else -0.127
+
+
+func _ease_out(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return 1.0 - (1.0 - x) * (1.0 - x) * (1.0 - x)
+
+
+## Held by the horned one's roots (FighterSim.ROOTED): roots burst out of the ground and wind up round
+## him, tip first, loose at first then cinching tight; while they hold they squeeze in slow pulses.
+## Let go (free >= 0, seconds since), they loosen, snap and sink back into the earth.
+## Drawn, not filmed (as the coils of its finisher): each root a helix round him, thick at the
+## ground, the turns behind him darker and thinner.
+func _draw_roots(t: float, free: float, splinters_only := false) -> void:
+	var h := _stored_px * scale.y           # his height on screen
+	var cx := facing * h * _legs_share()     # his legs, from his position
+	if splinters_only:
+		_draw_root_splinters(h, cx, free)
+		return
+	var out := _ease_out(free / ROOT_FREE) if free >= 0.0 else 0.0   # 0 holding .. 1 gone
+	var tight := _ease_out(t / ROOT_TIGHT)
+	var squeeze := 0.5 + 0.5 * sin(_time * 4.0)                      # slow pulses as they grip
+	var loose := 1.0 + 0.55 * (1.0 - tight) - 0.06 * squeeze * tight * (1.0 - out) + 1.1 * out
+	var strain := sin(_time * 23.0) * 1.2 * tight * (1.0 - out)
+	# Earth thrown up round his feet: bursts up at once, sinks back when he is free.
+	var burst := _ease_out(t / 0.15) * (1.0 - out)
+	if burst > 0.01:
+		var mound := PackedVector2Array()
+		for i in 14:
+			var a := TAU * float(i) / 14.0
+			var r := (1.0 + 0.18 * sin(float(i) * 2.7)) * (0.6 + 0.4 * burst)
+			mound.append(Vector2(cx + cos(a) * h * 0.17 * r, -2.0 + sin(a) * h * 0.035 * r - (h * 0.02 * burst if sin(a) < 0.0 else 0.0)))
+		_overlay.draw_colored_polygon(mound, ROOT_DARK)
+	for root: Array in ROOTS:
+		var length := _ease_out((t - float(root[5])) / (ROOT_GROW - float(root[5])))   # tip first
+		length *= 1.0 - out
+		if length <= 0.01:
+			continue
+		var top := float(root[2]) * h * (1.0 - 0.5 * out)
+		var rad := float(root[3]) * h * loose
+		var thick := float(root[4]) * h
+		var steps := 22
+		var last := int(ceil(length * float(steps)))
+		var prev := Vector2.ZERO
+		for i in last + 1:
+			var k := minf(float(i) / float(steps), length)
+			var ang := float(root[0]) + k * float(root[1]) * TAU
+			var wob := 1.0 + 0.3 * sin(k * 9.0 + float(root[0]) * 3.0)   # gnarled, not a spring
+			# The growing tip whips round wider before it settles on him.
+			var whip := 1.0 + 0.5 * clampf(1.0 - (length - k) * 6.0, 0.0, 1.0) * (1.0 - tight)
+			var pt := Vector2(cx + cos(ang) * rad * wob * whip * (0.85 + 0.35 * k) + strain * k,
+				-top * k * (1.0 + 0.12 * sin(k * 6.0 + float(root[0]))) + sin(ang) * rad * 0.25)
+			var front := sin(ang) > 0.0   # the half of the turn in front of him
+			# Behind him it shows only past his sides: there his body hides it.
+			if i > 0 and (front or absf(cos(ang)) > 0.75):
+				var taper := clampf((length - k) * 8.0, 0.25, 1.0)   # pointed at the tip
+				var width := lerpf(thick, thick * 0.25, k) * (1.0 if front else 0.7) * taper
+				_overlay.draw_line(prev, pt, ROOT_DARK, width + 2.0)
+				_overlay.draw_line(prev, pt, ROOT_MID if front else ROOT_DARK, width)
+				if front:
+					_overlay.draw_line(prev + Vector2(0, -width * 0.25), pt + Vector2(0, -width * 0.25), ROOT_LIGHT, width * 0.3)
+			prev = pt
+	# Rootlets sticking out of the earth round him.
+	var stub := _ease_out((t - 0.1) / 0.3) * (1.0 - out)
+	for i in 4:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x0 := cx + side * h * (0.12 + 0.05 * float(i / 2))
+		var tip := Vector2(x0 + side * h * 0.05, -h * (0.07 + 0.03 * float(i % 3)) * stub)
+		_overlay.draw_line(Vector2(x0, -1.0), Vector2(x0 + side * h * 0.01, tip.y * 0.6), ROOT_DARK, h * 0.014)
+		_overlay.draw_line(Vector2(x0 + side * h * 0.01, tip.y * 0.6), tip, ROOT_DARK, h * 0.007)
+	if free >= 0.0:
+		_draw_root_splinters(h, cx, free)
+
+
+## Snapped (free: seconds since he got loose): splinters of root thrown off him, falling, and the
+## earth they came out of sinking back. Over his next pose, so also after the film of the roots.
+func _draw_root_splinters(h: float, cx: float, free: float) -> void:
+	var sink := 1.0 - _ease_out(free / ROOT_FREE)
+	if sink > 0.01:
+		var mound := PackedVector2Array()
+		for i in 14:
+			var a := TAU * float(i) / 14.0
+			var r := (1.0 + 0.18 * sin(float(i) * 2.7)) * (0.6 + 0.4 * sink)
+			mound.append(Vector2(cx + cos(a) * h * 0.17 * r, -2.0 + sin(a) * h * 0.035 * r))
+		_overlay.draw_colored_polygon(mound, Color(ROOT_DARK, sink))
+	for i in 14:
+		var a := float(i) * 2.39
+		var x := cx + cos(a) * h * 0.08 + cos(a) * h * 0.5 * free
+		var y0 := -h * (0.08 + 0.09 * float(i % 6))   # off his legs up to his chest, where they bound him
+		var y := y0 - h * 0.6 * free + h * 2.4 * free * free
+		if y > 0.0:
+			continue
+		var spin := a + free * (8.0 + float(i))
+		var piece := h * (0.02 + 0.008 * float(i % 3))
+		var d := Vector2(cos(spin), sin(spin)) * piece
+		_overlay.draw_line(Vector2(x, y) - d, Vector2(x, y) + d, ROOT_DARK, h * 0.02)
+		_overlay.draw_line(Vector2(x, y) - d, Vector2(x, y) + d, ROOT_MID, h * 0.012)
+
+
 func _draw_overlay() -> void:
 	_overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / scale)
 	var top := -_stored_px * scale.y - 22.0
@@ -1312,6 +1471,11 @@ func _draw_overlay() -> void:
 		_overlay.draw_circle(Vector2(0, top + 30), 10.0 + 6.0 * pulse, Color(1.0, 0.3, 0.15, 0.5 + 0.3 * pulse))
 	if state == FighterSim.State.DEAD:
 		return
+	var filmed := _anims.has(ROOT_CLIP)   # the film binds him; drawn roots only without one
+	if state == FighterSim.State.ROOTED and not filmed:
+		_draw_roots(anim_t, -1.0)
+	elif _root_free >= 0.0:
+		_draw_roots(ROOT_TIGHT, _root_free, filmed)
 	var label := Lingua.fighter(display_name) + (tr(" (tu)") if is_local else "")
 	if state == FighterSim.State.DOWNED:
 		# Time left before he collapses on his own.

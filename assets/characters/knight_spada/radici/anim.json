@@ -1,0 +1,18 @@
+{
+ "name": "radici",
+ "frames": 48,
+ "fps": 12,
+ "size": [
+  226,
+  321
+ ],
+ "anchor": [
+  61.817643333521104,
+  311.3960113960114
+ ],
+ "hit": 24,
+ "loop_from": 20,
+ "source": "radici.mp4",
+ "start": 0.9,
+ "end": 4.9
+}

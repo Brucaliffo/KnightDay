@@ -488,6 +488,7 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 	f.fixed = bool(profile.get("fixed", false))
 	f.fire_zone = profile.get("fire", [])
 	f.gust = profile.get("gust", [])
+	f.ranged = profile.get("ranged", {})
 	f.fire_mult = float(e.get("fire", 1.0))
 	f.potions = int(e.get("potions", 0))
 	f.regen = float(e.get("regen", 1.0))
@@ -517,7 +518,7 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 		var brain := BotBrain.new()
 		brain.profile = profile
 		brain.level = level
-		m["bots"][f.id] = {"brain": brain, "a": 0, "d": 0}
+		m["bots"][f.id] = {"brain": brain, "a": 0, "d": 0, "s": 0}
 	else:
 		(m["humans"] as Array).append(f.id)
 		_peer_match[f.id] = mid
@@ -623,12 +624,14 @@ func _step_matches(delta: float) -> void:
 					b["a"] = int(b["a"]) + 1
 				if cmd["dodge"]:
 					b["d"] = int(b["d"]) + 1
+				if cmd.get("special", false):
+					b["s"] = int(b.get("s", 0)) + 1
 				var f: FighterSim = sim.fighters.get(bid)
 				if f != null and not bool(b.get("raged", false)) and f.hp < f.max_hp * 0.5 and f.hp > 0.0:
 					_rage(b, f)
 				if f != null:
 					var mv: Vector2 = cmd["move"]
-					f.apply_input(mv.x, mv.y, cmd["block"], cmd["held"], b["a"], b["d"])
+					f.apply_input(mv.x, mv.y, cmd["block"], cmd["held"], b["a"], b["d"], 0, int(b.get("s", 0)))
 					f.parry_ok = bool(cmd.get("parry", false))
 		_next_wave(mid, m, delta)
 		var events := sim.step(delta)
@@ -996,6 +999,13 @@ func _process(delta: float) -> void:
 				elif down != null and v != down and not v.is_downed():
 					v.use_film_for(down)   # a knight may finish him: his film for that knight
 					v.prefetch_finish()
+		# A monster that roots (monsters.gd "ranged") may bind a knight at any moment: the knights'
+		# film of it decodes as the fight starts (left for later like a finisher).
+		if _views.values().any(func(v: Node2D) -> bool: return v is SpriteKnightView and not v.monster.is_empty() \
+				and Monsters.info(v.monster).has("ranged")):
+			for v in _views.values():
+				if v is SpriteKnightView and v.monster.is_empty():
+					v.prefetch_roots()
 		if _cold:
 			_breathe(frame)
 		# Kneeling knights bleed.
@@ -1257,6 +1267,7 @@ func _spill(target, at: Vector2, dir: int, amount: int, ground: float) -> void:
 
 
 const FIRE_SPARK := Color("ff8a2a")
+const ROOT_EARTH := Color("4a3018")
 
 
 func _on_event(e: Dictionary) -> void:
@@ -1387,6 +1398,14 @@ func _on_event(e: Dictionary) -> void:
 			_feedback(0.5, 0.06)
 		"dodge":
 			_effects.float_text(body + Vector2(0, -90), "Schivata", Color("4f8a4b"))
+		"rumble":   # the horned one's roots about to come up under him: the ground stirs (the cue to dodge)
+			_effects.sparks(Vector2(x, ground - 6.0), 16, ROOT_EARTH)
+			_effects.sparks(Vector2(x, ground - 6.0), 8, Color("8a5a2e"))
+			_feedback(0.3, 0.0)
+		"rooted":   # caught: the roots burst out round his legs (drawn by his view while he is held)
+			_effects.sparks(Vector2(x, ground - 10.0), 26, ROOT_EARTH)
+			_effects.sparks(Vector2(x, ground - 40.0), 10, Color("8a5a2e"))
+			_feedback(0.55, 0.06)
 		"drink":
 			_effects.float_text(body + Vector2(0, -90), "Beve...", Color("4f8a4b"))
 		"tired":   # an attack press refused: not enough stamina for the blow (once a second at most)

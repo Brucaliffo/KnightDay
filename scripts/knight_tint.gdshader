@@ -32,6 +32,10 @@ uniform vec2 rim_dir = vec2(0.0);
 // dark of the picture). bump 0: flat, no lights. flip_x -1 when the picture is mirrored.
 uniform float bump = 0.0;
 uniform float flip_x = 1.0;
+// The ground line of the frame: x the stored-frame row of the feet, y how far above it the relief and
+// the rim fade out. What lies on the ground (the earth and blood of a finisher film) is flat: lit
+// as a body it went dark and lost its painting, with a rim of light along its top. y 0: none.
+uniform vec2 ground = vec2(0.0);
 // A ghost (monsters.gd "ghost"): how opaque it is at the top of the picture and at the bottom,
 // the shroud thinning out towards the tail. 1, 1: solid. Not on the victim in a finisher film.
 uniform vec2 ghost = vec2(1.0);
@@ -176,13 +180,14 @@ void fragment() {
 		c.rgb = mix(c.rgb, p, paint);
 	}
 	c.rgb *= ambient;
+	float on_ground = ground.y > 0.0 ? smoothstep(ground.x - ground.y, ground.x - ground.y * 0.6, fpx.y) : 0.0;
 	if (rim_color.a > 0.0) {
 		// Volume: the side towards the light a little brighter, the far side a little darker.
 		float side = dot(fuv - vec2(0.5), normalize(rim_dir));
-		c.rgb *= 1.0 + side * 0.5 * rim_color.a;
+		c.rgb *= 1.0 + side * 0.5 * rim_color.a * (1.0 - on_ground);
 		vec2 o = rim_dir * TEXTURE_PIXEL_SIZE;
 		float open = 1.0 - 0.5 * (texture(TEXTURE, UV + o).a + texture(TEXTURE, UV + o * 0.5).a);
-		c.rgb += rim_color.rgb * rim_color.a * 0.9 * open * c.a * (0.6 + 0.4 * lum);
+		c.rgb += rim_color.rgb * rim_color.a * 0.9 * open * c.a * (0.6 + 0.4 * lum) * (1.0 - on_ground);
 	}
 	if (rage > 0.0) {
 		float near = 0.0;
@@ -213,7 +218,7 @@ void fragment() {
 		vec3 w = vec3(0.3, 0.59, 0.11);
 		vec2 d = vec2(dot(texture(TEXTURE, UV - vec2(q.x, 0)).rgb - texture(TEXTURE, UV + vec2(q.x, 0)).rgb, w),
 			dot(texture(TEXTURE, UV - vec2(0, q.y)).rgb - texture(TEXTURE, UV + vec2(0, q.y)).rgb, w));
-		vec2 n = (g * 0.45 + d * 1.5) * bump;
+		vec2 n = (g * 0.45 + d * 1.5) * bump * (1.0 - on_ground);
 		NORMAL = normalize(vec3(n.x * flip_x, n.y, 1.0));
 	} else {
 		NORMAL = vec3(0.0, 0.0, 1.0);

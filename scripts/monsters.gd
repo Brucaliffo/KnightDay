@@ -52,6 +52,10 @@ const ResFile = preload("res://scripts/res_file.gd")
 ##            whoever is that far from it, at any depth: a guard does not stop it, only a dodge or
 ##            standing nearer or further; a knight's "fire" (WorldSim.fire_resist) scales it, and the
 ##            arena draws the flames (arena_fire.gd)
+##   ranged   optional: its blow from afar against a knight who keeps away (docs/design/attacchi-a-distanza.md):
+##            {"kind": the blow (FighterSim "radici"), "windup", "active", "recover": its times in
+##            seconds (its "distanza" clip is cut for them), "hold": how long the roots hold him}.
+##            When it comes: bot_brain.gd _ranged, how often: difficulty.gd "ranged_cd"
 ##   zoom     optional: the fighters of this fight are drawn this much smaller, as from further away
 ##            (the screen stays still: the dragon looks huge)
 ##   exec_clip  optional: the clip it plays for its finisher instead of "esecuzione" (the dragon: its
@@ -76,7 +80,7 @@ const TYPES := {
 	"cavaliere_caduto": {"hit": [235.0, 214.0], "stats": [5, 5, 3, 5], "body": 135.0, "shift": 11.0, "height": 255.0, "speed": 0.9, "attacks": ["fendente", "rovescio", "affondo"], "heavy": true, "defence": "block", "combo": 2, "finish": "devour", "exec_hit": 4.67, "exec_time": 5.9},
 	"spinoso": {"hit": [186.0, 326.0], "stats": [2, 3, 1, 2], "body": 131.0, "shift": 21.0, "dodge_clip": false, "height": 220.0, "speed": 1.05, "attacks": ["fendente", "rovescio"], "heavy": true, "defence": "dodge", "combo": 2},
 	"lupo_mannaro": {"hit": [201.0, 122.0], "stats": [4, 2, 4, 2], "body": 122.0, "shift": 21.0, "height": 260.0, "speed": 1.25, "attacks": ["fendente", "rovescio", "affondo"], "heavy": true, "defence": "dodge", "combo": 2, "finish": "devour", "exec_hit": 2.5, "exec_time": 5.9},
-	"cornuto": {"hit": [146.0, 217.0], "stats": [6, 7, 2, 3], "body": 158.0, "shift": 5.0, "height": 360.0, "speed": 0.7, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 4.33, "exec_time": 5.9, "exec_1mano": [5.29]},
+	"cornuto": {"hit": [146.0, 217.0], "stats": [6, 7, 2, 3], "body": 158.0, "shift": 5.0, "height": 360.0, "speed": 0.7, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 4.33, "exec_time": 5.9, "exec_1mano": [5.29], "ranged": {"kind": "radici", "windup": 1.5, "active": 0.2, "recover": 0.6, "hold": 3.0}},
 	"orco": {"hit": [330.0, 346.0], "stats": [3, 3, 1, 1], "body": 100.0, "height": 270.0, "speed": 0.85, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1},
 	"troll": {"hit": [431.0, 264.0], "stats": [4, 6, 1, 1], "body": 180.0, "shift": 22.0, "height": 340.0, "speed": 0.6, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 0, "finish": "devour", "exec_hit": 2.33, "exec_time": 5.9},
 	"guardiano": {"hit": [246.0, 200.0], "stats": [6, 8, 1, 3], "body": 158.0, "shift": 7.0, "height": 330.0, "speed": 0.6, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 3.92, "exec_time": 5.9},
@@ -115,6 +119,7 @@ const CLIP_FOR := {
 	"fendente": "attacco", "rovescio": "attacco", "affondo": "attacco",
 	"pesante": "attacco_forte", "spallata": "attacco_forte",
 	"parata": "difesa", "schivata": "difesa", "crollo": "morte",
+	"radici": "distanza",
 }
 
 const ART_DIR := "res://assets/characters/monsters/"
