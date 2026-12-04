@@ -39,6 +39,7 @@ func _init() -> void:
 	_tavern()
 	_horse()
 	_hardcore()
+	_horse_after_respawn()
 	_potions_in_fights()
 	_pack_and_gear()
 	_selling_and_diary()
@@ -981,6 +982,65 @@ func _horse() -> void:
 	ev = _run(w, 0.1)
 	_check(bool(b["inv"]["horse"]) and bool(b["inv"]["ferri"]) and w.horses.is_empty(), "the winner takes it, ice shoes and all")
 	_check(ev.any(func(e: Dictionary) -> bool: return e["type"] == "horse_taken"), "horse_taken event")
+
+
+## The tester's report: beaten in a crypt (a lair of the Rovine) on "medio", he wakes at the castle,
+## rides back for his horse and it vanishes in front of the crypt. A bot heading for the same lair
+## took it. Now the horse of a player waits for a knight: the bots leave it where it is.
+func _horse_after_respawn() -> void:
+	print("horse after waking up")
+	var w := WorldSim.new(5)
+	var a := w.add_player(1, "Host")
+	for i in 3:
+		w.add_player(0, w.bot_name(), true)
+	a["inv"]["horse"] = true
+	var l: Dictionary = w.lairs.filter(func(x: Dictionary) -> bool: return x["zone"] == "rovine")[0]
+	a["protect_until"] = 0.0
+	a["pos"] = (l["pos"] as Vector2) + Vector2(0, 60)
+	_press(a)
+	var ev := _run(w, 0.05)
+	var fid: int = ev.filter(func(e: Dictionary) -> bool: return e["type"] == "fight_start")[0]["fight"]
+	w.end_fight(fid, WorldSim.monster_id(1), {}, Difficulty.of("medio"))
+	_check(w.horses.size() == 1, "beaten on medio: the horse stays in front of the crypt")
+	var hpos: Vector2 = w.horses[0]["pos"]
+	var taken_by := 0
+	var woke := false
+	for i in int(240.0 / 0.05):
+		for p: Dictionary in w.players.values():
+			if bool(p["bot"]):
+				MapBot.think(w, p, 0.05)
+		if int(a["state"]) == WorldSim.PState.FREE:
+			woke = true
+			var d := hpos - (a["pos"] as Vector2)
+			w.set_input(1, d.normalized() if d.length() > 20.0 else Vector2.ZERO, int(a["interact_seq"]))
+			if d.length() <= 20.0:
+				break
+		for e: Dictionary in w.step(0.05):
+			if e["type"] == "fight_start":
+				w.end_fight(int(e["fight"]), int(e["players"][0]))
+			elif e["type"] == "horse_taken":
+				taken_by = int(e["player"])
+	_check(woke and taken_by == 0 and w.public_horses().size() == 1, "back in front of the crypt, the horse is still there for him to see")
+	_check(w.horse_near(a) == 0, "and close enough to take")
+	_press(a)
+	ev = _run(w, 0.05)
+	_check(bool(a["inv"]["horse"]) and w.horses.is_empty() and ev.any(func(e: Dictionary) -> bool: return e["type"] == "horse_taken" and int(e["player"]) == 1), "he mounts it")
+	# A bot standing on it and pressing (to go into the lair) does not take it; its own horse is fair game.
+	var w2 := WorldSim.new(5)
+	var h := w2.add_player(1, "Host")
+	var bot := w2.add_player(0, w2.bot_name(), true)
+	h["inv"]["horse"] = true
+	h["pos"] = Vector2(4000, 1500)
+	w2._kill(h)
+	bot["pos"] = Vector2(4000, 1500)
+	bot["inv"]["horse"] = false
+	_check(w2.horse_near(bot) == -1 and MapBot._choose(w2, bot).get("kind", "") != "horse", "a bot leaves a player's horse alone")
+	bot["inv"]["horse"] = true
+	bot["pos"] = Vector2(5000, 1500)
+	w2._kill(bot)
+	h["state"] = WorldSim.PState.FREE
+	h["pos"] = Vector2(5000, 1500)
+	_check(w2.horse_near(h) == 1 and not bool(w2.horses[1].get("human", false)), "a bot's horse waits for whoever gets there first")
 
 
 func _potions_in_fights() -> void:

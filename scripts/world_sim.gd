@@ -288,7 +288,7 @@ var time: float = 0.0
 var players: Dictionary = {}     # peer id -> player dict
 var lairs: Array = []            # lair dicts, index = lair id
 var towns: Array = []            # outposts: [{id, name, pos, zone, merchants, stock, price}]
-var horses: Array = []           # abandoned horses: [{id, pos, ferri}]
+var horses: Array = []           # abandoned horses: [{id, pos, ferri, human}]
 var _next_horse: int = 1
 ## Hardcore (difficulty.gd "lives"): every knight has this many lives, 0 = no limit. Fixed when
 ## the game is made. A knight who loses his last falls for good (PState.OUT): where he fell a cross
@@ -1173,9 +1173,15 @@ static func knight_hp(inv: Dictionary) -> float:
 ## The abandoned horse a knight could take from where he stands (index in horses, or -1).
 func horse_near(p: Dictionary) -> int:
 	for i in horses.size():
-		if (p["pos"] as Vector2).distance_to(horses[i]["pos"]) <= HORSE_RADIUS:
+		if can_take_horse(p, horses[i]) and (p["pos"] as Vector2).distance_to(horses[i]["pos"]) <= HORSE_RADIUS:
 			return i
 	return -1
+
+
+## A horse a player left behind waits for a knight, not for a bot: the bots go to the same lairs
+## where it fell, and one would take it from under his nose as he came back for it.
+static func can_take_horse(p: Dictionary, h: Dictionary) -> bool:
+	return not (bool(p.get("bot", false)) and bool(h.get("human", false)))
 
 
 func is_safe(pos: Vector2) -> bool:
@@ -2097,7 +2103,8 @@ func public_graves() -> Array:
 func _kill(p: Dictionary, keep_horse: bool = false) -> void:
 	if bool(p["inv"].get("horse", false)) and not keep_horse:
 		# His horse stays where he fell, saddled, for whoever gets there first.
-		horses.append({"id": _next_horse, "pos": p["pos"], "ferri": bool(p["inv"].get("ferri", false))})
+		horses.append({"id": _next_horse, "pos": p["pos"], "ferri": bool(p["inv"].get("ferri", false)),
+			"human": not bool(p.get("bot", false))})
 		_next_horse += 1
 		p["inv"]["horse"] = false
 		p["inv"]["ferri"] = false

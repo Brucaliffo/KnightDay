@@ -134,7 +134,7 @@ static func _goal_ok(sim: WorldSim, p: Dictionary, goal: Dictionary) -> bool:
 			var l: Dictionary = sim.lairs[int(goal["id"])]
 			return not bool(l["busy"]) and sim.shut_for(l) <= 0.0 and not bool(l.get("gone", false))
 		"horse":
-			return sim.horses.any(func(h: Dictionary) -> bool: return int(h["id"]) == int(goal["id"]))
+			return sim.horses.any(func(h: Dictionary) -> bool: return int(h["id"]) == int(goal["id"]) and WorldSim.can_take_horse(p, h))
 		"knight":
 			var q: Dictionary = sim.players.get(int(goal["id"]), {})
 			return not q.is_empty() and not sim.is_protected(q)
@@ -153,7 +153,7 @@ static func _choose(sim: WorldSim, p: Dictionary, level: String = "medio") -> Di
 	# An abandoned horse close by.
 	if not bool(inv.get("horse", false)):
 		for h: Dictionary in sim.horses:
-			if pos.distance_to(h["pos"]) < 900.0:
+			if pos.distance_to(h["pos"]) < 900.0 and WorldSim.can_take_horse(p, h):
 				return {"kind": "horse", "id": h["id"], "pos": h["pos"]}
 	# Money for something better: to the nearest shop that sells it.
 	var want := _shopping_list(sim, inv)
