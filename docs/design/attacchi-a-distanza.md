@@ -48,8 +48,9 @@ cavaliere spuntano radici** che lo avvolgono.
 
 - Preso: **immobile fino a 3 secondi**. Non cammina, non schiva, non para, non colpisce. Il cornuto
   intanto avanza verso di lui.
-- Le radici lo lasciano **appena il cornuto alza il colpo** (o dopo 3 s): così il colpo non è mai sicuro,
-  il cavaliere fa sempre in tempo a parare o schivare. Senza questa regola sarebbe un colpo garantito.
+- Le radici lo lasciano **dopo il colpo del cornuto** (o dopo 3 s): se il cornuto arriva da lui in
+  tempo, il colpo se lo prende, senza parata né schivata. Un colpo che il cornuto ha già cominciato
+  lo tiene preso anche oltre i 3 s, finché arriva; se va a vuoto, le radici lo lasciano.
 - Si evita: schivando nel momento in cui le radici spuntano (la terra si muove 0,4 s prima).
   Colpirlo durante il gesto non lo ferma: incassa il colpo e va avanti.
 - Cosa insegna: il tempo giusto della schivata, non la distanza.
@@ -62,7 +63,8 @@ cavalieri davanti a lui, a qualunque distanza e profondità.
 
 Perché 3 s e non 2: con `tests/schema_fuga.gd` (stoccata, due schivate indietro, attesa) con 2 s il
 cornuto non arrivava mai in tempo a colpire (0 volte su 8 scontri): è lento e prima deve abbassare le
-braccia. Con 3 s arriva.
+braccia. Con 3 s arriva. Da quando le radici lo lasciano solo dopo il colpo, ogni volta che lo
+prendono il colpo arriva (Facile 4 su 4, Medio 1 su 1, Difficile 7 su 7 in 8 scontri; prima 0).
 
 ### Melmoide: l'artiglio
 

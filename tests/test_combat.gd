@@ -1301,7 +1301,7 @@ func _test_roots() -> void:
 			_check(k.state != FighterSim.State.ROOTED and _types(ev).has("dodge"), "a dodge as they come up saves him")
 		else:
 			_check(k.state == FighterSim.State.ROOTED, "a dodge %.1f s early does not" % early)
-	# Its next blow lets him go: he can still guard or dodge it.
+	# Its next blow keeps him held until it has passed: from afar it misses, then they let go.
 	r = _cornuto_fight(300.0)
 	sim = r[0]
 	k = r[1]
@@ -1309,9 +1309,34 @@ func _test_roots() -> void:
 	_roots(m, 1)
 	_run(sim, windup + float(ranged["active"]) + float(ranged["recover"]) + 0.15)
 	_check(k.state == FighterSim.State.ROOTED, "still held when it is done raising them")
+	k.state_t = k.root_for - 0.05   # his time nearly up as it starts the blow
 	_in(m, 0, false, false, 1, 0)
 	sim.step(DT)
-	_check(m.state == FighterSim.State.WINDUP and k.state != FighterSim.State.ROOTED, "its next blow lets him go (%s %s %s)" % [FighterSim.State.keys()[m.state], m.attack, FighterSim.State.keys()[k.state]])
+	var held_on := m.state == FighterSim.State.WINDUP
+	while m.state == FighterSim.State.WINDUP or m.state == FighterSim.State.CHARGE or m.state == FighterSim.State.ACTIVE:
+		held_on = held_on and k.state == FighterSim.State.ROOTED
+		sim.step(DT)
+	_check(held_on, "its blow keeps him held past his time while it comes")
+	sim.step(DT)
+	_check(k.state != FighterSim.State.ROOTED, "once it has missed, they let go (%s)" % FighterSim.State.keys()[k.state])
+	# Got to him, the blow lands: no guard, no dodge.
+	r = _cornuto_fight(300.0)
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	_roots(m, 1)
+	_run(sim, windup + float(ranged["active"]) + float(ranged["recover"]) + 0.15)
+	m.x = k.x + m.reach_of("fendente") * 0.6
+	m.z = k.z
+	var hp0 := k.hp
+	_in(m, 0, false, false, 2, 0)
+	ev = []
+	for i in int(2.5 / DT):
+		_in(k, 0, true, false, 0, 1 + i)   # guard and dodge pressed all along: nothing comes of them
+		ev.append_array(sim.step(DT))
+		if k.state != FighterSim.State.ROOTED:
+			break
+	_check(k.hp < hp0 and k.state == FighterSim.State.HIT, "its blow lands on him held (%s, hp %.0f of %.0f)" % [FighterSim.State.keys()[k.state], k.hp, hp0])
 	# Its brain: roots for the knight who keeps away, none for the one who fights it.
 	for keep_away: bool in [true, false]:
 		r = _cornuto_fight(300.0 if keep_away else 700.0, 1000.0)

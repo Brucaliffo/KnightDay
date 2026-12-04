@@ -99,6 +99,7 @@ func step(delta: float) -> Array:
 				f.drop_attack()
 	_update_facing(list)
 	_start_executions(list, events)
+	_release_roots()   # before the knights' clocks run: a blow on its way keeps him held
 	var was_downed := {}
 	for f: FighterSim in list:
 		was_downed[f.id] = f.state == FighterSim.State.DOWNED
@@ -112,7 +113,6 @@ func step(delta: float) -> Array:
 			events.append({"type": "tired", "target": f.id, "x": f.x, "z": f.z, "dir": f.facing})
 			f.tired_event = false
 	_land_executions(events)
-	_release_roots()
 	_rumble_roots(list, events)
 	_aim_knights(list, delta)
 	for a: FighterSim in list:
@@ -448,17 +448,28 @@ func _rumble_roots(list: Array, events: Array) -> void:
 				events.append(_event("rumble", a, b))
 
 
-## Roots let go once the monster that raised them starts another blow (so that blow is never a sure
-## one: he can still guard or dodge it), dies, or is gone; FighterSim lets go after root_for anyway.
+## Roots hold him until the monster that raised them has struck at him: a blow it winds up or charges
+## keeps him held past his time (if it gets to him, he has earned it: no guard, no dodge), and
+## once it has passed (it missed: a blow that lands puts him in HIT) they let go. They let go too
+## if the monster dies, is gone or finishes someone; FighterSim lets go after root_for anyway.
 func _release_roots() -> void:
 	for b: FighterSim in fighters.values():
 		if b.state != FighterSim.State.ROOTED:
 			continue
 		var m: FighterSim = fighters.get(b.rooted_by)
-		var striking := m != null and (m.state == FighterSim.State.WINDUP or m.state == FighterSim.State.CHARGE) \
-			and m.attack != "radici"
-		if m == null or not m.is_alive() or striking or m.state == FighterSim.State.EXECUTING:
+		if m == null or not m.is_alive() or m.state == FighterSim.State.EXECUTING:
 			b.enter(FighterSim.State.IDLE)
+			continue
+		if m.attack == "" or m.attack == "radici":
+			continue
+		if m.state == FighterSim.State.WINDUP or m.state == FighterSim.State.CHARGE or m.state == FighterSim.State.ACTIVE:
+			b.root_for = maxf(b.root_for, b.state_t + ROOT_STRIKE_HOLD)
+		elif m.state == FighterSim.State.RECOVER:
+			b.enter(FighterSim.State.IDLE)
+
+
+## A blow the monster is making keeps the roots on him this much longer each step, until it lands.
+const ROOT_STRIKE_HOLD := 0.1
 
 
 const SPACE_PUSH := 400.0   # floor units/s

@@ -868,6 +868,8 @@ func _show_frame() -> void:
 	_sprite.position = Vector2(-_shift, bob) * (_stored_px / STORED_PX)   # shift is in 300 px units
 	_flip.rotation = tilt * facing if state == FighterSim.State.DEAD else tilt
 	SceneLight.apply(_sprite.material as ShaderMaterial, _scene_light, facing, RIM_PX)
+	var floor_col: Color = _scene_light.get("floor", Color(0, 0, 0))
+	(_sprite.material as ShaderMaterial).set_shader_parameter("earth_col", Vector3(floor_col.r, floor_col.g, floor_col.b))
 	SceneLight.lay_shadow(_shadow, _sprite, _scene_light, _flip.scale)
 	(_shadow.material as ShaderMaterial).set_shader_parameter("crop", crop_of(_anim, _idx))
 	_shadow.position.y = -CONTACT_PX   # on the ground, not bobbing with the walk

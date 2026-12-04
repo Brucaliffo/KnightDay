@@ -133,7 +133,8 @@ const THROWN_TIME := 2.7            # his "sbalzato" clip: flying, on his back, 
 ## come up under the feet of every knight in front of it, at any distance and depth, through a guard;
 ## only a dodge at the right moment saves him. Its gesture is not cut short by a blow (it takes the
 ## damage and goes on: ArenaSim._resolve_swing), so stabbing it from afar does not stop it either. Caught, he stands ROOTED (no walking, guard, blow or
-## dodge) for the profile's "hold", or until the monster starts another blow (ArenaSim._release_roots).
+## dodge) for the profile's "hold", or until the monster's next blow has struck him (or missed): a blow
+## it starts while he is held keeps him held until it lands (ArenaSim._release_roots).
 ## The ground stirs this long before they come up (the "rumble" event).
 const ROOT_WARN := 0.4
 ## The basic overhead cut, used as "typical reach" by the bot and tests.

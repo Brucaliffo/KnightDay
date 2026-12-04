@@ -36,6 +36,9 @@ uniform float flip_x = 1.0;
 // the rim fade out. What lies on the ground (the earth and blood of a finisher film) is flat: lit
 // as a body it went dark and lost its painting, with a rim of light along its top. y 0: none.
 uniform vec2 ground = vec2(0.0);
+uniform float ground_lift = 1.8;   // gamma on that ground: >1 opens its darks
+uniform vec3 earth_col = vec3(0.0);   // the arena's painted floor (SceneLight "floor"); 0: unknown
+uniform float earth_dark = 0.9;       // dug earth, a little darker than the floor round it
 // A ghost (monsters.gd "ghost"): how opaque it is at the top of the picture and at the bottom,
 // the shroud thinning out towards the tail. 1, 1: solid. Not on the victim in a finisher film.
 uniform vec2 ghost = vec2(1.0);
@@ -179,8 +182,24 @@ void fragment() {
 		p = pow(clamp(p, 0.0, 1.0), vec3(1.08));
 		c.rgb = mix(c.rgb, p, paint);
 	}
-	c.rgb *= ambient;
 	float on_ground = ground.y > 0.0 ? smoothstep(ground.x - ground.y, ground.x - ground.y * 0.6, fpx.y) : 0.0;
+	// That earth is painted near black, in the film's own colours: under the game's dark grade
+	// (dark_grade.gdshader) it went to a flat black slab, and opened up it looked pasted on. So it
+	// becomes this arena's own soil (earth_col, its painted floor), dug and darker, keeping its
+	// light and shade; the blood in it stays blood. Feet and bark standing on it (lighter) are left.
+	vec3 lw = vec3(0.2126, 0.7152, 0.0722);
+	float earth = on_ground * (1.0 - smoothstep(0.08, 0.22, dot(c.rgb, lw)));
+	if (earth > 0.0) {
+		vec3 opened = pow(c.rgb, vec3(1.0 / ground_lift));
+		vec3 soil = opened;
+		if (earth_col != vec3(0.0)) {
+			float blood = smoothstep(0.08, 0.22, c.r - max(c.g, c.b));
+			vec3 own = earth_col * (dot(opened, lw) / max(dot(earth_col, lw), 0.05)) * earth_dark;
+			soil = mix(own, opened, blood);
+		}
+		c.rgb = mix(c.rgb, soil, earth);
+	}
+	c.rgb *= ambient;
 	if (rim_color.a > 0.0) {
 		// Volume: the side towards the light a little brighter, the far side a little darker.
 		float side = dot(fuv - vec2(0.5), normalize(rim_dir));

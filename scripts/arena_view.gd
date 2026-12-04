@@ -78,6 +78,8 @@ func setup(p_location: String) -> Node2D:
 			ground_paint = func(x: float, y: float) -> Color:
 				var q := (Vector2(x, y) - top_left) / k
 				return img.get_pixel(clampi(int(q.x), 0, int(size.x) - 1), clampi(int(q.y), 0, int(size.y) - 1))
+			light = light.duplicate()   # (analyse may hand out a shared one)
+			light["floor"] = _floor_colour(img)
 	var front := Node2D.new()
 	front.name = "Foreground"
 	var ftex := _load_texture(dir + str(FRONT_LAYER[0]) + ".png")
@@ -136,6 +138,18 @@ func _add_fauna(layers: Dictionary, any: Sprite2D, dark: bool) -> void:
 
 
 ## How bright a painting is overall (0..1): below DARK, eyes shine in its darkest corners.
+## The painted floor's colour where the fighters stand (the earth of a finisher film takes it).
+static func _floor_colour(img: Image) -> Color:
+	var sum := Color(0, 0, 0)
+	var n := 0
+	for fy in [0.80, 0.84, 0.88, 0.92]:
+		for i in 12:
+			var x := int(img.get_width() * (0.15 + 0.7 * float(i) / 11.0))
+			sum += img.get_pixel(x, int(img.get_height() * fy))
+			n += 1
+	return Color(sum.r / n, sum.g / n, sum.b / n)
+
+
 static func _mean_light(img: Image) -> float:
 	var small := img.duplicate() as Image
 	small.resize(32, 15, Image.INTERPOLATE_BILINEAR)
