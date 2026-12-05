@@ -124,8 +124,11 @@ const ATTACKS := {
 	"fulmine": {"windup": 0.6, "active": 1.2, "recover": 0.5, "reach": 0.0, "depth": 0.0,
 		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
 		"parryable": false, "breaks_guard": false},
-	"zolla": {"windup": 1.0, "active": 0.1, "recover": 0.9, "reach": 0.0, "depth": 0.0,
+	"zolla": {"windup": 0.65, "active": 0.1, "recover": 0.7, "reach": 0.0, "depth": 0.0,
 		"damage": 10.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
+		"parryable": false, "breaks_guard": false},
+	"pozza": {"windup": 0.9, "active": 0.05, "recover": 0.0, "reach": 0.0, "depth": 0.0,
+		"damage": 0.0, "knock": 0.0, "cost": 30.0, "lunge": 0.0, "guard_dmg": 0.0,
 		"parryable": false, "breaks_guard": false},
 }
 # A weapon whose clip for a blow is a different move: the mace's "spallata" is a swing of the mace
@@ -159,13 +162,27 @@ const ROOT_WARN := 0.4
 ## and is not dodging takes its damage, through a guard, and slips (SLIPPED: down for SLIP_TIME). Hit
 ## or miss, the mud stays there in a puddle MUD_LIFE seconds: a knight who steps into one slips too
 ## (ArenaSim._slip_knights; the monsters wade through it).
-const MUD_LOCK := 0.45
-const MUD_FLIGHT := 0.6
+const MUD_LOCK := 0.3
+const MUD_FLIGHT := 0.4
 const MUD_RANGE := 1100.0
 const MUD_RX := 75.0
 const MUD_RZ := 30.0
 const MUD_LIFE := 20.0
 const SLIP_TIME := 1.6
+## The slime going through its puddles (monsters.gd "ranged_alt" "pozza"): when a knight keeps away
+## from it and one of its puddles lies near him (within POOL_NEAR of him and at least POOL_GAIN
+## nearer him than the slime is), it sinks into the mud where it stands, leaving a puddle there; for POOL_SINK it melts
+## down, then it is gone (no blow touches it) and the puddle nearest him then bubbles (the "pool_warn"
+## event: the cue to get away from it); at the end it rises out of it (at its edge on his side, where
+## he stood when it went under; where it sank, if no puddle was near him then) facing him, gathering
+## itself up out of the mud for POOL_RISE and drawing
+## its blow at once, and whoever stands in that puddle slips (ArenaSim._pool_rise). The puddle it
+## rose from is gone: it took its mud back.
+const POOL_SINK := 0.5
+const POOL_RISE := 0.3    # up out of the puddle: it gathers itself up this long...
+const POOL_STRIKE := 0.5  # ...and comes up with its blow this far wound up already
+const POOL_NEAR := 330.0
+const POOL_GAIN := 200.0
 const SLIP_SLIDE := 300.0           # floor units/s he slides on in the way he was going
 ## The fallen knight's spectres (monsters.gd "ranged" "spettri", docs/design/attacchi-a-distanza.md):
 ## it plants its sword and calls; HAUNT_WARN before, the spectres come out of the sword and fly to every
@@ -212,7 +229,7 @@ const REACH: float = 105.0
 const DEPTH_REACH: float = 24.0
 
 ## Stable integer ids for the network snapshot.
-const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata", "radici", "zolla", "spettri", "sguardo", "passo", "fulmine"]
+const ATTACK_NAMES := ["", "fendente", "rovescio", "affondo", "pesante", "spallata", "radici", "zolla", "spettri", "sguardo", "passo", "fulmine", "pozza"]
 
 var id: int = 0
 var display_name: String = ""
@@ -243,6 +260,11 @@ var mud_at := Vector2(NAN, NAN)    # a monster's clod: where it will land (x, z;
 var step_at := Vector2(NAN, NAN)   # the Witness's step: where it comes back (behind step_target)
 var step_target: int = -1
 var step_locked := false
+var pool_at := Vector2(NAN, NAN)   # the slime under the mud: the puddle it will rise from
+var pool_rise_at := Vector2(NAN, NAN)   # ...and where in it it comes up
+var pool_picked := false           # ...picked as it went under
+var pool_press := false            # its brain asks for the puddles, not its clod, on its next special press
+var pool_ready := false            # ...there is one near a knight now (ArenaSim._pool_scan)
 var ranged_alt: Dictionary = {}    # a second blow from afar, taken in turn with "ranged" (the Witness's rage)
 var alt_next := false              # ...the next one is it
 var zap_target: int = -1           # its lightning: on him (-1 not yet chosen, -2 on nobody)
@@ -364,8 +386,10 @@ func can_be_hit() -> bool:
 		and state != State.EXECUTING and not entering and not vanished()   # an execution cannot be interrupted
 
 
-## The Witness gone into smoke, mid-step: nothing touches it till it comes back.
+## The Witness gone into smoke, mid-step, or the slime under the mud: nothing touches it till it comes back.
 func vanished() -> bool:
+	if attack == "pozza":
+		return state == State.ACTIVE or (state == State.WINDUP and state_t >= POOL_SINK)
 	return attack == "passo" and (state == State.ACTIVE or (state == State.WINDUP and state_t >= STEP_VANISH))
 
 
@@ -482,7 +506,7 @@ func attack_data() -> Dictionary:
 	elif is_ranged():
 		d = d.duplicate()   # its own times, not stretched by its slowness: the clip is cut for them
 		d[{"radici": "roots", "zolla": "mud", "spettri": "haunt", "sguardo": "petrify", "passo": "step",
-			"fulmine": "zap"}.get(attack, "roots")] = true
+			"fulmine": "zap", "pozza": "pool"}.get(attack, "roots")] = true
 		var r := ranged if attack == str(ranged.get("kind", "")) else ranged_alt
 		for k in ["windup", "active", "recover"]:
 			d[k] = float(r.get(k, d[k]))
@@ -496,6 +520,10 @@ func is_ranged() -> bool:
 
 ## Its blow from afar to raise now: "ranged", or in turn with it "ranged_alt" if it has one.
 func next_ranged() -> String:
+	if str(ranged_alt.get("kind", "")) == "pozza":   # through its puddles when asked and one lies near him
+		var pool := pool_press and pool_ready
+		pool_press = false
+		return "pozza" if pool else str(ranged.get("kind", "radici"))
 	if alt_next and not ranged_alt.is_empty():
 		return str(ranged_alt.get("kind", ""))
 	return str(ranged.get("kind", "radici"))
@@ -556,6 +584,8 @@ func _start_attack(kind: String) -> bool:
 	step_at = Vector2(NAN, NAN)
 	step_target = -1
 	step_locked = false
+	pool_at = Vector2(NAN, NAN)
+	pool_picked = false
 	zap_target = -1
 	zap_guarded = false
 	state = State.WINDUP
@@ -768,4 +798,4 @@ func tick(delta: float, bounds: Rect2) -> void:
 func to_array() -> Array:
 	return [id, x, z, facing, int(state), state_t, hp, stamina, color_index, wins,
 		maxi(ATTACK_NAMES.find(attack), 0), max_hp, kind, potions, max_stamina, weapon, finish, exec_back,
-		1 if thrown else 0, slow]
+		1 if thrown else 0, slow, 1 if pool_ready else 0]

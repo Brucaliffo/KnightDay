@@ -56,6 +56,8 @@ const ResFile = preload("res://scripts/res_file.gd")
 ##            {"kind": the blow (FighterSim "radici", "zolla", "spettri", "sguardo", "passo"), "windup", "active", "recover": its times in
 ##            seconds (its "distanza" clip is cut for them), "hold": how long the roots hold him}.
 ##            When it comes: bot_brain.gd _ranged, how often: difficulty.gd "ranged_cd"
+##   ranged_alt  optional: a second blow from afar, as "ranged"; "pozza" (the slime through its puddles)
+##            is taken instead of "ranged" whenever one of its puddles lies near the knight (FighterSim.next_ranged)
 ##   zoom     optional: the fighters of this fight are drawn this much smaller, as from further away
 ##            (the screen stays still: the dragon looks huge)
 ##   exec_clip  optional: the clip it plays for its finisher instead of "esecuzione" (the dragon: its
@@ -74,7 +76,7 @@ const BY_ZONE := {
 const TYPES := {
 	"mantide": {"hit": [321.0, 220.0], "stats": [3, 1, 2, 2], "body": 163.0, "shift": 49.0, "height": 220.0, "speed": 1.0, "attacks": ["fendente"], "heavy": true, "defence": "dodge", "combo": 0},
 	"annegato": {"hit": [311.0, 248.0], "stats": [3, 4, 2, 3], "body": 150.0, "shift": 20.0, "reach": 20.0, "height": 260.0, "speed": 0.95, "attacks": ["fendente", "affondo"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 4.92, "exec_time": 5.9},
-	"melmoide": {"hit": [295.0, 248.0], "stats": [4, 7, 2, 5], "body": 120.0, "shift": 44.0, "height": 265.0, "speed": 0.41, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 0, "finish": "devour", "exec_hit": 4.17, "exec_time": 5.9, "ranged": {"kind": "zolla", "windup": 1.0, "active": 0.1, "recover": 0.9}},
+	"melmoide": {"hit": [295.0, 248.0], "stats": [5, 7, 2, 4], "body": 120.0, "shift": 44.0, "height": 265.0, "speed": 0.41, "attacks": ["fendente"], "heavy": true, "defence": "block", "combo": 1, "finish": "devour", "exec_hit": 4.17, "exec_time": 5.9, "ranged": {"kind": "zolla", "windup": 0.65, "active": 0.1, "recover": 0.7}, "ranged_alt": {"kind": "pozza", "windup": 0.9, "active": 0.05, "recover": 0.0}},
 	"scheletro": {"hit": [229.0, 147.0], "stats": [2, 1, 3, 2], "body": 91.0, "shift": 29.0, "height": 205.0, "speed": 1.0, "attacks": ["fendente", "rovescio"], "heavy": true, "defence": "block", "combo": 2},
 	"spettro": {"hit": [250.0, 200.0], "stats": [3, 2, 3, 4], "body": 128.0, "shift": 44.0, "ghost": [0.75, 0.45], "height": 250.0, "speed": 1.1, "attacks": ["fendente", "rovescio"], "heavy": true, "defence": "dodge", "combo": 2, "finish": "devour", "exec_hit": 4.83, "exec_time": 5.9},
 	"cavaliere_caduto": {"hit": [235.0, 214.0], "stats": [5, 5, 3, 5], "body": 135.0, "shift": 11.0, "height": 255.0, "speed": 0.9, "attacks": ["fendente", "rovescio", "affondo"], "heavy": true, "defence": "block", "combo": 2, "finish": "devour", "exec_hit": 4.67, "exec_time": 5.9, "ranged": {"kind": "spettri", "windup": 1.7, "active": 0.2, "recover": 0.7, "hold": 3.5}},
@@ -124,6 +126,7 @@ const CLIP_FOR := {
 	"spettri": "distanza",
 	"sguardo": "distanza",
 	"passo": "guardia",   # the Witness fades out of its guard: no clip of its own
+	"pozza": "morte",     # the slime melts down into its mud as it does when it dies
 	"fulmine": "guardia",   # ...and throws its lightning from the hand its guard holds out
 }
 

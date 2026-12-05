@@ -22,6 +22,9 @@ const RUN_GAP := 60.0
 const STRUCK_TIME := 3.0
 const FIRST_RANGED := 3.0    # not in the first seconds of the fight
 const RAGE_RANGED := 0.7     # under half its life, its pause between them times this
+const POOL_CD := 0.8         # the slime's trips through its puddles: this share of that pause
+const POOL_FAR_TIME := 0.6   # ...once the knight has kept out of its reach (FAR_GAP) this long
+const POOL_AFTER_SLIP := 1.2 # ...and not this soon after he was down in its mud (it walks up to strike him)
 
 ## A blow is started well inside its depth band: the knight keeps moving while it winds up.
 const AIM := 0.5
@@ -53,6 +56,8 @@ var _far_t := 0.0                 # how long the knight has kept out of its reac
 var _struck_t := INF              # since the knight last hit it
 var _my_hp := -1.0
 var _ranged_cd := FIRST_RANGED
+var _pool_cd := FIRST_RANGED   # the slime: its time to the next trip through its puddles
+var _since_slip := INF         # ...and since the knight was last down in its mud
 
 
 func _can(attack: String) -> bool:
@@ -363,7 +368,13 @@ func _monster_tactics(cmd: Dictionary, me: Dictionary, other: Dictionary, dist: 
 	if o_state == FighterSim.State.SLIPPED and _plan != "commit":
 		_plan = "commit"
 		_plan_t = maxf(_plan_t, FighterSim.SLIP_TIME + 0.8)
-	if _ranged(me, other, hit_dist, hurt, delta):
+	if _through_pool(me, other, hit_dist, delta):
+		cmd["special"] = true   # FighterSim.next_ranged: "pozza", with a puddle near him
+		cmd["pool"] = true
+		cmd["move"] = Vector2.ZERO
+		_plan = "commit"   # out of the mud beside him, then at him
+		_plan_t = float(profile["ranged_alt"].get("windup", 1.5)) + 1.5
+	elif _ranged(me, other, hit_dist, hurt, delta):
 		cmd["special"] = true
 		cmd["move"] = Vector2.ZERO
 		# Then it walks up to him while the roots hold him (or he is down in its mud), and strikes.
@@ -493,6 +504,27 @@ func _ranged(me: Dictionary, other: Dictionary, hit_dist: float, hurt: float, de
 	_ranged_cd = _rng.randf_range(float(cd[0]), float(cd[1])) * (RAGE_RANGED if hurt < 0.5 else 1.0)
 	_far_t = 0.0
 	_struck_t = INF
+	return true
+
+
+## The slime goes through its puddles (monsters.gd "ranged_alt" "pozza") whenever one lies near the
+## knight and he keeps out of its reach (FighterSim.pool_ready, "pool" in its frame), on his feet (down in
+## its mud, it walks up to him): on a pause of its own, not the one of its blows from afar.
+func _through_pool(me: Dictionary, other: Dictionary, hit_dist: float, delta: float) -> bool:
+	if str(profile.get("ranged_alt", {}).get("kind", "")) != "pozza":
+		return false
+	_pool_cd -= delta
+	var o_state := int(other["state"])
+	_since_slip = 0.0 if o_state == FighterSim.State.SLIPPED else _since_slip + delta
+	if not bool(me.get("pool", false)) or _pool_cd > 0.0 or int(me["state"]) != FighterSim.State.IDLE \
+			or hit_dist <= FighterSim.REACH + FAR_GAP or _far_t < POOL_FAR_TIME or _since_slip < POOL_AFTER_SLIP \
+			or float(me.get("stamina", 0.0)) < float(FighterSim.ATTACKS["pozza"]["cost"]) \
+			or o_state == FighterSim.State.ROOTED or o_state == FighterSim.State.HAUNTED or o_state == FighterSim.State.PETRIFIED \
+			or o_state == FighterSim.State.SLIPPED or o_state == FighterSim.State.DOWNED or o_state == FighterSim.State.EXECUTED \
+			or o_state == FighterSim.State.DEAD:
+		return false
+	var cd: Array = level.get("ranged_cd", [5.0, 8.0])
+	_pool_cd = _rng.randf_range(float(cd[0]), float(cd[1])) * POOL_CD
 	return true
 
 

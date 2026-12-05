@@ -124,6 +124,8 @@ var _wisps: Array = []              # the Witness's rage: spectral smoke off it,
 const WISP := Color(0.03, 0.02, 0.05)
 var _stone := 0.0                   # 0..1, how far up the guardian's stone has climbed him (PETRIFIED)
 var _gone := 0.0                    # the Witness gone into smoke (0 seen, 1 gone)
+const POOL_FADE_FROM := 0.55         # the slime melting: it fades out over the last of its melt-down
+var _rise_t := 0.0                  # ...and coming up out of a puddle: time left (rise_from_pool)
 const STEP_BACK := 0.18             # ...and back out of it this fast
 var _root_free := -1.0             # seconds since the roots let him go (they sink back), -1 when none
 var _ghost := Vector2.ONE          # see-through ghost: opacity at the top and at the bottom
@@ -224,6 +226,11 @@ func set_monster(kind: String, variant := 0) -> void:
 		_voice.finisher_only = not _voice.has("colpito")   # without a full bank: heard only on its finisher
 		_voice.slow = _slow
 		add_child(_voice)
+
+
+## The slime comes up out of a puddle (the "pool_rise" event): its heap of mud gathers up first.
+func rise_from_pool() -> void:
+	_rise_t = FighterSim.POOL_RISE
 
 
 func has_sound(name: String) -> bool:
@@ -648,9 +655,14 @@ func apply(f: Dictionary, delta: float) -> void:
 	# The Witness's step: it fades into smoke, and back out of it on the shadow (scripts/arena_step.gd).
 	if attack == "passo" and (state == FighterSim.State.WINDUP or state == FighterSim.State.ACTIVE):
 		_gone = 1.0 if state == FighterSim.State.ACTIVE else clampf(anim_t / FighterSim.STEP_VANISH, 0.0, 1.0)
+	elif attack == "pozza" and (state == FighterSim.State.WINDUP or state == FighterSim.State.ACTIVE):
+		# The slime melts down into its mud (its collapse, "pozza"), sinking as it goes, and is gone.
+		_gone = 1.0 if state == FighterSim.State.ACTIVE else clampf((anim_t - FighterSim.POOL_SINK * POOL_FADE_FROM) \
+			/ (FighterSim.POOL_SINK * (1.0 - POOL_FADE_FROM)), 0.0, 1.0)
 	else:
 		_gone = maxf(0.0, _gone - delta / STEP_BACK)
 	modulate.a *= 1.0 - _gone
+	_rise_t = maxf(0.0, _rise_t - delta) if state == FighterSim.State.WINDUP else 0.0
 	# The Witness's lightning on him (game.gd from ArenaZap): he shakes where he stands.
 	_flip.position = Vector2(randf_range(-3.0, 3.0), randf_range(-1.5, 1.5)) if shaking else Vector2.ZERO
 	# ...and it chars him: he darkens while it is on him, and slowly comes back after, smoking.
@@ -809,6 +821,17 @@ func _show_frame() -> void:
 		pass   # keep the frame that was shown when the head came off
 	else:
 		match state:
+			FighterSim.State.WINDUP, FighterSim.State.ACTIVE when attack == "pozza":
+				# The slime going through its puddles: its collapse into a heap of mud over POOL_SINK.
+				_anim = _anim_named(["pozza", "guardia"])
+				var n := int(_anim["meta"]["frames"])
+				_idx = mini(int(anim_t / FighterSim.POOL_SINK * float(n)), n - 1) if state == FighterSim.State.WINDUP else n - 1
+			FighterSim.State.WINDUP when _rise_t > 0.0 and _anims.has("pozza"):
+				# Out of the puddle (rise_from_pool): its heap of mud gathers back up into it, its
+				# collapse played backwards, then its blow goes on from where it is drawn to.
+				_anim = _anims["pozza"]
+				var n := int(_anim["meta"]["frames"])
+				_idx = clampi(int(_rise_t / FighterSim.POOL_RISE * float(n)), 0, n - 1)
 			FighterSim.State.WINDUP, FighterSim.State.ACTIVE, FighterSim.State.RECOVER, FighterSim.State.CHARGE:
 				var name := "pesante" if state == FighterSim.State.CHARGE else attack
 				_anim = _anim_named([name, "fendente"])

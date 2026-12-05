@@ -56,6 +56,7 @@ func _init() -> void:
 	_test_dragon()
 	_test_roots()
 	_test_mud()
+	_test_pool()
 	_test_haunt()
 	_test_gaze()
 	_test_step()
@@ -1652,6 +1653,68 @@ func _throw_clod(sim: ArenaSim, m: FighterSim, k: FighterSim, on_aim := Callable
 			if on_aim.is_valid():
 				on_aim.call()
 	return ev
+
+
+## The slime through its puddles (FighterSim "pozza"): a puddle near a knight who keeps away.
+func _pool_fight(stay_in: bool) -> Array:
+	var r := _slime_fight(300.0, 1000.0)
+	var sim: ArenaSim = r[0]
+	var m: FighterSim = r[2]
+	m.ranged_alt = Monsters.info("melmoide")["ranged_alt"]
+	var at := Vector2(r[1].x + (0.0 if stay_in else 40.0), r[1].z)
+	sim.puddles.append({"x": at.x, "z": at.y, "until": sim.time + FighterSim.MUD_LIFE})
+	(r[1] as FighterSim).in_mud = true   # standing in it already: he does not slip as it is laid
+	sim.step(DT)
+	return r + [at]
+
+
+func _test_pool() -> void:
+	print("the slime through its puddles")
+	var r := _pool_fight(true)
+	var sim: ArenaSim = r[0]
+	var k: FighterSim = r[1]
+	var m: FighterSim = r[2]
+	var pool: Vector2 = r[3]
+	_check(m.pool_ready, "a puddle near the knight, far from it: it could go through it")
+	_roots(m, 1)
+	sim.step(DT)
+	_check(m.attack == "zolla", "asked for its blow from afar alone, it still throws its clod")
+	r = _pool_fight(true)
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	pool = r[3]
+	var from := Vector2(m.x, m.z)
+	m.pool_press = true
+	_roots(m, 1)
+	var ev := _run(sim, 0.1)
+	_check(m.attack == "pozza", "asked for the puddles, it sinks into the mud")
+	_check(_types(ev).has("mud_land") and sim.puddles.size() == 2, "...leaving a puddle where it stood")
+	ev = _run(sim, FighterSim.POOL_SINK)
+	_check(m.vanished() and not m.can_be_hit(), "melted down, it is gone: nothing touches it")
+	_check(_types(ev).has("pool_warn"), "the puddle near him bubbles: the cue")
+	var hp0 := k.hp
+	ev = _run(sim, float(m.ranged_alt["windup"]) - FighterSim.POOL_SINK + 0.1)
+	var types := _types(ev)
+	_check(types.has("pool_rise") and Vector2(m.x, m.z).distance_to(from) > 300.0 and absf(m.x - pool.x) <= FighterSim.MUD_RX * 1.5,
+		"it rises out of that puddle, at its edge (pushed off him a little) (%.0f from it)" % absf(m.x - pool.x))
+	_check(types.has("slipped") and k.state == FighterSim.State.SLIPPED, "standing in it, he slips")
+	_check(sim.puddles.size() == 1, "the puddle it rose from is gone (the one it left stays)")
+	_check(m.attack == "fendente" and m.state == FighterSim.State.WINDUP, "it draws its blow at once")
+	ev = _run(sim, 1.5)
+	_check(k.hp < hp0, "down in the mud beside it, its blow gets him (hp %.0f of %.0f)" % [k.hp, hp0])
+	# Out of the bubbling puddle: up it comes, but he is not there.
+	r = _pool_fight(true)
+	sim = r[0]
+	k = r[1]
+	m = r[2]
+	m.pool_press = true
+	_roots(m, 1)
+	_run(sim, FighterSim.POOL_SINK + 0.05)
+	_in(k, -1.0, false, false, 0, 1)   # a dodge out of it: walking out from its middle takes too long
+	ev = _run(sim, float(m.ranged_alt["windup"]) - FighterSim.POOL_SINK + 0.1)
+	_check(_types(ev).has("pool_rise") and not _types(ev).has("slipped"), "dodging out of it after the cue, he does not slip")
+	_in(k, 0, false, false, 0, 0)
 
 
 func _test_mud() -> void:

@@ -82,9 +82,9 @@ zolla di fango dove sta il cavaliere: **se lo prende scivola e cade**, e il fang
 
 Com'è nel codice (`scripts/monsters.gd` "ranged" "zolla", `FighterSim` "zolla" e stato `SLIPPED`,
 `ArenaSim._throw_mud`, `_fly_mud` e `_slip_knights`, `BotBrain._ranged`). Lo usa con le stesse regole
-delle radici. Il gesto dura 1 s, poi 0,9 s per tornare in guardia, e costa 30 di fiato. 0,45 s prima del
+delle radici. Il gesto dura 0,65 s, poi 0,7 s per tornare in guardia, e costa 30 di fiato. 0,3 s prima del
 lancio prende la mira: il punto dove sta in quel momento il cavaliere più vicino davanti a lui (evento
-`mud_aim`, a terra si vede l'ombra della pozza). La zolla vola 0,6 s, fino a 1100 di distanza. Prende chi
+`mud_aim`, a terra si vede l'ombra della pozza). La zolla vola 0,4 s, fino a 1100 di distanza. Prende chi
 è a meno di 75 lungo il pavimento e 30 in profondità dal punto mirato e non sta schivando: 10 di danno,
 anche con la guardia alzata, e 1,6 s a terra (`SLIP_TIME`). Lascia la pozza lì, grande quanto il punto
 che colpisce, per 20 s (`MUD_LIFE`). Chi entra in una pozza scivola nella direzione in cui andava; chi ci
@@ -96,11 +96,48 @@ crediti), fotogrammi 0-2,58 s a 12 al secondo, colpo al fotogramma 15, il fango 
 e tolto dal pavimento con `tools/melmoide_distanza_bordi.py`. La zolla è uno spruzzo di 18 grumi che
 volano ad arco e piovono sul punto mirato: sono pezzi del fango del suo stesso corpo, ritagliati dal
 fotogramma di partenza con `tools/melmoide_grumi.py` (`assets/characters/monsters/melmoide/grumi`); la
-pozza è disegnata, con qualche grumo affondato dentro (`scripts/arena_mud.gd`). Il cavaliere che scivola usa la sua clip `sbalzato` da dove ricade.
+pozza è dipinta (quattro chiazze con ossa, teschi ed elmi delle vittime affondati, `chiazze_melma`), presa
+dalla luce del pavimento sotto (`scripts/arena_mud.gd`). Il cavaliere che scivola usa la sua clip `sbalzato` da dove ricade.
 
 Con `tests/schema_fuga.gd` (stoccata, due schivate indietro, attesa; 8 scontri, Medio) quel giocatore
 cade 62 volte (zolle e pozze), il melmoide lo colpisce 30 volte (senza zolla 0) e i suoi colpi a segno
 scendono da 88 a 72. Il giocatore del banco non guarda dove mette i piedi: ci passa sopra di continuo.
+
+#### Attraverso le pozze (5 dicembre 2026)
+
+Era il più scarso dei livello 3: meno danno, nessuna catena di colpi, il passo più lento, e la zolla non
+riportava a sé chi scappava (cade 1,6 s, ma a passo 0,41 il melmoide da lontano non arrivava mai in
+tempo). Ora:
+
+- **Numeri:** danno 5 (era 4), stamina 4 (era 5: 150 invece di 175), combo 1 (due colpi di fila).
+- **Le pozze sono sue.** Se il cavaliere si tiene lontano e una pozza gli è vicina (entro 330 da lui e
+  almeno 200 più vicina a lui che al melmoide), il melmoide **si scioglie nel fango** dove sta (la sua clip
+  di crollo, 0,5 s) e sparisce, lasciando lì una pozza nuova. Appena è sparito **la pozza vicina al
+  cavaliere ribolle** (bolle, cerchi, schizzi: l'avviso, 0,4 s), poi **risale dal bordo di quella pozza
+  verso di lui**: il mucchio di fango si rialza (la clip di crollo al contrario, 0,3 s) e il suo fendente
+  parte già a metà carica. Chi è ancora dentro quella pozza scivola e se lo prende a terra. La pozza da cui è uscito
+  sparisce (si è ripreso il suo fango). Mentre è sotto, niente lo tocca.
+- Si evita: schivando fuori dalla pozza che ribolle (camminando dal centro non si fa in tempo), o parando
+  e schivando il colpo quando è risalito.
+- Cosa insegna: le pozze non sono solo terreno scivoloso, sono le sue porte. Più ne lancia, meno posti
+  sicuri restano nell'arena.
+
+Com'è nel codice: `monsters.gd` "ranged_alt" "pozza", `FighterSim` "pozza" (`POOL_SINK`, `POOL_NEAR`,
+`POOL_GAIN`, `POOL_RISE`, `pool_ready`, `pool_press`), `ArenaSim._pool_scan`, `_pool_through`,
+`_pool_rise`; il cervello (`BotBrain._through_pool`) lo usa con una pausa sua (0,8 di quella dei colpi a
+distanza), solo col cavaliere in piedi e lontano da almeno 0,6 s, e non prima di 1,2 s da quando era a
+terra nel suo fango (allora gli va incontro a colpirlo); la zolla resta col suo ritmo.
+Grafica: `sprite_knight_view.gd` (scioglimento e risalita con la clip `morte`), `arena_mud.gd` (la pozza
+che ribolle, quella che si svuota). Per registrarlo: `BOT_LONTANO=1` fa stare il cavaliere del bot a
+450-650 dal mostro senza mai attaccare.
+
+Tempi accorciati lo stesso giorno (troppo facile allontanarsi): zolla 0,65 s di gesto, mira 0,3 s, volo
+0,4 s (dall'ombra a terra all'impatto 0,7 s invece di 1,05); pozza 0,9 s in tutto.
+
+Con `tests/schema_fuga.gd` (Medio, 8 scontri): il giocatore che si tiene lontano (`LONTANO=1`, mai a
+meno di 500) prima non veniva mai colpito, ora 32 volte (non guarda le bolle: è il massimo); quello della
+stoccata e due schivate viene colpito 32 volte (prima 28) e ne mette a segno 51 (prima 72). Da vicino, con
+`tests/schema_giocatore.gd`, i colpi subiti con la spada salgono da 28 a 41.
 
 ### Guardiano di pietra: lo sguardo di pietra
 

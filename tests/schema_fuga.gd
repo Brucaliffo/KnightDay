@@ -3,6 +3,8 @@ extends SceneTree
 ## the slow level 3 monsters, docs/design/attacchi-a-distanza.md). Headless:
 ##   godot --headless --path . -s tests/schema_fuga.gd [-- facile|medio|difficile]
 ## SOLO=<monster>: that one only. NODISTANZA=1: monsters without their blow from afar (to compare).
+## NOPOZZE=1: the slime without going through its puddles. ARENA=1: on the arena's floor, not a long one.
+## LONTANO=1: he only keeps away from it, 500 to 700 off, never striking.
 ## HOLD=, RECOVER=, WINDUP=: other numbers for the blow from afar. TRACCIA=1: the first seconds of the first fight.
 ## Prints, per monster: his blows that landed, the monster's that landed on him, how often roots held
 ## him and how often he dodged them, over ROUNDS fights of TIME seconds.
@@ -32,19 +34,21 @@ func _init() -> void:
 		if only != "" and kind != only:
 			continue
 		var r := _fight(kind, level)
-		print("%-17s suoi colpi a segno %3d | colpi del mostro su di lui %3d | a distanza: preso %d (raggiunto %d), schivate %d" % [
-			kind, r["hit"], r["taken"], r["rooted"], r["reached"], r["dodged"]])
+		print("%-17s suoi colpi a segno %3d | colpi del mostro su di lui %3d | a distanza: preso %d (raggiunto %d), schivate %d | riemerso dalle pozze %d" % [
+			kind, r["hit"], r["taken"], r["rooted"], r["reached"], r["dodged"], r["pools"]])
 	quit()
 
 
 func _fight(kind: String, level: String) -> Dictionary:
-	var res := {"hit": 0, "taken": 0, "rooted": 0, "dodged": 0, "reached": 0}
+	var res := {"hit": 0, "taken": 0, "rooted": 0, "dodged": 0, "reached": 0, "pools": 0}
 	var no_ranged := OS.get_environment("NODISTANZA") != ""
 	for round_i in ROUNDS:
 		var sim := ArenaSim.new()
 		sim.single_round = true
 		# A long floor: he always has room to back off (in the arena he circles round in depth too).
 		sim.bounds = Rect2(-20000.0, ArenaSim.Z_MIN, 40000.0, ArenaSim.Z_MAX - ArenaSim.Z_MIN)
+		if OS.get_environment("ARENA") != "":   # ARENA=1: the arena's own floor, the puddles pile up on it
+			sim.bounds = ArenaSim.BOUNDS
 		var k := sim.add_fighter(1, "K")
 		var gs := WorldSim.gear_stats({"weapon": "spada", "shield": "scudo", "armour": ""})
 		k.max_hp = 100000.0; k.hp = k.max_hp; k.power = 0.001
@@ -59,6 +63,7 @@ func _fight(kind: String, level: String) -> Dictionary:
 		m.speed_mult = float(prof.get("speed", 1.0)); m.slow = float(prof.get("slow", 1.0))
 		m.body = Monsters.body(kind); m.reach_bonus = float(prof.get("reach", 0.0))
 		m.ranged = {} if no_ranged else (prof.get("ranged", {}) as Dictionary).duplicate()
+		m.ranged_alt = {} if no_ranged or OS.get_environment("NOPOZZE") != "" else prof.get("ranged_alt", {})
 		for key in ["hold", "recover", "windup"]:   # HOLD=3 RECOVER=0.6 ...: to try other numbers
 			if OS.get_environment(key.to_upper()) != "" and not m.ranged.is_empty():
 				m.ranged[key] = float(OS.get_environment(key.to_upper()))
@@ -88,13 +93,23 @@ func _fight(kind: String, level: String) -> Dictionary:
 			if cmd["dodge"]: md += 1
 			if cmd.get("special", false): ms += 1
 			var mv: Vector2 = cmd["move"]
+			if cmd.get("pool", false):
+				m.pool_press = true
 			m.apply_input(mv.x, mv.y, cmd["block"], cmd["held"], ma, md, 0, ms)
 			m.parry_ok = bool(cmd.get("parry", false))
 
 			var dx := m.x - k.x
 			var dz := m.z - k.z
 			var go := Vector2(0.0, clampf(dz / 30.0, -1.0, 1.0))
+			if OS.get_environment("LONTANO") != "":   # LONTANO=1: he keeps away (500-700), never strikes
+				phase = "far"
 			match phase:
+				"far":
+					var gap := absf(dx)
+					if gap < 500.0:
+						go.x = -signf(dx)
+					elif gap > 700.0:
+						go.x = signf(dx)
 				"in":
 					var thrust := k.reach_on("affondo", m)
 					if absf(dx) > thrust - 20.0:
@@ -127,6 +142,8 @@ func _fight(kind: String, level: String) -> Dictionary:
 			for e: Dictionary in step_events:
 				var by_k := int(e.get("attacker", 0)) == 1
 				match str(e["type"]):
+					"pool_rise":
+						res["pools"] += 1
 					"hit", "kill", "downed":
 						if by_k:
 							res["hit"] += 1

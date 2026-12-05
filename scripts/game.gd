@@ -536,6 +536,7 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 	f.fire_zone = profile.get("fire", [])
 	f.gust = profile.get("gust", [])
 	f.ranged = profile.get("ranged", {})
+	f.ranged_alt = profile.get("ranged_alt", {})
 	f.fire_mult = float(e.get("fire", 1.0))
 	f.potions = int(e.get("potions", 0))
 	f.regen = float(e.get("regen", 1.0))
@@ -745,6 +746,8 @@ func _step_matches(delta: float) -> void:
 				if f != null and not bool(b.get("raged", false)) and f.hp < f.max_hp * 0.5 and f.hp > 0.0:
 					_rage(b, f)
 				if f != null:
+					if cmd.get("pool", false):
+						f.pool_press = true
 					var mv: Vector2 = cmd["move"]
 					f.apply_input(mv.x, mv.y, cmd["block"], cmd["held"], b["a"], b["d"], 0, int(b.get("s", 0)))
 					f.parry_ok = bool(cmd.get("parry", false))
@@ -931,6 +934,28 @@ func _input(e: InputEvent) -> void:
 		_hud.pad = _pad_last
 
 
+## Test (BOT_LONTANO): the bot knight keeps 450 to 650 away from the nearest monster, never striking.
+func _keep_away(cmd: Dictionary) -> void:
+	var frame := _latest_frame()
+	var me: Dictionary = frame.get(multiplayer.get_unique_id(), {})
+	if me.is_empty():
+		return
+	var near := INF
+	var dx := 0.0
+	for f: Dictionary in frame.values():
+		if str(f["kind"]).is_empty() or float(f["hp"]) <= 0.0:
+			continue
+		var d := float(f["x"]) - float(me["x"])
+		if absf(d) < near:
+			near = absf(d)
+			dx = d
+	if near == INF:
+		return
+	var go := -signf(dx) if near < 450.0 else (signf(dx) if near > 650.0 else 0.0)
+	cmd["move"] = Vector2(go, 0.0)
+	_attack_seq -= 1 if cmd["attack"] else 0
+
+
 func _gather_and_send_input(delta: float) -> void:
 	var move := Vector2.ZERO
 	var block := false
@@ -944,6 +969,9 @@ func _gather_and_send_input(delta: float) -> void:
 			_attack_seq += 1
 		if cmd["dodge"]:
 			_dodge_seq += 1
+		if OS.get_environment("BOT_LONTANO") != "":   # test: he only keeps away from the monsters (450-650 off)
+			_keep_away(cmd)
+			move = cmd["move"]
 	else:
 		move = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		block = Input.is_action_pressed("block")
@@ -1011,7 +1039,8 @@ static func _fields(arr: Array) -> Dictionary:
 		"finish": int(arr[16]) if arr.size() > 16 else 0,
 		"exec_back": float(arr[17]) if arr.size() > 17 else 0.0,
 		"thrown": arr.size() > 18 and int(arr[18]) != 0,
-		"slow": float(arr[19]) if arr.size() > 19 else 1.0}
+		"slow": float(arr[19]) if arr.size() > 19 else 1.0,
+		"pool": arr.size() > 20 and int(arr[20]) != 0}
 
 
 func _on_snapshot(data: Array) -> void:
@@ -1418,6 +1447,11 @@ func _sound_for(type: String, by, target, heavy: bool) -> void:
 		"bled_out":
 			if target is SpriteKnightView:
 				target.sound("morte")
+		"pool_rise":   # the slime up out of its puddle
+			if by is SpriteKnightView:
+				by.rise_from_pool()
+				if by.has_sound("verso"):
+					by.sound("verso")
 
 
 ## A struck fighter spills: a knight blood, a monster what it is made of (Monsters.GORE).
@@ -1447,6 +1481,10 @@ func _on_event(e: Dictionary) -> void:
 	var atk: String = e.get("attack", "")
 	var heavy := atk == "pesante"
 	_sound_for(type, _views.get(int(e.get("attacker", 0))), target, heavy)
+	if type == "mud_land" and e.get("sink", false):   # the slime down into its mud where it stood
+		var by = _views.get(int(e.get("attacker", 0)))
+		if by is SpriteKnightView and by.has_sound("a_terra"):
+			by.sound("a_terra")
 	if _mud != null:
 		_mud.on_event(e)
 	if _spirits != null:

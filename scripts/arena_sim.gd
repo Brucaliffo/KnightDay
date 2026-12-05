@@ -104,6 +104,7 @@ func step(delta: float) -> Array:
 			if not f.kind.is_empty():
 				f.drop_attack()
 	_update_facing(list)
+	_pool_scan(list)
 	_start_executions(list, events)
 	_release_roots()   # before the knights' clocks run: a blow on its way keeps him held
 	_haunt_knights(delta, events)
@@ -125,6 +126,7 @@ func step(delta: float) -> Array:
 	_land_executions(events)
 	_rumble_roots(list, events)
 	_step_through(list, events)
+	_pool_through(list, events)
 	_zap_warn(list, events)
 	_aim_knights(list, delta)
 	for a: FighterSim in list:
@@ -319,6 +321,9 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 		return
 	if atk.has("step"):
 		_step_appear(a, events)
+		return
+	if atk.has("pool"):
+		_pool_rise(a, list, events)
 		return
 	if atk.has("zap"):
 		_zap(a, list, events)
@@ -550,7 +555,7 @@ func _slip_knights(list: Array, events: Array) -> void:
 ## thrown): where the nearest knight in front of it stands, shown on the ground there ("mud_aim").
 func _rumble_roots(list: Array, events: Array) -> void:
 	for a: FighterSim in list:
-		if a.state != FighterSim.State.WINDUP or not a.is_ranged() or a.rumbled or a.attack == "passo" \
+		if a.state != FighterSim.State.WINDUP or not a.is_ranged() or a.rumbled or a.attack == "passo" or a.attack == "pozza" \
 				or a.attack == "fulmine":
 			continue
 		if a.attack == "zolla":
@@ -715,6 +720,104 @@ func _step_appear(a: FighterSim, events: Array) -> void:
 		a.facing = 1 if t.x > a.x else -1
 	e["dir"] = a.facing
 	a.begin_blow("fendente")
+	events.append(e)
+
+
+## The slime's puddles near a knight (FighterSim "pozza"): the one it would rise from now, for every
+## slime, so it knows whether it can go through the mud (pool_ready) instead of throwing a clod.
+func _pool_scan(list: Array) -> void:
+	for a: FighterSim in list:
+		if str(a.ranged_alt.get("kind", "")) != "pozza":
+			continue
+		a.pool_ready = false
+		if a.state == FighterSim.State.WINDUP and a.attack == "pozza":
+			continue
+		var t := _nearest_knight(a, list)
+		a.pool_ready = t != null and not is_nan(pool_near(a, t).x)
+
+
+func _nearest_knight(a: FighterSim, list: Array) -> FighterSim:
+	var t: FighterSim = null
+	for b: FighterSim in list:
+		if b.kind.is_empty() and b.can_be_hit() and (t == null or absf(b.x - a.x) < absf(t.x - a.x)):
+			t = b
+	return t
+
+
+## The puddle the slime would rise from to reach knight t: the nearest to him, within POOL_NEAR of
+## him and at least POOL_GAIN nearer him than the slime is (else it just walks). NAN: none.
+func pool_near(a: FighterSim, t: FighterSim) -> Vector2:
+	var best := Vector2(NAN, NAN)
+	var best_d := INF
+	for p: Dictionary in puddles:
+		var at := Vector2(float(p["x"]), float(p["z"]))
+		var d := absf(at.x - t.x)
+		if d <= FighterSim.POOL_NEAR and d < best_d and absf(a.x - t.x) - d >= FighterSim.POOL_GAIN:
+			best = at
+			best_d = d
+	return best
+
+
+## Where in puddle p the slime comes up: at its edge on the side of the knight at x.
+static func pool_edge(p: Vector2, x: float) -> Vector2:
+	return Vector2(p.x + clampf(x - p.x, -FighterSim.MUD_RX, FighterSim.MUD_RX), p.y)
+
+
+## The slime sinks (FighterSim "pozza"): it leaves a puddle where it stands; once it is gone it picks
+## the puddle near the knight and that one bubbles ("pool_warn") until it rises out of it.
+func _pool_through(list: Array, events: Array) -> void:
+	for a: FighterSim in list:
+		if a.state != FighterSim.State.WINDUP or a.attack != "pozza":
+			continue
+		if not a.rumbled:
+			a.rumbled = true
+			puddles.append({"x": a.x, "z": a.z, "until": time + FighterSim.MUD_LIFE})
+			events.append({"type": "mud_land", "attacker": a.id, "x": a.x, "z": a.z, "life": FighterSim.MUD_LIFE, "sink": true})
+		if a.pool_picked or a.state_t < FighterSim.POOL_SINK:
+			continue
+		a.pool_picked = true
+		var t := _nearest_knight(a, list)
+		a.pool_at = pool_near(a, t) if t != null else Vector2(NAN, NAN)
+		if is_nan(a.pool_at.x):
+			a.pool_at = Vector2(a.x, a.z)   # nobody near a puddle now: up again where it went down
+		a.pool_rise_at = pool_edge(a.pool_at, t.x) if t != null else a.pool_at
+		events.append({"type": "pool_warn", "attacker": a.id, "target": t.id, "x": a.pool_at.x, "z": a.pool_at.y,
+			"from_x": a.x, "from_z": a.z, "dir": a.facing, "attack": "pozza",
+			"flight": float(a.attack_data()["windup"]) - a.state_t})
+
+
+## Out of the mud: on the puddle, facing the nearest knight, drawing its blow at once ("pool_rise");
+## whoever stands in that puddle, not dodging, slips; the puddle is gone.
+func _pool_rise(a: FighterSim, list: Array, events: Array) -> void:
+	if is_nan(a.pool_at.x):
+		a.begin_blow("fendente")
+		return
+	var e := {"type": "pool_rise", "attacker": a.id, "from_x": a.x, "from_z": a.z, "x": a.pool_rise_at.x, "z": a.pool_rise_at.y,
+		"pool_x": a.pool_at.x, "pool_z": a.pool_at.y, "attack": "pozza"}
+	for p: Dictionary in puddles.duplicate():
+		if is_equal_approx(float(p["x"]), a.pool_at.x) and is_equal_approx(float(p["z"]), a.pool_at.y):
+			puddles.erase(p)
+	a.x = clampf(a.pool_rise_at.x, bounds.position.x + a.body, bounds.end.x - a.body)
+	a.z = a.pool_rise_at.y
+	var t := _nearest_knight(a, list)
+	if t != null and absf(t.x - a.x) > 1.0:
+		a.facing = 1 if t.x > a.x else -1
+	e["dir"] = a.facing
+	e["target"] = t.id if t != null else -1
+	for b: FighterSim in list:
+		if not b.kind.is_empty() or not b.can_be_hit() or not in_splash(a.pool_at.x, a.pool_at.y, b.x, b.z):
+			continue
+		if b.state == FighterSim.State.DODGE and b.state_t < FighterSim.DODGE_IFRAMES:
+			continue
+		if b.state == FighterSim.State.SLIPPED or b.state == FighterSim.State.ROOTED or b.state == FighterSim.State.HAUNTED \
+				or b.state == FighterSim.State.PETRIFIED or b.state == FighterSim.State.EXECUTING:
+			continue
+		b.enter(FighterSim.State.SLIPPED)
+		b.knock_v = 0.0
+		events.append({"type": "slipped", "target": b.id, "x": b.x, "z": b.z, "dir": b.facing})
+	a.begin_blow("fendente")
+	# Gathering itself up out of the mud first, coming up with its blow already half drawn.
+	a.state_t = -FighterSim.POOL_RISE + float(a.attack_data()["windup"]) * FighterSim.POOL_STRIKE
 	events.append(e)
 
 

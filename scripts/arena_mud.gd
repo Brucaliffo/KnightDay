@@ -27,12 +27,15 @@ const POOL_GRID := Vector2i(6, 3)        # the picture drawn in this many pieces
 const POOL_MID := 0.6     # the mud's middle is this far down its picture (bones and helmets stick up above it)
 const SPLASH := 0.18      # the puddle spreads out this long when it lands
 const DRY := 2.5          # ...and fades this long before it is gone
+const SINK_SPREAD := 0.8  # the puddle the slime leaves as it melts down spreads out this slowly
+const DRAIN := 0.35       # the puddle it rises from is gone this fast (it takes its mud back)
 
 var _time := 0.0
 var _aims: Array = []      # {x, z, t, life}
 var _clods: Array = []     # {x0, z0, x, z, t, flight, spin}
 var _puddles: Array = []   # {x, z, t, life, seed}
 var _drops: Array = []     # flying spatter: {p, v, t, life, r}
+var _boils: Array = []     # the puddle the slime will rise from, bubbling ("pool_warn"): {x, z, t, life}
 var _air: Node2D
 var _lumps: Array[Texture2D] = []
 var _pools: Array[Texture2D] = []   # painted puddles, with what is left of its past victims sunk in them
@@ -92,9 +95,22 @@ func on_event(e: Dictionary) -> void:
 		"mud_land":
 			var x := float(e["x"])
 			var z := float(e["z"])
-			_puddles.append({"x": x, "z": z, "t": 0.0, "life": float(e.get("life", FighterSim.MUD_LIFE)), "seed": randi()})
+			var sink := bool(e.get("sink", false))   # the slime melting down where it stands: no splash
+			_puddles.append({"x": x, "z": z, "t": 0.0, "life": float(e.get("life", FighterSim.MUD_LIFE)), "seed": randi(),
+				"spread": SINK_SPREAD if sink else SPLASH})
 			_aims = _aims.filter(func(a: Dictionary) -> bool: return Vector2(a["x"], a["z"]).distance_to(Vector2(x, z)) > 4.0)
-			_splatter(Vector2(x, ArenaSim.floor_y(z)), 22, 1.0)
+			if not sink:
+				_splatter(Vector2(x, ArenaSim.floor_y(z)), 22, 1.0)
+		"pool_warn":
+			_boils.append({"x": float(e["x"]), "z": float(e["z"]), "t": 0.0, "life": float(e.get("flight", 0.6))})
+		"pool_rise":
+			var px := float(e.get("pool_x", e["x"]))
+			var pz := float(e.get("pool_z", e["z"]))
+			for p: Dictionary in _puddles:
+				if absf(float(p["x"]) - px) < 4.0 and absf(float(p["z"]) - pz) < 4.0 and not p.has("drain"):
+					p["drain"] = float(p["t"])
+			_boils = _boils.filter(func(b: Dictionary) -> bool: return absf(float(b["x"]) - px) > 4.0 or absf(float(b["z"]) - pz) > 4.0)
+			_splatter(Vector2(float(e["x"]), ArenaSim.floor_y(float(e["z"])) - 20.0), 34, 1.3)
 		"mudded", "slipped":
 			var ground := ArenaSim.floor_y(float(e["z"]))
 			_splatter(Vector2(float(e["x"]), ground - 10.0), 12 if e["type"] == "slipped" else 18, 0.7)
@@ -102,6 +118,7 @@ func on_event(e: Dictionary) -> void:
 			_aims.clear()
 			_clods.clear()
 			_puddles.clear()
+			_boils.clear()
 
 
 func _process(delta: float) -> void:
@@ -114,7 +131,15 @@ func _process(delta: float) -> void:
 	_clods = _clods.filter(func(c: Dictionary) -> bool: return float(c["t"]) < float(c["flight"]))
 	for p: Dictionary in _puddles:
 		p["t"] = float(p["t"]) + delta
-	_puddles = _puddles.filter(func(p: Dictionary) -> bool: return float(p["t"]) < float(p["life"]))
+	_puddles = _puddles.filter(func(p: Dictionary) -> bool: return float(p["t"]) < float(p["life"]) \
+		and (not p.has("drain") or float(p["t"]) - float(p["drain"]) < DRAIN))
+	for b: Dictionary in _boils:
+		b["t"] = float(b["t"]) + delta
+		if randf() < delta * 18.0:   # gobs of mud jumping out of it
+			var s := _spot(float(b["x"]), float(b["z"]))
+			var at: Vector2 = (s[0] as Vector2) + Vector2(randf_range(-0.7, 0.7) * float(s[1]), randf_range(-0.5, 0.5) * float(s[2]))
+			_splatter(at, 2, 0.45)
+	_boils = _boils.filter(func(b: Dictionary) -> bool: return float(b["t"]) < float(b["life"]) + 0.2)
 	for d: Dictionary in _drops:
 		d["t"] = float(d["t"]) + delta
 		d["v"] = (d["v"] as Vector2) + Vector2(0.0, 900.0 * delta)
@@ -144,6 +169,8 @@ func _draw() -> void:
 		_draw_aim(a)
 	for p: Dictionary in _puddles:
 		_draw_puddle(p)
+	for b: Dictionary in _boils:
+		_draw_boil(b)
 
 
 ## Where it will land: a dark wet stain spreading on the ground, its edge drawn, until it lands.
@@ -161,8 +188,12 @@ func _draw_aim(a: Dictionary) -> void:
 func _draw_puddle(p: Dictionary) -> void:
 	var s := _spot(float(p["x"]), float(p["z"]))
 	var t := float(p["t"])
-	var grow := 0.35 + 0.65 * smoothstep(0.0, SPLASH, t)
+	var grow := 0.35 + 0.65 * smoothstep(0.0, float(p.get("spread", SPLASH)), t)
 	var fade := clampf((float(p["life"]) - t) / DRY, 0.0, 1.0)
+	if p.has("drain"):   # the slime rose out of it: its mud goes with it
+		var u := clampf((t - float(p["drain"])) / DRAIN, 0.0, 1.0)
+		fade *= 1.0 - u
+		grow *= 1.0 - 0.4 * u
 	var c: Vector2 = s[0]
 	var rx: float = float(s[1]) * grow * (0.85 + 0.15 * fade)
 	var ry: float = float(s[2]) * grow * (0.85 + 0.15 * fade)
@@ -263,6 +294,32 @@ static func _mean_colour(img: Image) -> Color:
 	if n < 1.0:
 		return Color(0.4, 0.27, 0.22)
 	return Color(maxf(sum.r / n, 0.05), maxf(sum.g / n, 0.05), maxf(sum.b / n, 0.05))
+
+
+## The puddle the slime is coming up from: the mud heaves, bubbles swell and pop all over it faster and
+## faster, rings of it spread from the middle, the rim darkens and pulses: the cue to get out of it.
+func _draw_boil(b: Dictionary) -> void:
+	var s := _spot(float(b["x"]), float(b["z"]))
+	var c: Vector2 = s[0]
+	var rx: float = s[1]
+	var ry: float = s[2]
+	var t := float(b["t"])
+	var u := clampf(t / maxf(float(b["life"]), 0.05), 0.0, 1.0)
+	var on := clampf(t / 0.15, 0.0, 1.0) * (1.0 - clampf((t - float(b["life"])) / 0.2, 0.0, 1.0))
+	var pulse := 0.5 + 0.5 * sin(_time * (10.0 + 14.0 * u))
+	_ring(c, rx * 1.05, ry * 1.05, Color(DARK, (0.35 + 0.4 * pulse) * on), 3.0)
+	for i in 3:   # rings of mud spreading out from the middle
+		var k := fmod(t * (1.2 + 1.5 * u) + i / 3.0, 1.0)
+		_ring(c, rx * 0.9 * k, ry * 0.9 * k, Color(WET, (1.0 - k) * 0.35 * on), 1.5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(b["x"] * 13.0 + b["z"] * 7.0)
+	for i in 6 + int(10.0 * u):
+		var phase := fmod(_time * rng.randf_range(1.2, 2.4) * (1.0 + 1.5 * u) + rng.randf(), 1.0)
+		var at := c + Vector2(rng.randf_range(-0.75, 0.75) * rx, rng.randf_range(-0.6, 0.6) * ry)
+		var r := (2.5 + phase * (5.0 + 5.0 * u)) * ArenaSim.depth_scale(float(b["z"]))
+		draw_circle(at, r, Color(LIGHT, 0.85 * on * (1.0 - phase * 0.4)))
+		draw_circle(at + Vector2(0.0, r * 0.25), r * 0.7, Color(MUD, 0.7 * on))
+		draw_arc(at, r, PI * 1.05, PI * 1.75, 8, Color(WET, (1.0 - phase) * 0.8 * on), 1.6, true)
 
 
 func _draw_air() -> void:
