@@ -18,6 +18,13 @@ const ARC := 150.0        # ...and rises this much more at the top of its flight
 const GOBS := 18          # lumps in one throw
 const LUMP_TINT := Color(0.72, 0.6, 0.55)   # its lumps darker than its lit body: wet mud in the shade
 const LUMPS := "res://assets/characters/monsters/melmoide/grumi/%d.png"   # tools/melmoide_grumi.py
+const POOLS := "res://assets/characters/monsters/melmoide/chiazze/%d.png"   # tools/art_manifest.json "chiazze_melma"
+const POOL_TINT := Color(0.66, 0.6, 0.64)   # with no painted floor to read: as in the swamp
+const POOL_DARK := 0.8       # wet mud: this much darker than the floor it lies on
+const POOL_HUE := 0.5        # ...and taking this much of the floor's colour (the rest, the mud's own)
+const POOL_LIGHT := Vector2(0.25, 1.2)   # how far the floor's light can darken or brighten the picture
+const POOL_GRID := Vector2i(6, 3)        # the picture drawn in this many pieces, each corner lit by the floor under it
+const POOL_MID := 0.6     # the mud's middle is this far down its picture (bones and helmets stick up above it)
 const SPLASH := 0.18      # the puddle spreads out this long when it lands
 const DRY := 2.5          # ...and fades this long before it is gone
 
@@ -28,6 +35,9 @@ var _puddles: Array = []   # {x, z, t, life, seed}
 var _drops: Array = []     # flying spatter: {p, v, t, life, r}
 var _air: Node2D
 var _lumps: Array[Texture2D] = []
+var _pools: Array[Texture2D] = []   # painted puddles, with what is left of its past victims sunk in them
+var _ground: Callable           # (x, y) -> the painted floor's colour there (ArenaView.ground_paint)
+var _mud_mean := Color(0.4, 0.27, 0.22)   # the pictures' mean colour, where they are not clear
 
 
 func _ready() -> void:
@@ -37,11 +47,39 @@ func _ready() -> void:
 		var img := ResFile.image(LUMPS % i)
 		if img != null:
 			_lumps.append(ImageTexture.create_from_image(img))
+	for i in 8:
+		if not ResFile.exists(POOLS % i):
+			break
+		var img := ResFile.image(POOLS % i)
+		if img != null:
+			_pools.append(ImageTexture.create_from_image(img))
+	if not _pools.is_empty():
+		_mud_mean = _mean_colour(ResFile.image(POOLS % 0))
 	_air = Node2D.new()
 	_air.name = "MudAir"
 	_air.z_index = 30
 	add_child(_air)
 	_air.draw.connect(_draw_air)
+
+
+## The arena's painting, so the puddles take the light that falls on the floor where they lie: brighter
+## in a lit patch or by a painted fire, darker in the shadows, coloured like the light there.
+func set_light(ground: Callable, _light: Dictionary) -> void:
+	_ground = ground
+
+
+## What the puddle's picture is multiplied by at p, so its mud comes out a little darker than the
+## painted floor there and of its colour: lit where the floor is lit, in shadow where it is dark.
+func _light_at(p: Vector2) -> Color:
+	if not _ground.is_valid():
+		return POOL_TINT
+	var sum := Color(0, 0, 0)
+	for o: Vector2 in [Vector2.ZERO, Vector2(-12, 0), Vector2(12, 0), Vector2(0, -6), Vector2(0, 6)]:
+		sum += _ground.call(p.x + o.x, p.y + o.y)
+	var k := Color(sum.r / 5.0 / _mud_mean.r, sum.g / 5.0 / _mud_mean.g, sum.b / 5.0 / _mud_mean.b) * POOL_DARK
+	var l := (sum.r + sum.g + sum.b) / ((_mud_mean.r + _mud_mean.g + _mud_mean.b) * 5.0) * POOL_DARK
+	k = Color(l, l, l).lerp(k, POOL_HUE)
+	return Color(clampf(k.r, POOL_LIGHT.x, POOL_LIGHT.y), clampf(k.g, POOL_LIGHT.x, POOL_LIGHT.y), clampf(k.b, POOL_LIGHT.x, POOL_LIGHT.y))
 
 
 func on_event(e: Dictionary) -> void:
@@ -130,6 +168,9 @@ func _draw_puddle(p: Dictionary) -> void:
 	var ry: float = float(s[2]) * grow * (0.85 + 0.15 * fade)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(p["seed"])
+	if not _pools.is_empty():
+		_draw_pool(p, c, rx, ry, fade, rng)
+		return
 	# Its edge goes in and out smoothly (a few waves round it, its own for each puddle).
 	var waves := []
 	for i in 3:
@@ -166,6 +207,62 @@ func _draw_puddle(p: Dictionary) -> void:
 		var r := 2.0 + phase * 4.5
 		draw_circle(at, r, Color(DARK, 0.35 * fade * (1.0 - phase)))
 		draw_arc(at, r, PI * 1.1, PI * 1.6, 6, Color(WET, (1.0 - phase) * 0.45 * fade), 1.2, true)
+
+
+## The painted puddle: as wide as the splash (and its wet rim), each puddle one of the pictures, either
+## way round, lit by the floor under it (set_light); a few bubbles swelling and popping in it.
+func _draw_pool(p: Dictionary, c: Vector2, rx: float, ry: float, fade: float, rng: RandomNumberGenerator) -> void:
+	var tex := _pools[int(p["seed"]) % _pools.size()]
+	var size := tex.get_size()
+	var w := rx * 2.5
+	var h := w * size.y / size.x
+	var flip := rng.randf() < 0.5
+	var top := c.y - h * POOL_MID
+	if not p.has("lit"):   # the light on each corner of its pieces, read once, as big as it will be
+		var spot := _spot(float(p["x"]), float(p["z"]))
+		var w0 := float(spot[1]) * 2.5
+		var h0 := w0 * size.y / size.x
+		var lit := []
+		for j in POOL_GRID.y + 1:
+			for i in POOL_GRID.x + 1:
+				var at := Vector2(c.x - w0 * 0.5 + w0 * i / POOL_GRID.x, c.y - h0 * POOL_MID + h0 * j / POOL_GRID.y)
+				at.y = clampf(at.y, c.y - float(spot[2]), c.y + float(spot[2]))   # what sticks up is lit as the floor it stands on
+				lit.append(_light_at(at))
+		p["lit"] = lit
+	var lit: Array = p["lit"]
+	for j in POOL_GRID.y:
+		for i in POOL_GRID.x:
+			var pts := PackedVector2Array()
+			var uvs := PackedVector2Array()
+			var cols := PackedColorArray()
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var gi := i + corner.x
+				var gj := j + corner.y
+				var u := float(gi) / POOL_GRID.x
+				pts.append(Vector2(c.x - w * 0.5 + w * u, top + h * gj / POOL_GRID.y))
+				uvs.append(Vector2(1.0 - u if flip else u, float(gj) / POOL_GRID.y))
+				var l: Color = lit[gj * (POOL_GRID.x + 1) + gi]
+				cols.append(Color(l, fade))
+			draw_polygon(pts, cols, uvs, tex)
+	for i in 3:
+		var phase := fmod(_time * rng.randf_range(0.3, 0.5) + rng.randf(), 1.0)
+		var at := c + Vector2(rng.randf_range(-0.5, 0.5) * rx, rng.randf_range(-0.2, 0.35) * ry)
+		var r := 1.5 + phase * 3.5
+		draw_circle(at, r, Color(DARK, 0.3 * fade * (1.0 - phase)))
+		draw_arc(at, r, PI * 1.1, PI * 1.6, 6, Color(WET, (1.0 - phase) * 0.35 * fade), 1.0, true)
+
+
+static func _mean_colour(img: Image) -> Color:
+	var sum := Color(0, 0, 0)
+	var n := 0.0
+	for y in range(0, img.get_height(), 4):
+		for x in range(0, img.get_width(), 4):
+			var c := img.get_pixel(x, y)
+			sum += Color(c.r, c.g, c.b) * c.a
+			n += c.a
+	if n < 1.0:
+		return Color(0.4, 0.27, 0.22)
+	return Color(maxf(sum.r / n, 0.05), maxf(sum.g / n, 0.05), maxf(sum.b / n, 0.05))
 
 
 func _draw_air() -> void:

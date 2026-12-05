@@ -246,6 +246,23 @@ img("icone_scudi", "icone", "Foglio C: spada e scudi", GEAR_PROMPT, "1536x1024",
     {"kind": "sheet", "cols": 3, "rows": 1, "names": ["spada", "scudo", "scudo_ferro"], "to": "assets/ui/negozio/{name}.png", "max": 256},
     ref="art_src/ui/icone_armi.png")
 
+# The puddles the slime's thrown mud leaves on the arena floor (scripts/arena_mud.gd), painted instead of drawn.
+MUD_PROMPT = ("Game effect sprite sheet, 2x2 grid, each puddle centered in its cell with wide margin, dark medieval fantasy, "
+    "painted loosely like an oil painting with visible brush strokes, not a glossy 3D render, muted earthy colors, moody lighting, "
+    "the same dark brown mud as the creature in the reference image. Each cell: one splat of thick matte swamp mud lying flat on "
+    "the ground, seen from a low oblique angle so it looks like a wide flat oval (about three times wider than tall), irregular "
+    "splashed edge with a few small drops around it, only a few soft wet highlights, darker at the rim. Half sunk in the mud, "
+    "remains of the creature's past victims, two or three per puddle and different in each: old yellowed bones, a rib cage, "
+    "a skull, a skeletal hand reaching out, a rusted dented knight's helmet, a broken sword hilt, a strand of dark muddy olive-brown "
+    "swamp weed. Four different shapes. Flat solid pure bright green background (#00FF00) in every cell exactly like the reference "
+    "image's background, no dark background, no glow, no vignette, no ground, no shadow on the background, no green in the mud, "
+    "no creature, no text.")
+w("### [ ] Chiazze di melma del melmoide (`chiazze_melma`)\n")
+w("```text\n" + MUD_PROMPT + "\n```\n")
+img("chiazze_melma", "mostri", "Chiazze di melma del melmoide", MUD_PROMPT, "1536x1024", "art_src/mostri/melmoide/chiazze.png",
+    {"kind": "sheet", "cols": 2, "rows": 2, "names": ["0", "1", "2", "3"],
+     "to": "assets/characters/monsters/melmoide/chiazze/{name}.png", "max": 512, "despill": True}, ref="art_src/mostri/melmoide/inizio_16x9.png")
+
 w('<a id="mappa-extra"></a>\n## Mappa: avamposti e cavallo\n')
 w("Come i segnalini della mappa: vista dall'alto a 3/4, oggetto singolo su verde, 1:1. Consegna in `art_src/map/`.\n")
 MARK = ("Dark medieval fantasy, hand-painted digital painting, muted desaturated colors, moody lighting, painterly brush strokes. "

@@ -157,6 +157,7 @@ func _build_visuals(location: String) -> void:
 	_mud.name = "Mud"
 	_field.add_child(_mud)
 	_field.move_child(_mud, _floor.get_index() + 1)
+	_mud.set_light(arena.ground_paint, arena.light)
 	_spirits = ArenaSpirits.new()   # the fallen knight's spectres round a knight: behind him and in front
 	_spirits.name = "Spirits"
 	_field.add_child(_spirits)

@@ -249,7 +249,10 @@ def place(e: dict) -> list:
             to = p["to"].format(name=name)
             os.makedirs(os.path.dirname(to), exist_ok=True)
             pad = 10**6 if p.get("whole_cell") else 4   # whole cell: every frame at the same scale and place
-            _fit(_key_crop(rgb.crop(box), pad), p.get("max", 256)).save(to)
+            cut = _key_crop(rgb.crop(box), pad)
+            if p.get("despill"):
+                cut = _despill(cut)
+            _fit(cut, p.get("max", 256)).save(to)
             written.append(to)
     return written
 

@@ -12,6 +12,7 @@ and nothing is painted twice. To go back: copy the originals over the assets.
     python3 -P tools/dipingi.py villaggi        # the squares (paintings, pieces, clips)
     python3 -P tools/dipingi.py mercanti        # the shops and the dice tables
     python3 -P tools/dipingi.py ui
+    python3 -P tools/dipingi.py effetti         # the slime's mud puddles
     python3 -P tools/dipingi.py menu            # the title screen (its 4K clip takes a while)
     python3 -P tools/dipingi.py --no-clips villaggi   # skip the clips (slow: every frame is painted)
 
@@ -182,6 +183,13 @@ def mercanti():
         paint_file(p, sum(map(ord, os.path.basename(p))), False)
 
 
+def effetti():
+    """The slime's mud puddles on the arena floor (tools/art_manifest.json "chiazze_melma"): painted at
+    the arena's scale, as the floor they lie on."""
+    for p in sorted(glob.glob("assets/characters/monsters/melmoide/chiazze/*.png")):
+        paint_file(p, sum(map(ord, p)), False)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("groups", nargs="*", default=["villaggi", "mercanti", "ui", "menu"])
@@ -196,6 +204,8 @@ def main():
             ui()
         elif g == "menu":
             menu(not a.no_clips)
+        elif g == "effetti":
+            effetti()
         else:
             sys.exit(f"unknown group: {g}")
 
