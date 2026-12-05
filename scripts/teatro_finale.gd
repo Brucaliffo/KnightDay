@@ -94,6 +94,13 @@ var _skip := false     # Esc: on to the next part (see the top)
 var lang := ""         # subtitles: "it" or "en"; "" = the game's language
 ## Who chooses: -1 anyone (keyboard, mouse, any pad); a joypad device id: only that pad (the winner).
 var chooser_pad := -1
+## Watching another knight's finale (multiplayer): the world node, whose finale_sel / finale_held /
+## finale_seal say where the winner is in the choice; this screen only follows it. null: I choose.
+var watch: Node = null
+var chooser_name := ""
+## The chooser's screen, for the others: where he is and how long he has held; then the Seal.
+signal picking(sel: int, held: float)
+signal picked(seal: String)
 ## The Seal chosen ("eternita", "vita", "memoria", "dominio"), once chosen.
 var chosen := ""
 var _voice: AudioStreamPlayer            # the line speaking now
@@ -106,7 +113,41 @@ var _shot: Control
 var _tint: ShaderMaterial
 
 
+## Test (TEATRO=finale with FINALE_GUARDA=<png>): straight to the choice, watching a pretend winner
+## ("Ser Prova") step to the second Seal, hold, let go, then choose it; the screen saved at 3 s.
+class _PretendWinner extends Node:
+	var finale_sel := 0
+	var finale_held := 0.0
+	var finale_seal := ""
+	var _t := 0.0
+	func _process(dt: float) -> void:
+		_t += dt
+		finale_sel = 1 if _t > 1.0 else 0
+		finale_held = clampf(_t - 1.5, 0.0, 0.9) if _t < 4.0 else 0.0
+		if _t > 5.0:
+			finale_seal = "vita"
+	func finale_live() -> bool:
+		return true
+
+
 func _run() -> void:
+	var shot := OS.get_environment("FINALE_GUARDA")
+	if shot != "":
+		watch = _PretendWinner.new()
+		add_child(watch)
+		chooser_name = "Ser Prova"
+		_tint = ShaderMaterial.new()
+		_tint.shader = Shader.new()
+		_tint.shader.code = TINT_SHADER
+		set_post("fade", 0.0)
+		_skip = true
+		await _altar()
+		_skip = false
+		get_tree().create_timer(3.0).timeout.connect(func() -> void:
+			get_viewport().get_texture().get_image().save_png(shot))
+		chosen = await _choose()
+		print("[finale] watched choice: ", chosen)
+		return
 	# The subtitles over the films too (they sit above the post layer, the films above that).
 	(_text.get_parent() as CanvasLayer).layer = 22
 	set_post("fade", 1.0)
@@ -340,6 +381,8 @@ func _choose() -> String:
 		glows.append(glow)
 	var hint := Label.new()
 	hint.text = Testi.HOLD_EN if en else Testi.HOLD_IT
+	if watch != null:
+		hint.text = (Testi.WATCH_EN if en else Testi.WATCH_IT) % chooser_name
 	hint.size = Vector2(SIZE.x, 40)
 	hint.position = Vector2(0, 560)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -370,18 +413,35 @@ func _choose() -> String:
 			sel = wrapi(sel + _nav, 0, SEALS.size())
 			_nav = 0
 			held = 0.0
-		var m := get_viewport().get_mouse_position()
-		var over := -1
-		for i in cells.size():
-			if Rect2(cells[i].position, cells[i].size).grow(30.0).has_point(m):
-				over = i
-		if m.distance_to(mouse) > 2.0 and over >= 0 and over != sel:
-			sel = over
-			held = 0.0
-		mouse = m
-		var holding := _confirm_held() or (chooser_pad < 0 and over == sel \
-				and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
-		held = held + dt if holding else maxf(0.0, held - dt * 2.0)
+		var holding := false
+		if watch != null and str(watch.get("finale_seal")) == "" and not watch.call("finale_live"):
+			watch = null   # the game was closed before he chose: this screen chooses its own ending
+			hint.text = Testi.HOLD_EN if en else Testi.HOLD_IT
+		if watch != null:   # the winner chooses: follow him (his Seal chosen: the light rises to it)
+			var seal := str(watch.get("finale_seal"))
+			if seal in SEALS:
+				sel = SEALS.find(seal)
+				holding = true
+				held = maxf(held, minf(float(watch.get("finale_held")), HOLD_TIME * 0.6)) + dt
+			else:
+				sel = clampi(int(watch.get("finale_sel")), 0, SEALS.size() - 1)
+				var to := float(watch.get("finale_held"))
+				holding = to > held
+				held = move_toward(held, to, dt * 3.0)
+		else:
+			var m := get_viewport().get_mouse_position()
+			var over := -1
+			for i in cells.size():
+				if Rect2(cells[i].position, cells[i].size).grow(30.0).has_point(m):
+					over = i
+			if m.distance_to(mouse) > 2.0 and over >= 0 and over != sel:
+				sel = over
+				held = 0.0
+			mouse = m
+			holding = _confirm_held() or (chooser_pad < 0 and over == sel \
+					and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+			held = held + dt if holding else maxf(0.0, held - dt * 2.0)
+			picking.emit(sel, held)
 		t += dt
 		var p := clampf(held / HOLD_TIME, 0.0, 1.0)
 		if sel != was_sel:
@@ -406,6 +466,8 @@ func _choose() -> String:
 			break
 		await get_tree().process_frame
 	_choosing = false
+	if watch == null:
+		picked.emit(SEALS[sel])
 	var fade := rise.create_tween()
 	fade.tween_property(rise, "volume_db", -60.0, 1.2)
 	fade.tween_callback(rise.queue_free)
@@ -726,6 +788,8 @@ func _input(e: InputEvent) -> void:
 
 ## While choosing: one step left or right per press (keys, the pad's cross, a push of its stick).
 func _choice_input(e: InputEvent) -> void:
+	if watch != null:
+		return   # only the winner chooses
 	if e is InputEventJoypadMotion:
 		var jm := e as InputEventJoypadMotion
 		if jm.axis != JOY_AXIS_LEFT_X or (chooser_pad >= 0 and jm.device != chooser_pad):

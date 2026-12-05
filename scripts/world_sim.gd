@@ -249,6 +249,7 @@ const STRENGTH_POWER := 1.25      # damage of the next fight after a strength po
 const VIGOUR_REGEN := 2.0         # stamina regeneration of the next fight after a vigour potion
 const HORSE_SPEED := 1.8
 const HORSE_RADIUS := 90.0        # how close you must be to an abandoned horse to take it
+const GRAVE_RADIUS := 90.0        # how close you must be to a fallen knight's cross to loot it
 const DICE_BETS := [10, 25, 50]
 const CASTLE_SHOP := 100          # shop id of castle i is CASTLE_SHOP + i; outposts are 0..7
 const OUTPOST_NAMES := {
@@ -265,7 +266,7 @@ const MONSTERS := {
 	"monti": ["Orco", "Troll", "Guardiano di pietra"],
 }
 
-enum PState { FREE, FIGHT, LOOT, DEAD, WON }
+enum PState { FREE, FIGHT, LOOT, DEAD, WON, OUT }   # OUT: no lives left (hardcore), out of the game
 ## Names for the knights the computer plays.
 const BOT_NAMES := ["Ser Aldobrando", "Ser Guidoriccio", "Dama Ermengarda", "Ser Lapo", "Ser Bonifazio",
 	"Dama Matilde", "Ser Ugolino", "Ser Tancredi", "Dama Gualdrada", "Ser Rinaldo", "Ser Arnolfo",
@@ -280,6 +281,12 @@ var lairs: Array = []            # lair dicts, index = lair id
 var towns: Array = []            # outposts: [{id, name, pos, zone, merchants, stock, price}]
 var horses: Array = []           # abandoned horses: [{id, pos, ferri}]
 var _next_horse: int = 1
+## Hardcore (difficulty.gd "lives"): every knight has this many lives, 0 = no limit. Fixed when
+## the game is made. A knight who loses his last falls for good (PState.OUT): where he fell a cross
+## stands with everything he had, for anyone to loot.
+var lives_max: int = 0
+var graves: Array = []           # [{id, pos, name, home, inv}] (inv: the fallen knight's, emptied by looting)
+var _next_grave: int = 1
 var winner: int = 0
 var guardian_busy := false        # a knight is fighting the guardian: the door is shut
 var debug_seal := false           # --sigillo (trailer shots): a debug fight's lair or rival holds a Seal
@@ -350,6 +357,7 @@ func save_data() -> Dictionary:
 		l["busy"] = false
 	return {"version": SAVE_VERSION, "time": time, "rng": rng.state, "lairs": ls,
 		"towns": towns.duplicate(true), "horses": horses.duplicate(true), "next_horse": _next_horse,
+		"lives_max": lives_max, "graves": graves.duplicate(true), "next_grave": _next_grave,
 		"next_fight": _next_fight, "lore_salt": lore_salt, "demo_won": demo_won, "winner_home": int(players[winner]["home"]) if players.has(winner) else -1,
 		"weather": weather.duplicate(), "weather_next": weather_next, "weather_last": weather_last,
 		"weather_rng": weather_rng.state, "dragon": dragon.duplicate(), "dragon_next": dragon_next,
@@ -370,6 +378,9 @@ static func from_save(d: Dictionary) -> RefCounted:
 	w.towns = d["towns"]
 	w.horses = d["horses"]
 	w._next_horse = int(d["next_horse"])
+	w.lives_max = int(d.get("lives_max", 0))   # older saves: no limit
+	w.graves = d.get("graves", [])
+	w._next_grave = int(d.get("next_grave", 1))
 	w._next_fight = int(d["next_fight"])
 	w.lore_salt = int(d.get("lore_salt", 0))
 	w.demo_won = bool(d.get("demo_won", false))
@@ -702,7 +713,8 @@ func add_player(id: int, p_name: String, bot := false, want := -1) -> Dictionary
 		"rumours": {}, "rumour_shops": [],
 		"at_shop": -1,
 		"room": -1,   # the shop whose tavern room he took: he wakes up there (-1: at his castle)
-		"loot_from": {}, "loot_until": 0.0}
+		"loot_from": {}, "loot_until": 0.0,
+		"lives": lives_max}   # hardcore: lives left (lives_max 0: no limit, never counted)
 	players[id] = p
 	return p
 
@@ -1256,6 +1268,30 @@ static func fire_resist(inv: Dictionary) -> float:
 		* ring_mult(inv, "fire")
 
 
+## A knight's arena stats: what he wears (gear_stats), the potions he drank (buffs), the blood bond
+## (bond: he stands on his house's land) and the weather that hits him (WEATHERS[zone], or {}).
+## Also what the backpack's board shows (loot_screen.gd).
+static func knight_stats(inv: Dictionary, buffs: Dictionary, bond: bool, w: Dictionary) -> Dictionary:
+	var e := {"max_hp": knight_hp(inv) + (CURE_HP if bool(buffs.get("cura", false)) else 0.0),
+		"power": STRENGTH_POWER if bool(buffs.get("forza", false)) else 1.0,
+		"regen": VIGOUR_REGEN if bool(buffs.get("vigore", false)) else 1.0}
+	e.merge(gear_stats(inv))
+	e["power"] = float(e["power"]) * float(e["weapon_power"]) * ring_mult(inv, "power")
+	e["regen"] = float(e["regen"]) * ring_mult(inv, "regen") \
+		* float(GOODS.get(str(inv.get("armour", "")), {}).get("regen", 1.0))
+	e["fire"] = fire_resist(inv)
+	if bond:
+		e["max_hp"] = float(e["max_hp"]) * BOND_HP
+		e["power"] = float(e["power"]) * BOND_POWER
+		e["bond"] = true
+	if not w.is_empty():
+		e["power"] = float(e["power"]) * float(w.get("power", 1.0))
+		e["regen"] = float(e["regen"]) * float(w.get("regen", 1.0))
+		e["slow"] = float(e["slow"]) * float(w.get("slow", 1.0))
+		e["max_stamina"] = Monsters.KNIGHT_STAMINA * float(w.get("stamina", 1.0))
+	return e
+
+
 ## Arena stats from what a knight wears.
 static func gear_stats(inv: Dictionary) -> Dictionary:
 	var w: Dictionary = WEAPONS.get(str(inv.get("weapon", "spada")), BARE_HANDS)
@@ -1328,11 +1364,15 @@ func step(delta: float) -> Array:
 				if int(p["interact_seq"]) != int(p["_last_interact"]):
 					p["_last_interact"] = p["interact_seq"]
 					var hid := horse_near(p)
+					var gi := grave_near(p)
 					if hid >= 0 and not bool(p["inv"].get("horse", false)):
 						var h: Dictionary = horses.pop_at(hid)
 						p["inv"]["horse"] = true
 						p["inv"]["ferri"] = bool(h["ferri"])
 						events.append({"type": "horse_taken", "player": p["id"]})
+					elif gi >= 0:   # a fallen knight's cross: what he had is there for the taking
+						_begin_loot(p, {"grave": graves[gi]["id"]}, graves[gi]["inv"])
+						events.append({"type": "grave_loot", "player": p["id"], "grave": graves[gi]["id"]})
 					else:
 						var foe := foe_near(p)
 						if not foe.is_empty():
@@ -1816,28 +1856,12 @@ func fight_entries(fid: int) -> Array:
 	var out: Array = []
 	for pid: int in f.get("players", []):
 		var p: Dictionary = players[pid]
-		var buffs: Dictionary = p["buffs"]
 		var e := {"id": pid, "name": p["name"], "color": p["color"],
-			"max_hp": knight_hp(p["inv"]) + (CURE_HP if bool(buffs.get("cura", false)) else 0.0),
-			"power": STRENGTH_POWER if bool(buffs["forza"]) else 1.0,
-			"regen": VIGOUR_REGEN if bool(buffs["vigore"]) else 1.0,
 			"potions": 0, "bot": bool(p.get("bot", false))}   # no drinking in the arena: potions are drunk before
-		e.merge(gear_stats(p["inv"]))
-		e["power"] = float(e["power"]) * float(e["weapon_power"])
-		e["power"] = float(e["power"]) * ring_mult(p["inv"], "power")
-		e["regen"] = float(e["regen"]) * ring_mult(p["inv"], "regen") \
-			* float(GOODS.get(str(p["inv"].get("armour", "")), {}).get("regen", 1.0))
-		e["fire"] = fire_resist(p["inv"])
-		if on_home_land(p):   # the blood bond, fixed when the fight starts
-			e["max_hp"] = float(e["max_hp"]) * BOND_HP
-			e["power"] = float(e["power"]) * BOND_POWER
-			e["bond"] = true
-		var w := weather_hits(p) if not f.get("kind", "") in ["guardian", "drago"] else {}   # fixed when the fight starts (not at the Observatory)
+		# The blood bond and the weather are fixed when the fight starts (no weather at the Observatory).
+		var w := weather_hits(p) if not f.get("kind", "") in ["guardian", "drago"] else {}
+		e.merge(knight_stats(p["inv"], p["buffs"], on_home_land(p), w))
 		if not w.is_empty():
-			e["power"] = float(e["power"]) * float(w.get("power", 1.0))
-			e["regen"] = float(e["regen"]) * float(w.get("regen", 1.0))
-			e["slow"] = float(e["slow"]) * float(w.get("slow", 1.0))
-			e["max_stamina"] = Monsters.KNIGHT_STAMINA * float(w.get("stamina", 1.0))
 			e["weather"] = weather_zone()
 		out.append(e)
 	if f.get("kind", "") == "guardian":
@@ -1913,7 +1937,7 @@ func end_fight(fid: int, winner_id: int, potions_left: Dictionary = {}, level: D
 			p["fight"] = 0
 			events.append({"type": "victory", "player": winner, "name": p["name"]})
 		else:   # wakes as after any defeat, Seals and gold kept
-			_kill(p, not bool(p.get("bot", false)) and bool(level.get("horse", false)))
+			_defeat(events, p, not bool(p.get("bot", false)) and bool(level.get("horse", false)))
 			events.append({"type": "guardian_lost", "player": pid})
 		return events
 	if f["kind"] == "drago":
@@ -1931,7 +1955,7 @@ func end_fight(fid: int, winner_id: int, potions_left: Dictionary = {}, level: D
 		else:
 			dragon_next = time + dragon_rng.randf_range(DRAGON_GAP.x, DRAGON_GAP.y)
 			var took := _dragon_takes(p)
-			_kill(p, not bool(p.get("bot", false)) and bool(level.get("horse", false)))
+			_defeat(events, p, not bool(p.get("bot", false)) and bool(level.get("horse", false)))
 			events.append({"type": "dragon_won", "player": pid, "gold": took[0], "item": took[1]})
 		return events
 	if f["kind"] == "lair":
@@ -1952,21 +1976,73 @@ func end_fight(fid: int, winner_id: int, potions_left: Dictionary = {}, level: D
 			var lost := int(ceil(int(p["inv"]["gold"]) * take))
 			p["inv"]["gold"] = int(p["inv"]["gold"]) - lost
 			l["loot"]["gold"] = int(l["loot"]["gold"]) + lost
-			_kill(p, human and bool(level.get("horse", false)))
+			_defeat(events, p, human and bool(level.get("horse", false)))
 			events.append({"type": "lair_lost", "player": pid, "lair": l["id"], "gold": lost})
 	else:
+		# The loser first: if he falls for good, the winner loots his cross (it holds all he had).
+		var grave := -1
 		for pid: int in f["players"]:
 			var p: Dictionary = players.get(pid, {})
-			if p.is_empty():
-				continue
-			if pid == winner_id:
-				var loser_id: int = (f["players"] as Array).filter(func(x: int) -> bool: return x != pid)[0]
-				var loser: Dictionary = players.get(loser_id, {})
-				_begin_loot(p, {"player": loser_id}, loser["inv"] if not loser.is_empty() else {})
-			else:
-				_kill(p, not bool(p.get("bot", false)) and bool(level.get("horse", false)))
+			if not p.is_empty() and pid != winner_id:
+				grave = _defeat(events, p, not bool(p.get("bot", false)) and bool(level.get("horse", false)))
+		if players.has(winner_id):
+			var loser_id: int = (f["players"] as Array).filter(func(x: int) -> bool: return x != winner_id)[0]
+			var loser: Dictionary = players.get(loser_id, {})
+			_begin_loot(players[winner_id], {"grave": grave} if grave >= 0 else {"player": loser_id},
+				loser["inv"] if not loser.is_empty() else {})
 		events.append({"type": "duel_over", "players": f["players"], "winner": winner_id})
 	return events
+
+
+## A knight beaten: he wakes again later, or, with no lives left (hardcore), falls for good.
+## Adds an "eliminated" event then. Returns the id of the cross he left (-1: he wakes again).
+func _defeat(events: Array, p: Dictionary, keep_horse: bool = false) -> int:
+	_kill(p, keep_horse)
+	if lives_max <= 0:
+		return -1
+	p["lives"] = int(p.get("lives", lives_max)) - 1
+	if int(p["lives"]) > 0:
+		return -1
+	var gid := _bury(p)
+	events.append({"type": "eliminated", "player": p["id"], "name": p["name"], "grave": gid})
+	return gid
+
+
+## He falls for good: a cross where he fell with all he had (worn and in his pack), and he is out.
+func _bury(p: Dictionary) -> int:
+	var gid := _next_grave
+	_next_grave += 1
+	var inv: Dictionary = p["inv"]
+	inv["horse"] = false   # his horse, if any, already stands there riderless (_kill)
+	inv["ferri"] = false
+	graves.append({"id": gid, "pos": p["pos"], "name": p["name"], "home": int(p["home"]), "inv": inv})
+	p["inv"] = {"gold": 0, "potions": 0, "forza": 0, "vigore": 0, "chest": 0, "stones": [],
+		"armour": "", "weapon": "", "shield": "", "ring": "", "ring2": "", "horse": false, "ferri": false, "pack": []}
+	p["buffs"] = {"forza": false, "vigore": false, "cura": false}
+	p["state"] = PState.OUT
+	p["lives"] = 0
+	return gid
+
+
+## The cross a knight could loot from where he stands (index in graves, or -1): one with something left.
+func grave_near(p: Dictionary) -> int:
+	for i in graves.size():
+		var g: Dictionary = graves[i]
+		if (p["pos"] as Vector2).distance_to(g["pos"]) <= GRAVE_RADIUS and not grave_empty(g):
+			return i
+	return -1
+
+
+static func grave_empty(g: Dictionary) -> bool:
+	var v := _pile_view(g["inv"])
+	return int(v["gold"]) <= 0 and int(v["chest"]) <= 0 and (v["stones"] as Array).is_empty() \
+		and int(v["potions"]) + int(v["forza"]) + int(v["vigore"]) <= 0 and (v["gear"] as Array).is_empty()
+
+
+## Public: the crosses, {id, pos, name, home, empty}.
+func public_graves() -> Array:
+	return graves.map(func(g: Dictionary) -> Dictionary:
+		return {"id": g["id"], "pos": g["pos"], "name": g["name"], "home": g["home"], "empty": grave_empty(g)})
 
 
 func _kill(p: Dictionary, keep_horse: bool = false) -> void:
@@ -2005,6 +2081,10 @@ func _pile(source: Dictionary) -> Dictionary:
 		return dragon_hoard
 	if source.has("lair"):
 		return lairs[int(source["lair"])]["loot"]
+	if source.has("grave"):
+		for g: Dictionary in graves:
+			if int(g["id"]) == int(source["grave"]):
+				return g["inv"]
 	var other: Dictionary = players.get(int(source.get("player", 0)), {})
 	return other["inv"] if not other.is_empty() else {"gold": 0, "potions": 0, "chest": 0, "stones": [], "gear": []}
 
@@ -2273,7 +2353,8 @@ func private_state(pid: int) -> Dictionary:
 		"buffs": (p["buffs"] as Dictionary).duplicate(), "rumours": (p["rumours"] as Dictionary).duplicate(true),
 		"protect": maxf(0.0, float(p["protect_until"]) - time), "respawn": maxf(0.0, float(p["respawn_at"]) - time),
 		"budget": loot_budget(p), "room": int(p.get("room", -1)), "home": int(p["home"]),
-		"weather": public_weather(), "weather_hits": not weather_hits(p).is_empty()}
+		"weather": public_weather(), "weather_hits": not weather_hits(p).is_empty(),
+		"lives": int(p.get("lives", lives_max)), "lives_max": lives_max}
 	if shop >= 0:
 		var info := shop_info(shop)
 		info["room_price"] = room_price(p, shop)

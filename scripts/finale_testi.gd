@@ -84,6 +84,9 @@ const S5_IT := ["Interessante.", "Eppure... avresti potuto scegliere diversament
 ## The choice: what the player reads under each Seal.
 const HOLD_EN := "Hold to choose"
 const HOLD_IT := "Tieni premuto per scegliere"
+## Watching the winner choose (multiplayer).
+const WATCH_EN := "%s is choosing"
+const WATCH_IT := "%s sta scegliendo"
 
 # --- The four endings (lore section 12, 12-bis): voce/<key>/risposta_*.ogg, fine_*.ogg -------------
 ## Per Seal, in the order they lie on the altar: its Gift, its ending, the Custode's answer to the

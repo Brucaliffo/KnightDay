@@ -11,6 +11,7 @@ extends RefCounted
 
 const WorldSim = preload("res://scripts/world_sim.gd")
 const Pack = preload("res://scripts/pack.gd")
+const Difficulty = preload("res://scripts/difficulty.gd")
 
 const THINK_EVERY := 1.5          # seconds between two choices of where to go
 const ARRIVE := 70.0              # this close to a lair entrance it goes in
@@ -189,7 +190,7 @@ static func _prey(sim: WorldSim, p: Dictionary, level: String) -> Dictionary:
 			continue
 		var d := pos.distance_to(q["pos"])
 		var seals := not (q["inv"]["stones"] as Array).is_empty()
-		if (seals and d <= HUNT_RADIUS) or (level == "difficile" and d <= SIGHT):
+		if (seals and d <= HUNT_RADIUS) or (Difficulty.is_hard(level) and d <= SIGHT):
 			if d < best_d:
 				best_d = d
 				best = q

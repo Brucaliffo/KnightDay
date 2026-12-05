@@ -140,6 +140,7 @@ const MARKERS := {
 	"avamposto_1": {"width": 480.0, "foot": 0.04},
 	"avamposto_2": {"width": 540.0, "foot": 0.10},
 	"cavallo_libero": {"width": 150.0, "foot": 0.05},
+	"croce": {"width": 120.0, "foot": 0.08},   # hardcore: where a knight fell for good
 }
 ## Knight on horseback (replaces the walking knight's picture): height on the map, feet line.
 const MOUNTED_HEIGHT := 165.0
@@ -240,6 +241,8 @@ var _place_life: Array = []        # Node2D over castles and outposts: lit windo
 var _lair_life: Dictionary = {}     # lair id -> Node2D over its picture: mist, eyes, a fight, boards
 var _boards: Texture2D = null       # assets/ui/assi_sbarrate.png, nailed over a raided lair's mouth
 var _horse_sprites: Array = []      # one Sprite2D per abandoned horse, in world.horses order
+var _grave_sprites: Array = []      # one Sprite2D per cross (hardcore), in world.graves order
+var _watch := 0                     # fallen for good: the knight whose eyes I look through (0: none yet)
 var _minimap_tex: Texture2D
 var _canvas: CanvasItem = self   # where _label/_battle draw
 var _debug_cam := Vector2.INF    # env MAP_CAM="x,y": fixed camera, to check the art anywhere
@@ -910,6 +913,20 @@ func _sync_horses() -> void:
 		(_horse_sprites[i] as Sprite2D).position = world.horses[i]["pos"]
 
 
+## Hardcore: a cross where a knight fell for good; once robbed bare it greys.
+func _sync_graves() -> void:
+	if not _marker_tex.has("croce"):
+		return
+	while _grave_sprites.size() < world.graves.size():
+		_grave_sprites.append(_add_marker("croce", Vector2.ZERO))
+	while _grave_sprites.size() > world.graves.size():
+		(_grave_sprites.pop_back() as Node).queue_free()
+	for i in world.graves.size():
+		var s: Sprite2D = _grave_sprites[i]
+		s.position = world.graves[i]["pos"]
+		s.self_modulate = Color(0.62, 0.6, 0.58) if bool(world.graves[i]["empty"]) else Color.WHITE
+
+
 ## Walking frames while a knight moves, the guard pose when still; on horseback the rider
 ## picture, which trots (bobs and rocks) while moving. The feet point stays on the position.
 func _pose_knight(id: int, s: Sprite2D, moving: bool, delta: float, dist: float, step := Vector2.ZERO) -> void:
@@ -1152,6 +1169,7 @@ func _process(delta: float) -> void:
 	if _decor_built:
 		_sync_lairs()
 		_sync_horses()
+		_sync_graves()
 	_preload_near_lair()
 	if _debug_cam == Vector2(-1, -1):
 		for l: Dictionary in world.lairs:
@@ -1180,11 +1198,11 @@ func _process(delta: float) -> void:
 		_fighting[id] = st == WorldSim.PState.FIGHT
 		_pose_knight(id, s, step.length() > 3.0, delta, s.position.distance_to(before), step)
 		_light_knight(s)
-		s.visible = st != WorldSim.PState.DEAD
+		s.visible = not st in [WorldSim.PState.DEAD, WorldSim.PState.OUT]
 		s.modulate.a = 0.55 if bool(r[5]) else 1.0
 		if id == me:
 			_me_moving = step.length() > 3.0 and st == WorldSim.PState.FREE
-		if id == me and _debug_cam == Vector2.INF:
+		if id == me and _debug_cam == Vector2.INF and st != WorldSim.PState.OUT:
 			_camera.position = _intro_cam(s.position, delta) if _intro >= 0.0 else s.position
 		_sync_ghost(id, s)
 	for id: int in _knights.keys():
@@ -1194,6 +1212,7 @@ func _process(delta: float) -> void:
 			if _ghosts.has(id):
 				(_ghosts[id] as Node).queue_free()
 				_ghosts.erase(id)
+	_spectate(delta)
 	_update_air(delta)
 	_update_ambience(delta)
 	_update_loot_panel()
@@ -1783,6 +1802,13 @@ func _draw_overlay() -> void:
 			_horse_shape(_overlay, h["pos"], 1.4)
 		if my != Vector2.INF and my.distance_to(h["pos"]) < 900.0:
 			_label(font, (h["pos"] as Vector2) + Vector2(0, 34), "Cavallo sellato", 20, Color("f0e2b8"))
+	# Crosses (hardcore): drawn when there is no picture; near one, whose it is.
+	for g: Dictionary in world.graves:
+		if not _marker_tex.has("croce"):
+			_cross_shape(_overlay, g["pos"], 1.3, bool(g["empty"]))
+		if my != Vector2.INF and my.distance_to(g["pos"]) < 900.0:
+			_label(font, (g["pos"] as Vector2) + Vector2(0, 34), tr("Croce di %s") % str(g["name"]), 20,
+				Color("b8b0a0") if bool(g["empty"]) else Color("f0e2b8"))
 	# Lairs the tavern talk pointed at.
 	for zone: String in world.me.get("rumours", {}):
 		var r: Dictionary = world.me["rumours"][zone]
@@ -2192,7 +2218,7 @@ func _draw_hud() -> void:
 	# What the place gives you, small, under the minimap (its plate already names the zone): your
 	# own lands' bonus, safety. The one goal worth shouting, every Seal in hand, goes at the top.
 	var state := int(me.get("state", 0))
-	if my != Vector2.INF:
+	if my != Vector2.INF and state != WorldSim.PState.OUT:   # fallen for good, the place no longer matters
 		var notes := []
 		if _home_land(my):
 			notes.append([tr("Legame di Sangue: +10% passo, vita e danno"), Color("e8a08a")])
@@ -2209,7 +2235,7 @@ func _draw_hud() -> void:
 			notes.append([tr("Al sicuro"), Color("f3ead2")])
 		elif float(me.get("protect", 0.0)) > 0.0:
 			notes.append([tr("Protetto ancora %ds") % ceili(float(me.get("protect", 0.0))), Color("f3ead2")])
-		var ny := MINIMAP.end.y + 44.0
+		var ny := MINIMAP.end.y + 44.0 + (LIVES_H if int(me.get("lives_max", 0)) > 0 else 0.0)   # under the lives
 		for n: Array in notes:
 			_hud.draw_string_outline(font, Vector2(MINIMAP.position.x - 60.0, ny), n[0], HORIZONTAL_ALIGNMENT_RIGHT, MINIMAP.size.x + 60.0, 16, 5, Color(0, 0, 0, 0.75))
 			_hud.draw_string(font, Vector2(MINIMAP.position.x - 60.0, ny), n[0], HORIZONTAL_ALIGNMENT_RIGHT, MINIMAP.size.x + 60.0, 16, n[1])
@@ -2221,8 +2247,11 @@ func _draw_hud() -> void:
 	if state == WorldSim.PState.FREE and my != Vector2.INF and not shop_open():
 		var l := _lair_here(my)
 		var foe := foe_here()
+		var grave := grave_here()
 		if not horse_here().is_empty():
 			prompt = {"title": "Prendi il cavallo", "sub": "sellato, senza padrone"}
+		elif not grave.is_empty():
+			prompt = {"title": "Fruga la croce", "sub": str(grave["name"])}
 		elif foe != 0:
 			prompt = {"title": "Attacca", "sub": str(world.names.get(foe, "?"))}
 		elif me.has("shop"):
@@ -2239,8 +2268,19 @@ func _draw_hud() -> void:
 			# At the Observatory without every Seal: its door stays shut.
 			prompt = {"title": "Il portone è sigillato", "sub": tr("servono i quattro Sigilli per entrare: ne hai %d") % stones.size(), "nokey": true}
 	_world_prompt(font, prompt, my)
+	var lives_max := int(me.get("lives_max", 0))
+	if lives_max > 0:
+		_draw_lives(int(me.get("lives", 0)), lives_max)
 	if state == WorldSim.PState.DEAD:
-		_plaque(font, "Sconfitto", tr("rinasci al castello tra %ds") % ceili(float(me.get("respawn", 0.0))), 330)
+		var sub := tr("rinasci al castello tra %ds") % ceili(float(me.get("respawn", 0.0)))
+		if lives_max > 0:
+			var lives := int(me.get("lives", 0))
+			sub += " · " + (tr("ultima vita") if lives == 1 else tr("%d vite") % lives)
+		_plaque(font, "Sconfitto", sub, 330)
+	elif state == WorldSim.PState.OUT:
+		var who := str(world.names.get(_watch, "")) if _watch != 0 else ""
+		_plaque(font, "Caduto per sempre", (tr("guardi %s · ←/→ un altro cavaliere · Esc per uscire dalla partita") % who) \
+			if who != "" else tr("nessun cavaliere da guardare · Esc per uscire dalla partita"), 110)
 	if not _victory.is_empty():
 		_plaque(font, _victory, "", 300)
 	elif _time - _dragon_since < WEATHER_SHOW and _dragon_shown == "coming":
@@ -2398,15 +2438,21 @@ func _update_loot_panel() -> void:
 				"shield": "scudo_monti", "ring": "anello_brace", "ring2": "anello_lupo", "horse": true, "ferri": false,
 				"pack": [{"item": "spadone_palude", "x": 0, "y": 0}, {"item": "cura", "x": 1, "y": 0}, {"item": "cuoio", "x": 2, "y": 0},
 					{"item": "ascia_palude", "x": 1, "y": 1}, {"item": "scudo_ferro", "x": 2, "y": 2}]}
+			if OS.get_environment("UI_PACK_FULL") != "":   # test: gear that moves every stat (the board scrolls)
+				inv.merge({"armour": "piastre_foresta", "weapon": "spadone_monti", "shield": "",
+					"ring": "anello_vigore", "ring2": "anello_brace"}, true)
+				inv["pack"] = [{"item": "scudo_monti", "x": 0, "y": 0}, {"item": "cura", "x": 3, "y": 0}]
 			WorldPack.sync(inv)
 			if test == "zaino":
 				loot_screen.open_pack(inv)
 			else:
 				loot_screen.open({"budget": 150, "has_chest": false, "until": 30.0, "source": {"lair": 0},
 					"pile": {"stones": ["monti", "palude"], "chest": 1, "potions": 2, "forza": 1, "vigore": 0, "gold": 37,
-						"gear": ["scudo_ferro", "spadone_drago", "anello_vita"]}}, inv, "Bottino della tana")
+						"gear": ["scudo_ferro", "spadone_rovine", "anello_vita"]}}, inv, "Bottino della tana")
 				for k: String in OS.get_environment("UI_LOOT_PICK").split(",", false):   # pieces already taken
 					loot_screen._toggle(int(k))
+				if OS.get_environment("UI_LOOT_LEAVE") != "":   # test: "Prendi e vai" pressed at once
+					loot_screen._leave()
 		if test == "zaino" and OS.get_environment("UI_ASK") != "" and loot_screen._ask.is_empty():
 			loot_screen._release_pack({"i": 1, "item": "cura"}, false, true, Vector2i.ZERO)   # the question before drinking
 			loot_screen._canvas.queue_redraw()
@@ -2427,6 +2473,12 @@ func _update_loot_panel() -> void:
 	if not loot_screen.is_open():
 		var src: Dictionary = offer["source"]
 		var title := tr("Bottino della tana") if src.has("lair") else tr("Hai vinto: il bottino di %s") % world.names.get(int(src.get("player", 0)), "?")
+		if src.has("grave"):
+			var whose := "?"
+			for g: Dictionary in world.graves:
+				if int(g["id"]) == int(src["grave"]):
+					whose = str(g["name"])
+			title = tr("La croce di %s") % whose
 		loot_screen.open(offer, me.get("inv", {}), title)
 	else:
 		loot_screen.update_info(me.get("inv", {}), float(offer.get("until", 0.0)))
@@ -2523,6 +2575,87 @@ func foe_here() -> int:
 			best_d = my.distance_to(pos)
 			best = int(r[0])
 	return best
+
+
+## Hardcore: the cross next to me that still has something on it (WorldSim.grave_near).
+func grave_here() -> Dictionary:
+	var my := _my_pos()
+	if my == Vector2.INF:
+		return {}
+	for g: Dictionary in world.graves:
+		if not bool(g["empty"]) and my.distance_to(g["pos"]) <= WorldSim.GRAVE_RADIUS:
+			return g
+	return {}
+
+
+## Fallen for good: the camera follows another knight still standing; ←/→ (or E) to change.
+func _spectate(delta: float) -> void:
+	if int(world.me.get("state", 0)) != WorldSim.PState.OUT or _debug_cam != Vector2.INF:
+		_watch = 0
+		return
+	var me_id := multiplayer.get_unique_id()
+	var alive: Array = []
+	for r: Array in world.others:
+		if int(r[0]) != me_id and int(r[3]) != WorldSim.PState.OUT:
+			alive.append(int(r[0]))
+	if alive.is_empty():
+		_watch = 0
+		return
+	alive.sort()
+	var i := alive.find(_watch)
+	var turn := 0
+	if not is_typing() and not shop_open() and not pack_open():
+		if Input.is_action_just_pressed("move_right") or Input.is_action_just_pressed("interact"):
+			turn = 1
+		elif Input.is_action_just_pressed("move_left"):
+			turn = -1
+	if i < 0:
+		i = 0
+	_watch = alive[posmod(i + turn, alive.size())]
+	var s: Sprite2D = _knights.get(_watch)
+	if s != null:
+		_camera.position = _camera.position.lerp(s.position, 1.0 - exp(-6.0 * delta))
+
+
+const LIVES_H := 36.0   # the hearts' row under the minimap pushes its notes down
+
+
+## Hardcore: the lives left, gold hearts under the minimap (a spent one is a dark socket).
+func _draw_lives(lives: int, most: int) -> void:
+	var heart: Texture2D = _pic("res://assets/ui/statistiche/max_hp.png")
+	var sz := 26.0
+	var gap := 4.0
+	var x := MINIMAP.end.x - most * (sz + gap) + gap
+	var y := MINIMAP.end.y + 30.0   # under the brass plate
+	for i in most:
+		var r := Rect2(x + i * (sz + gap), y, sz, sz)
+		var full := i < lives
+		if heart != null:
+			_hud.draw_texture_rect(heart, r, false, Color.WHITE if full else Color(0.2, 0.18, 0.16, 0.75))
+		else:
+			_hud.draw_circle(r.get_center(), sz * 0.42, Color("c8343c") if full else Color(0.2, 0.18, 0.16, 0.75))
+
+
+var _pics: Dictionary = {}
+
+
+func _pic(path: String) -> Texture2D:
+	if not _pics.has(path):
+		_pics[path] = ImageTexture.create_from_image(ResFile.image(path)) if ResFile.exists(path) else null
+	return _pics[path]
+
+
+## A cross on a little mound, when there is no picture (assets/map/markers/croce.png).
+func _cross_shape(c: CanvasItem, p: Vector2, s: float, empty: bool) -> void:
+	var earth := Color("4a3826") if not empty else Color("4a4440")
+	c.draw_set_transform(p, 0.0, Vector2(1.0, 0.4) * s)
+	c.draw_circle(Vector2.ZERO, 34.0, earth)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var wood := Color("8a6a44") if not empty else Color("7a7470")
+	c.draw_rect(Rect2(p + Vector2(-5, -78) * s, Vector2(10, 78) * s), wood.darkened(0.15))
+	c.draw_rect(Rect2(p + Vector2(-26, -62) * s, Vector2(52, 10) * s), wood)
+	if not empty:   # his things hung on it
+		c.draw_circle(p + Vector2(0, -56) * s, 7.0 * s, Color("c9a24a"))
 
 
 func horse_here() -> Dictionary:

@@ -2902,6 +2902,56 @@
   "ref": "assets/backgrounds/tana_rovine/1/full.png"
  },
  {
+  "id": "anelli_comuni",
+  "group": "icone",
+  "title": "Foglio D: anelli comuni",
+  "prompt": "Game UI item icons sprite sheet, 2x2 grid, each ring centered in its cell with wide margin, dark medieval fantasy, hand-painted, same style, lighting and three-quarter angle as the rings in the reference image, but plainer: common rings, not legendary ones. Top left: a simple gold band with a red ruby. Top right: a simple silver band with a green emerald. Bottom left: a sturdy gold band with a deep violet amethyst. Bottom right: a dark iron band with a glowing orange ember stone. Flat solid pure green background (#00FF00), no shadows on the background, no text.",
+  "size": "1024x1024",
+  "out": "art_src/ui/anelli_comuni.png",
+  "place": {
+   "kind": "sheet",
+   "cols": 2,
+   "rows": 2,
+   "names": [
+    "anello_vita",
+    "anello_vigore",
+    "anello_forza",
+    "anello_brace"
+   ],
+   "to": "assets/ui/negozio/{name}.png",
+   "max": 256
+  },
+  "ref": "art_src/ui/epici_anelli.png"
+ },
+ {
+  "id": "icone_statistiche",
+  "group": "icone",
+  "title": "Foglio E: emblemi delle statistiche",
+  "prompt": "Game UI icon sprite sheet, 5x2 grid, each icon centered in its cell with wide margin, dark medieval fantasy, hand-painted, consistent style. Each icon is one small emblem cast in antique gold metal, slightly worn, with soft warm highlights, a simple bold silhouette readable at a very small size, no circle, frame or plate around it. Top row, left to right: a heart; a sword pointing straight up; a single drop of sweat; an hourglass; a spearhead pointing right. Bottom row, left to right: a lightning bolt; a circular arrow going round; a heater shield; a heater shield split by a crack; a flame. Flat solid pure green background (#00FF00), no shadows on the background, no text.",
+  "size": "1536x1024",
+  "out": "art_src/ui/icone_statistiche.png",
+  "place": {
+   "kind": "sheet",
+   "cols": 5,
+   "rows": 2,
+   "names": [
+    "max_hp",
+    "power",
+    "cost_mult",
+    "slow",
+    "reach_bonus",
+    "max_stamina",
+    "regen",
+    "guard_mult",
+    "guard_break",
+    "fire"
+   ],
+   "to": "assets/ui/statistiche/{name}.png",
+   "max": 256
+  },
+  "ref": null
+ },
+ {
   "id": "chiazze_melma",
   "group": "mostri",
   "title": "Chiazze di melma del melmoide",
@@ -2923,5 +2973,19 @@
    "despill": true
   },
   "ref": "art_src/mostri/melmoide/inizio_16x9.png"
+ },
+ {
+  "id": "croce",
+  "group": "mappa",
+  "title": "Croce del cavaliere caduto (hardcore)",
+  "prompt": "Dark medieval fantasy, hand-painted digital painting, muted desaturated colors, moody lighting, painterly brush strokes. Seen from above at a 3/4 top-down angle, as on a game map. Single object, centered, full object visible with margin, flat solid pure green background (#00FF00), no shadow on the background, no text.\nA fallen knight's grave: a rough wooden cross planted in a small fresh mound of dark earth, a dented knight's helmet hung on the cross, a torn cloth tied to it, a few stones around the mound.",
+  "size": "1024x1024",
+  "out": "art_src/map/croce.png",
+  "place": {
+   "kind": "key",
+   "to": "assets/map/markers/croce.png",
+   "max": 900
+  },
+  "ref": null
  }
 ]

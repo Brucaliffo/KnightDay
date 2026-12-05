@@ -246,6 +246,33 @@ img("icone_scudi", "icone", "Foglio C: spada e scudi", GEAR_PROMPT, "1536x1024",
     {"kind": "sheet", "cols": 3, "rows": 1, "names": ["spada", "scudo", "scudo_ferro"], "to": "assets/ui/negozio/{name}.png", "max": 256},
     ref="art_src/ui/icone_armi.png")
 
+# Foglio D: the four plain rings (world_sim.gd RINGS), drawn as a gold band and a stone until now;
+# like the epic rings of art_src/ui/epici_anelli.png but plainer. Reading order: vita, vigore / forza, brace.
+RINGS_PROMPT = ("Game UI item icons sprite sheet, 2x2 grid, each ring centered in its cell with wide margin, "
+    "dark medieval fantasy, hand-painted, same style, lighting and three-quarter angle as the rings in the reference image, "
+    "but plainer: common rings, not legendary ones. Top left: a simple gold band with a red ruby. "
+    "Top right: a simple silver band with a green emerald. Bottom left: a sturdy gold band with a deep violet amethyst. "
+    "Bottom right: a dark iron band with a glowing orange ember stone. "
+    "Flat solid pure green background (#00FF00), no shadows on the background, no text.")
+w("### [ ] Foglio D: anelli comuni (`anelli_comuni`)\n")
+w("```text\n" + RINGS_PROMPT + "\n```\n")
+img("anelli_comuni", "icone", "Foglio D: anelli comuni", RINGS_PROMPT, "1024x1024", "art_src/ui/anelli_comuni.png",
+    {"kind": "sheet", "cols": 2, "rows": 2, "names": ["anello_vita", "anello_vigore", "anello_forza", "anello_brace"],
+     "to": "assets/ui/negozio/{name}.png", "max": 256}, ref="art_src/ui/epici_anelli.png")
+
+# Foglio E: the emblems of the stats on the backpack's board (pack_board.gd ROWS), gold on its dark medallions.
+STATS_PROMPT = ("Game UI icon sprite sheet, 5x2 grid, each icon centered in its cell with wide margin, dark medieval fantasy, "
+    "hand-painted, consistent style. Each icon is one small emblem cast in antique gold metal, slightly worn, with soft warm "
+    "highlights, a simple bold silhouette readable at a very small size, no circle, frame or plate around it. "
+    "Top row, left to right: a heart; a sword pointing straight up; a single drop of sweat; an hourglass; a spearhead pointing right. "
+    "Bottom row, left to right: a lightning bolt; a circular arrow going round; a heater shield; a heater shield split by a crack; a flame. "
+    "Flat solid pure green background (#00FF00), no shadows on the background, no text.")
+w("### [ ] Foglio E: emblemi delle statistiche (`icone_statistiche`)\n")
+w("```text\n" + STATS_PROMPT + "\n```\n")
+img("icone_statistiche", "icone", "Foglio E: emblemi delle statistiche", STATS_PROMPT, "1536x1024", "art_src/ui/icone_statistiche.png",
+    {"kind": "sheet", "cols": 5, "rows": 2, "names": ["max_hp", "power", "cost_mult", "slow", "reach_bonus",
+     "max_stamina", "regen", "guard_mult", "guard_break", "fire"], "to": "assets/ui/statistiche/{name}.png", "max": 256})
+
 # The puddles the slime's thrown mud leaves on the arena floor (scripts/arena_mud.gd), painted instead of drawn.
 MUD_PROMPT = ("Game effect sprite sheet, 2x2 grid, each puddle centered in its cell with wide margin, dark medieval fantasy, "
     "painted loosely like an oil painting with visible brush strokes, not a glossy 3D render, muted earthy colors, moody lighting, "

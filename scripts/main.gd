@@ -425,6 +425,9 @@ func _on_connection_failed() -> void:
 func _on_server_disconnected() -> void:
 	print("server_disconnected")
 	_close_peer()
+	if _world != null and _world.in_finale() and not _cli:
+		_world.finale_cut = true
+		return   # the finale plays on; it goes back to the title when it is over
 	if _cli:
 		get_tree().quit()
 	else:

@@ -43,7 +43,7 @@ const LANDS := ["palude", "rovine", "foresta", "monti"]
 const EPIC_RINGS := ["anello_cuore", "anello_fiato", "anello_furia", "anello_drago", "anello_quercia", "anello_lupo"]
 const EMBER := Color(1.0, 0.42, 0.12)
 const RING_STONE := {"anello_vita": Color("c8343c"), "anello_vigore": Color("3c9a4a"),
-	"anello_forza": Color("d9a53a"), "anello_brace": Color("ff6a1a"),
+	"anello_forza": Color("7a3cc8"), "anello_brace": Color("ff6a1a"),
 	"anello_cuore": Color("e0204a"), "anello_fiato": Color("3fd0c0"), "anello_furia": Color("f0c020"),
 	"anello_drago": Color("ff3a10"), "anello_quercia": Color("6fae3a"), "anello_lupo": Color("9aa8c0")}
 
@@ -126,6 +126,12 @@ static func _stand_in(c: CanvasItem, item: String, r: Rect2, mod: Color, upright
 static func _ring(c: CanvasItem, item: String, r: Rect2, mod: Color) -> void:
 	var m := r.get_center()
 	var u := minf(r.size.x, r.size.y)
-	c.draw_arc(m + Vector2(0, u * 0.08), u * 0.28, 0.0, TAU, 32, Color("d8b04a") * mod, maxf(2.0, u * 0.09))
-	c.draw_circle(m - Vector2(0, u * 0.22), u * 0.13, RING_STONE[item] * mod)
-	c.draw_arc(m - Vector2(0, u * 0.22), u * 0.13, 0.0, TAU, 16, Color("8a6a2a") * mod, 1.5)
+	var band := m + Vector2(0, u * 0.08)
+	var w := maxf(2.0, u * 0.09)
+	c.draw_arc(band, u * 0.28, 0.0, TAU, 32, Color("5a4214") * mod, w + 3.0)   # the band's dark edge
+	c.draw_arc(band, u * 0.28, 0.0, TAU, 32, Color("c99a3a") * mod, w)
+	c.draw_arc(band, u * 0.28, PI * 1.05, PI * 1.45, 10, Color("f4dc8a") * mod, w * 0.35)   # a glint
+	var gem := m - Vector2(0, u * 0.22)
+	c.draw_circle(gem, u * 0.15, Color("3a2a10") * mod)   # the setting
+	c.draw_circle(gem, u * 0.12, RING_STONE[item] * mod)
+	c.draw_circle(gem - Vector2(u * 0.04, u * 0.04), u * 0.035, Color(1, 1, 1, 0.7 * mod.a))

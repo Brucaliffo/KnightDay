@@ -15,16 +15,25 @@ extends RefCounted
 ##   ranged_cd  [min, max] seconds between a level 3 monster's blows from afar (monsters.gd "ranged")
 ##   gold    share of a player's gold a monster keeps when it beats him (bots lose WorldSim's)
 ##   horse   a beaten player keeps his horse (otherwise it stays where he fell)
+##   lives   hardcore: how many times a knight may fall (WorldSim.lives_max, fixed when the game is
+##           made); after the last he is out and a cross keeps his things. 0 or missing: no limit
 ##   boss_hp, boss_power   the lone monster of a level 3 lair: health and damage, times these on
 ##           top of the above (on easy a boss took 4 blows to fell a knight in full plate, and 12 to fall)
 
 const DEFAULT := "medio"
-const NAMES := {"facile": "Facile", "medio": "Medio", "difficile": "Difficile"}   # options order
+const NAMES := {"facile": "Facile", "medio": "Medio", "difficile": "Difficile", "hardcore": "Hardcore"}   # options order
 const LEVELS := {
 	"facile": {"power": 0.7, "hp": 0.8, "none": 0.5, "learn": 5, "skill": -0.25, "pace": 1.5, "combo": 0.0, "ranged_cd": [9.0, 12.0], "gold": 0.1, "horse": true, "boss_hp": 0.5, "boss_power": 0.6},
 	"medio": {"power": 1.0, "hp": 1.0, "none": 0.25, "learn": 3, "skill": 0.0, "pace": 1.0, "combo": 0.0, "ranged_cd": [5.0, 8.0], "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
 	"difficile": {"power": 1.4, "hp": 1.4, "none": 0.05, "learn": 2, "skill": 0.45, "pace": 0.6, "combo": 0.6, "ranged_cd": [4.0, 6.0], "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
+	# All of "difficile", and lives.
+	"hardcore": {"power": 1.4, "hp": 1.4, "none": 0.05, "learn": 2, "skill": 0.45, "pace": 0.6, "combo": 0.6, "ranged_cd": [4.0, 6.0], "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0, "lives": 5},
 }
+
+
+## "difficile" and what is built on it (hardcore): no bars in the arena, rivals that hunt.
+static func is_hard(level: String) -> bool:
+	return level in ["difficile", "hardcore"]
 
 
 static func of(level: String) -> Dictionary:

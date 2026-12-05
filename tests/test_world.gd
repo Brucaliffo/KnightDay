@@ -33,6 +33,7 @@ func _init() -> void:
 	_buying()
 	_tavern()
 	_horse()
+	_hardcore()
 	_potions_in_fights()
 	_pack_and_gear()
 	_selling_and_diary()
@@ -1242,3 +1243,67 @@ func _save_and_resume() -> void:
 	_check(WorldSim.same_owner("steam:7656|abc", "steam:7656|zzz"), "the same Steam account on another computer is the same player")
 	_check(not WorldSim.same_owner("steam:7656|abc", "steam:9999|xyz") and not WorldSim.same_owner("", ""), "different accounts and empty ids never match")
 	_check(fev.size() > 0, "the fight had started")
+
+
+func _hardcore() -> void:
+	print("hardcore: lives and crosses")
+	var w := WorldSim.new(7)
+	w.lives_max = 2
+	var a := w.add_player(10, "A")
+	var b := w.add_player(11, "B")
+	_check(int(a["lives"]) == 2, "a knight starts with the game's lives")
+	a["inv"]["gold"] = 40
+	a["inv"]["weapon"] = "spada"
+	a["inv"]["stones"] = ["monti"]
+	var duel := func() -> Array:
+		a["state"] = WorldSim.PState.FREE
+		b["state"] = WorldSim.PState.FREE
+		a["protect_until"] = 0.0
+		b["protect_until"] = 0.0
+		a["pos"] = Vector2(4000, 1500)
+		b["pos"] = Vector2(4030, 1500)
+		_press(b)
+		var ev := _run(w, 0.1)
+		var fid: int = ev.filter(func(e: Dictionary) -> bool: return e["type"] == "fight_start")[0]["fight"]
+		return w.end_fight(fid, 11)
+	duel.call()
+	_check(int(a["lives"]) == 1 and int(a["state"]) == WorldSim.PState.DEAD and w.graves.is_empty(), "a defeat costs a life, he wakes again")
+	w.finish_loot(11, {})
+	var ev: Array = duel.call()
+	_check(int(a["lives"]) == 0 and int(a["state"]) == WorldSim.PState.OUT, "the last life: he falls for good")
+	_check(ev.any(func(e: Dictionary) -> bool: return e["type"] == "eliminated" and int(e["player"]) == 10), "eliminated event")
+	_check(w.graves.size() == 1 and int(w.graves[0]["inv"]["gold"]) > 0 and str(w.graves[0]["inv"]["weapon"]) == "spada" \
+		and w.graves[0]["inv"]["stones"] == ["monti"], "a cross with all he had")
+	_check(str(a["inv"]["weapon"]) == "" and int(a["inv"]["gold"]) == 0, "he keeps nothing")
+	_check(int(b["state"]) == WorldSim.PState.LOOT and b["loot_from"].has("grave"), "the winner loots his cross")
+	var took := w.finish_loot(11, {"gold": 5})
+	_check(int(took.get("gold", 0)) == 5, "and takes from it")
+	_run(w, WorldSim.RESPAWN_TIME + 1.0)
+	_check(int(a["state"]) == WorldSim.PState.OUT, "one fallen for good never wakes")
+	# Another knight comes by and robs the cross.
+	var c := w.add_player(12, "C")
+	c["pos"] = w.graves[0]["pos"]
+	c["protect_until"] = 0.0
+	b["pos"] = Vector2(9000, 9000)
+	_press(c)
+	ev = _run(w, 0.1)
+	_check(int(c["state"]) == WorldSim.PState.LOOT and ev.any(func(e: Dictionary) -> bool: return e["type"] == "grave_loot"), "E by a cross loots it")
+	var pile: Dictionary = w.loot_offer(12)["pile"]
+	_check((pile["gear"] as Array).has("spada"), "what he wore is there to take")
+	took = w.finish_loot(12, {"items": [{"item": "spada", "x": -1, "y": -1}]})
+	_check((took["items"] as Array).has("spada") and str(w.graves[0]["inv"]["weapon"]) == "", "his sword is gone from the cross")
+	var left: Dictionary = w.graves[0]["inv"]
+	for k: String in ["gold", "potions", "forza", "vigore", "chest"]:
+		left[k] = 0
+	for k: String in WorldSim.WORN_SLOTS:
+		left[k] = ""
+	left["stones"] = []
+	left["pack"] = []
+	_check(bool(w.public_graves()[0]["empty"]), "robbed bare, the cross shows empty")
+	_check(w.grave_near(c) == -1, "an empty cross is not looted again")
+	var back := WorldSim.from_save(w.save_data())
+	_check(back.lives_max == 2 and back.graves.size() == 1 and back.players.values().any(func(q: Dictionary) -> bool: return q["name"] == "A" and int(q["lives"]) == 0 and int(q["state"]) == WorldSim.PState.OUT), "lives and crosses are saved")
+	var n := WorldSim.new(7)
+	n.add_player(10, "A")
+	n.end_fight(-1, 0)
+	_check(n.lives_max == 0, "without hardcore lives are not counted")

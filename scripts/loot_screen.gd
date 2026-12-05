@@ -24,11 +24,13 @@ const UiSound = preload("res://scripts/ui_sound.gd")
 const Pack = preload("res://scripts/pack.gd")
 const GearIcons = preload("res://scripts/gear_icons.gd")
 const Village = preload("res://scripts/village.gd")
+const PackBoard = preload("res://scripts/pack_board.gd")
 const Ink = preload("res://scripts/ink.gd")
 
 const SCREEN := Vector2(1280, 720)
 const BAG_LOOT := Rect2(30, 96, 640, 530)
-const BAG_PACK := Rect2(320, 96, 640, 530)
+const BAG_PACK := Rect2(330, 96, 640, 530)
+const BOARD := Rect2(12, 96, 310, 530)   # pack mode: your knight and how he would fight now (pack_board.gd)
 const PILE := Rect2(690, 96, 560, 530)
 const CELL := 62.0                 # a place of the pack grid
 const OK_BTN := Rect2(1010, 640, 240, 58)
@@ -69,13 +71,18 @@ var _cur_worn := ""                # ...or the worn slot under it
 var _ask: Dictionary = {}          # {"text", "method", "args"}: waiting for yes / no
 # The pack's right column: the diary of the rumours bought at the taverns, and in a town or a
 # castle the merchant's counter, where a thing dragged from the pack is sold (WorldSim.sell).
-const DIARY_BTN := Rect2(985, 110, 260, 54)
+const DIARY_BTN := Rect2(1050, 22, 210, 50)
 ## The yes / no question (a potion to drink, a thing to sell...): its box and its two buttons.
 const ASK_BOX := Rect2(340, 260, 600, 200)
 const ASK_YES := Rect2(440, 386, 180, 52)
 const ASK_NO := Rect2(660, 386, 180, 52)
-const COUNTER := Rect2(975, 186, 280, 320)
+const COUNTER := Rect2(985, 110, 280, 320)
 var _diary := false
+var _board_hot: Array = []          # what the board can explain under the mouse: [{rect, card}]
+var _rows: Control                  # the board's stats, clipped to their area (they scroll)
+var _top: Control                   # over everything: the dragged piece, the cursor, the card, the diary
+var _scroll := 0.0                  # how far the stats are scrolled (px), going to _scroll_to
+var _scroll_to := 0.0
 var _heard := 0.0                  # the server's answers (world.log_lines) after this are shown here
 
 
@@ -88,6 +95,23 @@ func _ready() -> void:
 	_canvas.draw.connect(_draw_screen)
 	_canvas.gui_input.connect(_on_gui_input)
 	add_child(_canvas)
+	_rows = Control.new()
+	_rows.clip_contents = true
+	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rows.draw.connect(_draw_rows)
+	_canvas.add_child(_rows)
+	_top = Control.new()
+	_top.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top.draw.connect(_draw_top)
+	_canvas.add_child(_top)
+
+
+## Everything is drawn again: the screen, the board's stats, what goes over them.
+func _redraw() -> void:
+	_canvas.queue_redraw()
+	_rows.queue_redraw()
+	_top.queue_redraw()
 
 
 func is_open() -> bool:
@@ -116,6 +140,11 @@ func open_pack(inv: Dictionary) -> void:
 	_tokens = []
 	_start()
 	_diary = OS.get_environment("UI_PACK_DIARY") != ""
+	_scroll = 0.0
+	_scroll_to = float(OS.get_environment("UI_PACK_SCROLL")) if OS.get_environment("UI_PACK_SCROLL") != "" else 0.0   # test: scrolled
+	var test_mouse := OS.get_environment("UI_PACK_MOUSE").split(",")   # test: the mouse there (a card shows)
+	if test_mouse.size() == 2:
+		_mouse = Vector2(float(test_mouse[0]), float(test_mouse[1]))
 
 
 ## The diary opened or closed: a page turns.
@@ -138,7 +167,7 @@ func _start() -> void:
 	_enter_held = true
 	visible = true
 	if _canvas != null:
-		_canvas.queue_redraw()
+		_redraw()
 
 
 func close() -> void:
@@ -153,7 +182,16 @@ func update_info(inv: Dictionary, until: float) -> void:
 
 
 func _bag() -> Rect2:
-	return BAG_LOOT if mode == "loot" else BAG_PACK
+	return BAG_LOOT if mode == "loot" else Rect2(BAG_PACK.position + Vector2(_pack_shift(), 0), BAG_PACK.size)
+
+
+## Out of town (no merchant's counter on the right) the board and the pack stand in the middle.
+func _pack_shift() -> float:
+	return 0.0 if can_sell() else (SCREEN.x - (BAG_PACK.end.x - BOARD.position.x)) * 0.5 - BOARD.position.x
+
+
+func _board_rect() -> Rect2:
+	return Rect2(BOARD.position + Vector2(_pack_shift(), 0), BOARD.size)
 
 
 ## In a town or a castle the pack can sell (the server checks again).
@@ -474,6 +512,11 @@ func _on_gui_input(e: InputEvent) -> void:
 		_pad = false
 		if not _drag.is_empty() and _mouse.distance_to(_drag["at"]) > DRAG_START:
 			_drag["moved"] = true
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and mode == "pack" \
+			and (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
+			and PackBoard.rows_area(_board_rect()).has_point((e as InputEventMouseButton).position):
+		var down := (e as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_DOWN
+		_scroll_to = clampf(_scroll_to + (PackBoard.ROW_STEP if down else -PackBoard.ROW_STEP), 0.0, _scroll_max())
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var mb := e as InputEventMouseButton
 		_mouse = mb.position
@@ -486,15 +529,17 @@ func _on_gui_input(e: InputEvent) -> void:
 			_release()
 			if dropped:
 				UiSound.play(self, "posa")
-	_canvas.queue_redraw()
+	_redraw()
 
 
 func _press() -> void:
 	_drag = {}
 	if not _ask.is_empty():   # the question first: yes, no, or a click elsewhere is no
-		if ASK_YES.has_point(_mouse):
-			_rpc(str(_ask["method"]), _ask["args"])
+		var yes := ASK_YES.has_point(_mouse)
+		var ask := _ask
 		_ask = {}
+		if yes:
+			_answer_yes(ask)
 		return
 	if _diary:
 		_turn_page(false)
@@ -503,7 +548,7 @@ func _press() -> void:
 		_turn_page(true)
 		return
 	if mode == "loot" and OK_BTN.has_point(_mouse):
-		confirmed.emit(want())
+		_leave()
 		return
 	var i := _token_at(_mouse)
 	if i >= 0:
@@ -610,6 +655,26 @@ func _release_pack(d: Dictionary, moved: bool, on_grid: bool, cell: Vector2i) ->
 			_say("Lì non entra.", true)
 
 
+## Leaving the loot: with nothing taken it asks first.
+func _leave() -> void:
+	if used() == 0 and _ask.is_empty():
+		_ask = {"text": "Vuoi andartene senza prendere niente?", "local": "_leave_now"}
+		return
+	_leave_now()
+
+
+func _leave_now() -> void:
+	confirmed.emit(want())
+
+
+## Yes to the question: a call to the server, or (ask["local"]) one of mine.
+func _answer_yes(ask: Dictionary) -> void:
+	if ask.has("local"):
+		call(str(ask["local"]))
+	else:
+		_rpc(str(ask["method"]), ask["args"])
+
+
 func _rpc(method: String, args: Array) -> void:
 	if view == null or view.world == null or OS.get_environment("UI_TEST") in ["loot", "zaino"]:
 		_say("(prova) " + method + " " + str(args), false)
@@ -626,6 +691,23 @@ func _process(delta: float) -> void:
 	_until = maxf(0.0, _until - delta)
 	_msg_t = maxf(0.0, _msg_t - delta)
 	_flash = maxf(0.0, _flash - delta)
+	if mode == "pack":   # the stats under the portrait: the right stick scrolls them; they glide there
+		var stick := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+		if absf(stick) > 0.25:
+			_scroll_to += stick * 360.0 * delta
+		_scroll_to = clampf(_scroll_to, 0.0, _scroll_max())
+		_scroll = lerpf(_scroll, _scroll_to, minf(1.0, delta * 14.0))
+	if mode == "loot" and not _ask.is_empty():   # "leave with nothing?": Enter / E / A yes, Esc / B no
+		var go_now := Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER) or Input.is_joy_button_pressed(0, JOY_BUTTON_START)
+		if (go_now and not _enter_held) or Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("interact"):
+			var ask := _ask
+			_ask = {}
+			_answer_yes(ask)
+		elif Input.is_action_just_pressed("ui_cancel"):
+			_ask = {}
+		_enter_held = go_now
+		_redraw()
+		return
 	if mode == "loot" and not _tokens.is_empty():
 		var n := _tokens.size()
 		var cols: int = _pile_layout()[0]
@@ -643,7 +725,7 @@ func _process(delta: float) -> void:
 	if mode == "loot":
 		var go := Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER) or Input.is_joy_button_pressed(0, JOY_BUTTON_START)
 		if go and not _enter_held:
-			confirmed.emit(want())
+			_leave()
 		_enter_held = go
 	if mode == "pack" and view != null and view.world != null:   # what the server said (sold, put on...)
 		for line: Dictionary in view.world.log_lines:
@@ -651,7 +733,7 @@ func _process(delta: float) -> void:
 				_heard = float(line["t"])
 				_say(str(line["text"]), false)
 	if mode == "pack" and _open_t > 0.15 and _pack_keys():
-		_canvas.queue_redraw()
+		_redraw()
 		return
 	if mode == "pack" and _open_t > 0.15:
 		if _diary:
@@ -662,7 +744,7 @@ func _process(delta: float) -> void:
 			_turn_page(true)
 		elif Input.is_action_just_pressed("ui_cancel") or (InputMap.has_action("inventory") and Input.is_action_just_pressed("inventory")):
 			close()
-	_canvas.queue_redraw()
+	_redraw()
 
 
 # --- The pack with a pad ------------------------------------------------------------------
@@ -671,8 +753,9 @@ func _process(delta: float) -> void:
 func _pack_keys() -> bool:
 	if not _ask.is_empty():
 		if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("interact"):
-			_rpc(str(_ask["method"]), _ask["args"])
+			var ask := _ask
 			_ask = {}
+			_answer_yes(ask)
 		elif Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("inventory"):
 			_ask = {}
 		return true
@@ -771,9 +854,7 @@ func _cursor_rect() -> Rect2:
 
 
 func _draw_pad(c: Control, font: Font) -> void:
-	if mode != "pack":
-		return
-	if _pad:
+	if mode == "pack" and _pad:
 		_glow(c, _cursor_rect(), GOLD, 0.75 + 0.2 * sin(_time * 6.0))
 	if _ask.is_empty():
 		return
@@ -820,6 +901,8 @@ func _draw_screen() -> void:
 		help = Controls.fill(Lingua.t("Croce / frecce: scegli.   ■ / {pack_use}: bevi, indossa o togli (poi ✕ conferma, ● annulla).   ▲ / ● chiude." if _pad \
 			else "Trascina per sistemare. Clic su arma, armatura o scudo: lo indossi o lo togli. Clic su una pozione: chiede conferma e la bevi, vale per il prossimo combattimento.   {inventory} / Esc chiude."))
 		_draw_side(c, font)
+		_panel(c, _board_rect())
+		PackBoard.draw(c, font, _board_rect(), _board_state())
 	var x0 := 30.0 if mode == "loot" else 60.0
 	if _msg_t > 0.0:
 		_text(c, font, Vector2(x0, 668), _msg, 18, RED if _flash > 0.0 else GOLD, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
@@ -830,10 +913,43 @@ func _draw_screen() -> void:
 				13, Color("a89c84"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	if mode == "loot":
 		_button(c, font)
+	var area := PackBoard.rows_area(_board_rect())
+	_rows.visible = mode == "pack"
+	_rows.position = area.position
+	_rows.size = area.size
+
+
+## The board's stats in their area (_rows clips them), scrolled by _scroll.
+func _draw_rows() -> void:
+	_board_hot = []
+	if mode != "pack":
+		return
+	var font := ThemeDB.fallback_font
+	var area := PackBoard.rows_area(_board_rect())
+	var state := _board_state()
+	_rows.draw_set_transform(-area.position)   # PackBoard draws in screen space
+	_board_hot = PackBoard.draw_rows(_rows, font, area, state, _scroll)
+	PackBoard.draw_scrollbar(_rows, area, PackBoard.rows_height(state) + 8.0, _scroll)
+	_rows.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_top() -> void:
+	var c := _top
+	var font := ThemeDB.fallback_font
 	_draw_dragged(c)
 	_draw_pad(c, font)
+	if mode == "pack" and _ask.is_empty() and not _diary:
+		var card := _hover_card()
+		if not card.is_empty():
+			PackBoard.draw_card(c, font, card["at"], card, SCREEN)
 	if _diary:
 		_draw_diary(c, font)
+
+
+## How far the stats can scroll (0 when they all fit).
+func _scroll_max() -> float:
+	var area := PackBoard.rows_area(_board_rect())
+	return maxf(0.0, PackBoard.rows_height(_board_state()) + 8.0 - area.size.y)
 
 
 func _draw_bag(c: Control, font: Font) -> void:
@@ -966,18 +1082,83 @@ func _token_icon(c: Control, t: Dictionary, r: Rect2, mod: Color) -> void:
 ## What I am worth in the arena, and the thing under the mouse (or the cursor).
 func _draw_info(c: Control, font: Font) -> void:
 	var b := _bag()
-	var st := WorldSim.gear_stats(_inv)
-	var hp := WorldSim.knight_hp(_inv)
-	_text(c, font, Vector2(b.position.x + 42, b.position.y + 452),
-		Lingua.t("Vita %d   ·   Danni ×%s   ·   Fatica dei colpi ×%s") % [int(hp), _num(float(st["weapon_power"])), _num(float(st["cost_mult"]))],
-		14, Ink.INK, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(c, font, Vector2(b.position.x + 42, b.position.y + 472),
-		Lingua.t("Parando perdi stamina ×%s   ·   Sfondi le parate ×%s") % [_num(float(st["guard_mult"])), _num(float(st["guard_break"]))],
-		14, Ink.INK, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	var area := PILE if mode == "loot" else b
+	if mode == "loot":   # the pack has its board on the left (PackBoard) instead
+		var st := WorldSim.knight_stats(_inv, {}, false, {})   # what you wear only
+		_text(c, font, Vector2(b.position.x + 42, b.position.y + 442),
+			Lingua.t("Vita %d   ·   Danni ×%s   ·   Fatica dei colpi ×%s") % [int(st["max_hp"]), _num(float(st["power"])), _num(float(st["cost_mult"]))],
+			14, Ink.INK, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(c, font, Vector2(b.position.x + 42, b.position.y + 460),
+			Lingua.t("Parando perdi stamina ×%s   ·   Sfondi le parate ×%s") % [_num(float(st["guard_mult"])), _num(float(st["guard_break"]))],
+			14, Ink.INK, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(c, font, Vector2(b.position.x + 42, b.position.y + 478),
+			Lingua.t("Ricarica della stamina ×%s   ·   Fuoco del drago ×%s") % [_num(float(st["regen"])), _num(float(st["fire"]))],
+			14, Ink.INK, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	if mode != "loot":
+		return   # the pack explains what is under the mouse in a card (_hover_card)
 	# Lingua.t: the plain lines of _hover_info are keys; those built with % are already translated.
-	c.draw_multiline_string(font, Vector2(area.position.x + 42, area.end.y - (70.0 if mode == "loot" else 38.0)), Lingua.t(_hover_info()), HORIZONTAL_ALIGNMENT_LEFT,
-		area.size.x - 84, 14, 2, Ink.INK)
+	c.draw_multiline_string(font, Vector2(PILE.position.x + 42, PILE.end.y - 70.0), Lingua.t(_hover_info()), HORIZONTAL_ALIGNMENT_LEFT,
+		PILE.size.x - 84, 14, 2, Ink.INK)
+
+
+## What the pack's board needs besides the gear: potions drunk, the blood bond, the weather on me.
+## UI_BUFFS=forza,vigore / UI_PACK_BOND=1 / UI_PACK_WEATHER=foresta show them in a test.
+func _board_state() -> Dictionary:
+	var me: Dictionary = {}
+	var bond := false
+	if view != null and view.get("world") != null:
+		me = view.world.me
+		var my: Vector2 = view._my_pos()
+		bond = my != Vector2.INF and view._home_land(my)
+	var buffs: Dictionary = (me.get("buffs", {}) as Dictionary).duplicate()
+	for k: String in OS.get_environment("UI_BUFFS").split(",", false):
+		buffs[k] = true
+	var w: Dictionary = me.get("weather", {})
+	var wz := str(w.get("zone", "")) if bool(w.get("on", false)) and bool(me.get("weather_hits", false)) else ""
+	if OS.get_environment("UI_PACK_WEATHER") != "":
+		wz = OS.get_environment("UI_PACK_WEATHER")
+	if OS.get_environment("UI_PACK_BOND") != "":
+		bond = true
+	return {"inv": _inv, "buffs": buffs, "bond": bond, "home": int(me.get("home", 0)), "weather": wz}
+
+
+## The pack's card for what is under the mouse (or the pad's cursor): {"at", "title", "lines",
+## "text", "hint"} (PackBoard.draw_card), or {} for nothing.
+func _hover_card() -> Dictionary:
+	if not _drag.is_empty() and bool(_drag.get("moved", false)):
+		return {}
+	if _pad:
+		var e := _at_cursor()
+		if e.is_empty():
+			return {}
+		var r := _cursor_rect()
+		var card := _item_card(e["item"])
+		card["hint"] = "■: usalo"
+		card["at"] = Vector2(r.end.x - 10.0, r.position.y + 10.0)
+		return card
+	var at := _mouse
+	for h: Dictionary in _board_hot:
+		if (h["rect"] as Rect2).has_point(_mouse):
+			var card: Dictionary = (h["card"] as Dictionary).duplicate()
+			card["at"] = at
+			return card
+	var g := _grid_entry_at(_mouse)
+	var item := str(g.get("item", ""))
+	if item == "":
+		var w := _worn_at(_mouse)
+		item = str(_inv.get(w, "")) if w != "" else ""
+	if item != "":
+		var card := _item_card(item)
+		card["at"] = at
+		return card
+	var s := _slot_at(_mouse)
+	if s == "":
+		return {}
+	var text := _hover_info()
+	return {"at": at, "title": "", "text": text} if text != "" else {}
+
+
+func _item_card(item: String) -> Dictionary:
+	return {"title": _item_name(item), "lines": PackBoard.effects_of(item), "text": str(Village.GOOD_INFO.get(item, ""))}
 
 
 func _hover_info() -> String:
@@ -1022,8 +1203,8 @@ func _draw_side(c: Control, font: Font) -> void:
 	else:
 		c.draw_rect(DIARY_BTN, Color("6b3a2a") if not hover else Color("8a4a34"))
 	var n := WorldSim.diary(_rumours(), _inv.get("stones", [])).size()
-	_text(c, font, Vector2(DIARY_BTN.position.x, DIARY_BTN.position.y + 35), Lingua.t("Diario (%d)") % n, 20, Color("f3e3c0"), DIARY_BTN.size.x)
-	_text(c, font, Vector2(DIARY_BTN.position.x, DIARY_BTN.end.y + 16), "N / Select", 12, Color("a89c84"), DIARY_BTN.size.x)
+	_text(c, font, Vector2(DIARY_BTN.position.x, DIARY_BTN.position.y + 33), Lingua.t("Diario (%d)") % n, 19, Color("f3e3c0"), DIARY_BTN.size.x)
+	_text(c, font, Vector2(DIARY_BTN.position.x, DIARY_BTN.end.y + 15), "N / Select", 12, Color("a89c84"), DIARY_BTN.size.x)
 	if not can_sell():
 		return
 	var item: String = str(_drag.get("item", "")) if _drag.get("src", "") == "pack" and bool(_drag.get("moved", false)) else ""

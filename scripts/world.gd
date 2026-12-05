@@ -39,6 +39,8 @@ var names: Dictionary = {}       # peer id -> name
 var towns: Array = []            # outposts: {id, name, pos, zone, merchants} (goods only when inside)
 var lairs: Array = []            # public lair info
 var horses: Array = []           # abandoned horses: {id, pos}
+var graves: Array = []           # hardcore: the crosses of knights fallen for good {id, pos, name, home, empty}
+var _graves_sent: Array = []     # server: what the clients were last told
 var others: Array = []           # public player rows (see WorldSim.public_players)
 var dragon: Dictionary = {}      # the dragon as last heard (WorldSim.public_dragon), {} while away
 var dragon_at: float = 0.0       # when it was heard (_now()), to move it on between updates
@@ -104,6 +106,10 @@ func start_server(p_dedicated: bool, p_name: String, p_seed: int = 0, p_mode: St
 	if saved.is_empty():
 		sim = WorldSim.new(p_seed)
 		save_id = Saves.new_id()
+		# Hardcore: the lives are fixed now, for the whole game (difficulty.gd "lives").
+		sim.lives_max = int(Difficulty.of(str(Settings.get_value("difficolta"))).get("lives", 0))
+		for p: Dictionary in sim.players.values():
+			p["lives"] = sim.lives_max
 	else:
 		sim = WorldSim.from_save(saved["world"])
 		mode = str(saved["meta"]["mode"])
@@ -205,7 +211,7 @@ func _fill_bots() -> void:
 func _free_bot() -> int:
 	var best := 0
 	for p: Dictionary in sim.players.values():
-		if bool(p.get("bot", false)) and int(p["state"]) != WorldSim.PState.FIGHT:
+		if bool(p.get("bot", false)) and not int(p["state"]) in [WorldSim.PState.FIGHT, WorldSim.PState.OUT]:   # not one fallen for good
 			if str(p.get("owner", "")).is_empty():
 				return int(p["id"])
 			if best == 0:
@@ -269,6 +275,18 @@ func _server_add(id: int, p_name: String, owner: String = "") -> void:
 		p["pos"] = (sim.lairs[0]["pos"] as Vector2) + Vector2(60, -90)
 		sim.lairs[0]["raided"] = true   # raided a minute ago: shut, with its countdown
 		sim.lairs[0]["raided_at"] = sim.time - 60.0
+	# UI_TEST=croce: hardcore, two lives left, the cross of a fallen knight beside the host;
+	# UI_TEST=caduto: and the host himself has fallen for good (he watches the others).
+	if id == 1 and (ui_test == "croce" or ui_test == "caduto"):
+		var tp: Vector2 = sim.towns[0]["pos"]
+		p["pos"] = tp + Vector2(-260, 220)
+		sim.lives_max = 5
+		p["lives"] = 2
+		var dead := {"id": 2, "name": "Ser Gualtiero", "home": 1, "pos": tp + Vector2(-200, 230), "inv": p["inv"].duplicate(true)}
+		dead["inv"]["gold"] = 30
+		sim.graves.append({"id": 900, "pos": dead["pos"], "name": dead["name"], "home": 1, "inv": dead["inv"]})
+		if ui_test == "caduto":
+			sim._bury(p)
 	# UI_TEST=demo_cavaliere (with --demo): the host holds the Seal of the Ruins, a few steps from the waiting knight.
 	# UI_TEST=demo_duello: the same, and the duel with him starts at once (with --bot: to see the demo's end).
 	if id == 1 and ui_test.begins_with("demo_") and sim.demo:   # demo_duello: and the duel starts at once
@@ -303,6 +321,7 @@ func _welcome(id: int) -> void:
 	receive_map.rpc_id(id, t)
 	receive_lairs.rpc_id(id, sim.public_lairs())
 	receive_horses.rpc_id(id, sim.public_horses())
+	receive_graves.rpc_id(id, sim.public_graves())
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -367,6 +386,11 @@ func _server_step(delta: float) -> void:
 		receive_dragon.rpc(sim.public_dragon())
 	Watchdog.step = "mondo (passo)"
 	var events := sim.step(delta)
+	_server_finale_step()
+	var crosses := sim.public_graves()   # a cross raised or emptied (by anyone, bots too): everyone sees it
+	if crosses != _graves_sent:
+		_graves_sent = crosses
+		receive_graves.rpc(crosses)
 	for r: Dictionary in _auto.duplicate():
 		if sim.time >= float(r["at"]):
 			_auto.erase(r)
@@ -432,6 +456,13 @@ func _server_step(delta: float) -> void:
 				var room := int(e.get("room", -1))
 				_tell([int(e["player"])], ["Ti risvegli nella tua stanza (%s).", sim.shop_info(room).get("name", "?")] \
 					if room >= 0 else "Sei di nuovo al tuo castello.")
+				var lives := int(sim.players.get(int(e["player"]), {}).get("lives", 0))
+				if sim.lives_max > 0:
+					_tell([int(e["player"])], "Ti resta un'ultima vita." if lives == 1 else ["Ti restano %d vite.", lives])
+			"grave_loot":
+				for g: Dictionary in sim.graves:
+					if int(g["id"]) == int(e["grave"]):
+						_tell([int(e["player"])], ["Frughi la croce di %s.", str(g["name"])])
 			"horse_taken":
 				_tell([int(e["player"])], "Monti in sella al cavallo abbandonato.")
 				receive_horses.rpc(sim.public_horses())
@@ -526,10 +557,94 @@ func _demo_step(events: Array) -> void:
 		_log("demo: over")
 
 
+## Knight pid fell for good (hardcore).
+func _fallen(pid: int) -> bool:
+	return int(sim.players.get(pid, {}).get("state", 0)) == WorldSim.PState.OUT
+
+
 func _victory(e: Dictionary) -> void:
 	_tell(names.keys(), ["%s ha portato i quattro Sigilli all'Osservatorio e vince la partita!", e["name"]])
 	receive_victory.rpc(int(e["player"]), str(e["name"]))
+	_finale_seal = ""
+	# A bot that wins has no screen: its Seal is drawn after a while (the others watch it chosen).
+	_bot_choose_at = _now() + BOT_CHOOSE_AFTER if WorldSim.is_bot_id(int(e["player"])) else -1.0
 	save_now()
+
+
+# --- The finale, watched by everyone ------------------------------------------------
+# Everyone plays it (teatro_finale.gd), each at his own pace; at the choice only the winner chooses,
+# the others watch his Seal and his held light live, and all see the ending he chose.
+
+const BOT_CHOOSE_AFTER := 75.0   # s: a bot winner's choice, about when a watcher reaches the altar
+const SEALS := ["eternita", "vita", "memoria", "dominio"]
+var _finale_seal := ""           # server: the Seal chosen ("" not yet)
+var _bot_choose_at := -1.0       # server: when the bot winner chooses (-1: not a bot)
+var finale_sel := 0              # client: the Seal the winner is on now
+var finale_held := 0.0           # client: how long he has held confirm (s)
+var finale_seal := ""            # client: the Seal he chose ("" not yet)
+var finale_winner := 0
+var finale_winner_name := ""
+var _pick_sent := 0.0
+
+
+func _server_finale_step() -> void:
+	if _bot_choose_at >= 0.0 and _now() >= _bot_choose_at and _finale_seal == "":
+		_bot_choose_at = -1.0
+		_finale_seal = SEALS[randi() % SEALS.size()]
+		receive_finale_seal.rpc(_finale_seal)
+
+
+func _winner_peer() -> int:
+	return sim.winner
+
+
+## The winner's screen: where he is in the row of Seals and how long he has held (a few times a second).
+@rpc("any_peer", "call_local", "unreliable_ordered")
+func finale_pick(sel: int, held: float) -> void:
+	if not multiplayer.is_server():
+		return
+	var pid := multiplayer.get_remote_sender_id()
+	if pid == 0:
+		pid = 1
+	if pid != _winner_peer() or _finale_seal != "":
+		return
+	receive_finale_pick.rpc(clampi(sel, 0, SEALS.size() - 1), clampf(held, 0.0, 10.0))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func finale_chosen(seal: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var pid := multiplayer.get_remote_sender_id()
+	if pid == 0:
+		pid = 1
+	if pid != _winner_peer() or _finale_seal != "" or not seal in SEALS:
+		return
+	_finale_seal = seal
+	receive_finale_seal.rpc(seal)
+
+
+@rpc("authority", "call_local", "unreliable_ordered")
+func receive_finale_pick(sel: int, held: float) -> void:
+	finale_sel = sel
+	finale_held = held
+
+
+@rpc("authority", "call_local", "reliable")
+func receive_finale_seal(seal: String) -> void:
+	finale_seal = seal
+
+
+## The winner's finale tells the server what he does at the choice.
+func _on_finale_picking(sel: int, held: float) -> void:
+	var now := _now()
+	if now - _pick_sent >= 0.1:
+		_pick_sent = now
+		finale_pick.rpc_id(1, sel, held)
+
+
+func _on_finale_picked(seal: String) -> void:
+	finale_chosen.rpc_id(1, seal)
 
 
 static func arena_variants(loc: String) -> Array:
@@ -559,6 +674,8 @@ func _on_match_finished(mid: int, winner_id: int, potions_left: Dictionary) -> v
 			"lair_lost":
 				var l: Dictionary = sim.lairs[int(e["lair"])]
 				_tell([int(e["player"])], ["%s ti ha sconfitto e tiene %d monete. Rinasci al castello.", l["monster"], int(e["gold"])])
+			"eliminated":
+				_tell(names.keys(), ["%s è caduto per sempre. Dove è caduto resta una croce con le sue cose.", str(e["name"])])
 			"victory":
 				_victory(e)
 			"guardian_lost":
@@ -589,10 +706,24 @@ func _on_match_finished(mid: int, winner_id: int, potions_left: Dictionary) -> v
 
 
 ## msg: a text, or [text, args...]: each player's screen writes it in their language (Lingua.say).
+## A knight fallen for good (hardcore) is not told he will wake at his castle: that line is cut.
 func _tell(ids: Array, msg: Variant) -> void:
 	for id: int in ids:
 		if names.has(id) and not WorldSim.is_bot_id(id):
-			receive_message.rpc_id(id, msg)
+			receive_message.rpc_id(id, _no_respawn(msg) if _fallen(id) else msg)
+
+
+const RESPAWN_LINE := " Rinasci al castello."
+
+
+static func _no_respawn(msg: Variant) -> Variant:
+	if msg is String:
+		return (msg as String).trim_suffix(RESPAWN_LINE)
+	if msg is Array and not (msg as Array).is_empty() and msg[0] is String:
+		var m: Array = (msg as Array).duplicate()
+		m[0] = (m[0] as String).trim_suffix(RESPAWN_LINE)
+		return m
+	return msg
 
 
 # --- RPCs ---------------------------------------------------------------------
@@ -754,6 +885,11 @@ func receive_horses(p_horses: Array) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
+func receive_graves(p_graves: Array) -> void:
+	_deliver(func() -> void: graves = p_graves)
+
+
+@rpc("authority", "call_local", "reliable")
 func receive_names(p_names: Dictionary) -> void:
 	names = p_names
 
@@ -836,11 +972,12 @@ func receive_dragon_news(phase: String, who: String) -> void:
 @rpc("authority", "call_local", "reliable")
 func receive_victory(pid: int, p_name: String) -> void:
 	_deliver(func() -> void:
+		finale_winner = pid
+		finale_winner_name = p_name
 		if view != null:
 			view.show_victory(pid == multiplayer.get_unique_id(), p_name)
-			# The winner's own screen plays the finale once he is back from the guardian's arena.
-			if pid == multiplayer.get_unique_id() and DisplayServer.get_name() != "headless" \
-					and OS.get_environment("FINALE") != "0":
+			# Every screen plays the finale, once back from any arena (the winner from the guardian's).
+			if DisplayServer.get_name() != "headless" and OS.get_environment("FINALE") != "0":
 				_finale_wanted = true)
 
 
@@ -854,9 +991,43 @@ func _start_finale() -> void:
 	layer.layer = 3
 	add_child(layer)
 	_finale = preload("res://scripts/teatro_finale.gd").new()
+	if finale_winner == multiplayer.get_unique_id():
+		_finale.picking.connect(_on_finale_picking)
+		_finale.picked.connect(_on_finale_picked)
+	else:   # he watches the winner choose
+		_finale.watch = self
+		_finale.chooser_name = finale_winner_name
 	layer.add_child(_finale)
 	await _finale.finished
+	# The host's screen keeps the game open (black) until the others' finales are over too: closing it
+	# would cut theirs. They leave by themselves; at most FINALE_WAIT seconds.
+	var until := _now() + FINALE_WAIT
+	if multiplayer.is_server() and not multiplayer.get_peers().is_empty():
+		var note := Label.new()
+		note.text = tr("Gli altri stanno ancora guardando il finale · Esc per chiudere la partita")
+		note.size = Vector2(1280, 40)
+		note.position = Vector2(0, 340)
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		note.add_theme_color_override("font_color", Color(0.95, 0.9, 0.78, 0.8))
+		var top := CanvasLayer.new()
+		top.layer = 30   # over the finale's black
+		add_child(top)
+		top.add_child(note)
+		await get_tree().create_timer(1.0).timeout   # an Esc still held from the finale does not count
+		while not multiplayer.get_peers().is_empty() and _now() < until and not Input.is_key_pressed(KEY_ESCAPE):
+			await get_tree().process_frame
 	get_parent()._back_to_title()
+
+
+const FINALE_WAIT := 600.0
+
+
+## Still linked to the game (the finale's watchers follow the winner's choice through it)?
+func finale_live() -> bool:
+	return not finale_cut   # the game is here (solo too) or still linked to the host
+
+
+var finale_cut := false   # the host closed the game while my finale played (main.gd)
 
 
 ## Is the finale playing (the pause menu stays shut: Esc skips its parts)?
@@ -937,7 +1108,7 @@ func _client_input(_delta: float) -> void:
 		if Input.is_action_just_pressed("inventory"):
 			view.open_pack()
 		elif Input.is_action_just_pressed("interact"):
-			if me.has("shop") and view.horse_here().is_empty():
+			if me.has("shop") and view.horse_here().is_empty() and view.grave_here().is_empty():
 				view.open_shop()
 			else:
 				_interact_seq += 1

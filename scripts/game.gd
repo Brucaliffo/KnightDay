@@ -810,7 +810,7 @@ func match_begin(mid: int, location: String, names: Dictionary, countdown: float
 		_hud.ready_text = ready
 	if not go.is_empty():
 		_hud.go_text = go
-	_hud.bars = level != "difficile"   # hard: no one knows how much is left, not even of himself
+	_hud.bars = not Difficulty.is_hard(level)   # hard: no one knows how much is left, not even of himself
 	if use_bot:
 		_bot = BotBrain.new()
 	if not intro.is_empty():
