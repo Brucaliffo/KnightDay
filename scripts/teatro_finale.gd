@@ -49,6 +49,8 @@ const LINE_GAP := 0.6     # silence between two of the Custode's lines
 ## a few, so the player is not kept waiting long over the held frame (~30 s). Not the king's story
 ## again (the paintings told it): only one Seal may be taken, and it will change all Valdombra.
 const ALTAR_LINES := ["s2_1", "s2_3", "s2_5", "scelta_1", "scelta_2", "s3_7", "s3_8"]
+const PAINT_SHADER := preload("res://scripts/pittura.gdshader")
+## The films and the altar's held frame take the chosen Seal's light.
 const TINT_SHADER := """
 shader_type canvas_item;
 uniform vec3 tint = vec3(1.0);
@@ -130,15 +132,72 @@ class _PretendWinner extends Node:
 		return true
 
 
+func _tint_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = TINT_SHADER
+	return m
+
+
+## The whole finale painted (pittura.gdshader) in one pass over the screen: the stage, the paintings,
+## the films; over it only the subtitles, titles, logo and the choice stay sharp.
+## Env FINALE_PITTURA=0: unpainted (to compare); FINALE_RAGGIO=<n>: the strokes' size.
+func _paint_layer() -> void:
+	if OS.get_environment("FINALE_PITTURA") == "0":
+		return
+	var top := CanvasLayer.new()
+	top.layer = 21   # over the films (20), under the subtitles (22) and the choice (25)
+	add_child(top)
+	var r := ColorRect.new()
+	r.size = SIZE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = PAINT_SHADER
+	if OS.get_environment("FINALE_RAGGIO") != "":
+		m.set_shader_parameter("radius", int(OS.get_environment("FINALE_RAGGIO")))
+	r.material = m
+	top.add_child(r)
+
+
 func _run() -> void:
+	_paint_layer()
+	var burst := OS.get_environment("FINALE_SCATTI")   # test: the screen every 12 s (<prefix>_<n>.png)
+	if burst != "":
+		for n in range(1, 11):
+			get_tree().create_timer(12.0 * n).timeout.connect(func() -> void:
+				get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [burst, n]))
+	# Test (TEATRO=finale, FINALE_FOTO=<prefix>, FINALE_FILM=entrata|altare|comune, FINALE_T=<s>):
+	# that film alone, the screen saved at that second (FINALE_PITTURA=0: unpainted), then the end.
+	var foto := OS.get_environment("FINALE_FOTO")
+	if foto != "":
+		_tint = _tint_material()
+		_tint.set_shader_parameter("tint", SEAL_LIGHT["vita"])
+		var which := OS.get_environment("FINALE_FILM")
+		var v := VideoStreamPlayer.new()
+		var stream := VideoStreamTheora.new()
+		stream.file = {"entrata": FILM, "altare": ALTAR_FILM}.get(which, COMMON_FILM)
+		v.stream = stream
+		v.expand = true
+		v.size = SIZE
+		v.material = _tint
+		var top := CanvasLayer.new()
+		top.layer = 20
+		add_child(top)
+		top.add_child(v)
+		v.play()
+		if which == "comune":
+			_tint.set_shader_parameter("amount", TINT)
+		while v.stream_position < float(OS.get_environment("FINALE_T")):
+			await get_tree().process_frame
+		await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(foto + ".png")
+		return
 	var shot := OS.get_environment("FINALE_GUARDA")
 	if shot != "":
 		watch = _PretendWinner.new()
 		add_child(watch)
 		chooser_name = "Ser Prova"
-		_tint = ShaderMaterial.new()
-		_tint.shader = Shader.new()
-		_tint.shader.code = TINT_SHADER
+		_tint = _tint_material()
 		set_post("fade", 0.0)
 		_skip = true
 		await _altar()
@@ -156,9 +215,7 @@ func _run() -> void:
 		paths.append(PAINTINGS % (i + 1))
 	load_ahead(paths + [DOME, ALTAR_STILL])   # read while the film plays: no hitch when the paintings come
 	music(MUSIC, -14.0)
-	_tint = ShaderMaterial.new()
-	_tint.shader = Shader.new()
-	_tint.shader.code = TINT_SHADER
+	_tint = _tint_material()
 	await _film()
 	await warm_up(paths + [DOME, ALTAR_STILL], [])   # also lets the reading threads finish first
 	bed("vento", WIND, -18.0, 2.0)   # already rising if the film faded into it
