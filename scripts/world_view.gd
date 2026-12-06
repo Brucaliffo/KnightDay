@@ -2291,6 +2291,9 @@ func _draw_hud() -> void:
 		var house: String = WorldSim.HOUSES[WorldSim.ZONES.find(_weather_shown)]
 		var sub := tr("È la tua terra: a te non fa niente.") if native \
 			else tr("Per chi non è dei %s: %s") % [house, tr(WEATHER_EFFECT[_weather_shown])]
+		if Demo.on():   # the demo's one land spares nobody, its own house neither
+			sub = tr(WEATHER_EFFECT[_weather_shown])
+			sub = sub.left(1).to_upper() + sub.substr(1)
 		_notice(tr(WEATHER_TITLE[_weather_shown]), sub, 150.0, 30)
 	# Messages, bottom left (the key hints that were under them are gone: the controls are in Options).
 	var y := 700.0

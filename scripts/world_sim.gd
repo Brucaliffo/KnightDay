@@ -1405,13 +1405,15 @@ func step(delta: float) -> Array:
 
 
 ## Foretells, breaks and ends the weather. Events: "weather_coming", "weather_start",
-## "weather_end", each with its "zone".
+## "weather_end", each with its "zone". In the demo it comes only to the open land.
 func _step_weather(events: Array) -> void:
-	if demo:
-		return
+	if demo and not weather.is_empty() and weather["zone"] != DEMO_ZONE:   # a full game's save: not over a shut land
+		weather = {}
 	if weather.is_empty():
 		if time >= weather_next:
 			var lands: Array = ZONES.filter(func(z: String) -> bool: return z != weather_last)
+			if demo:   # the demo: only the open land, time after time
+				lands = [DEMO_ZONE]
 			var zone: String = lands[weather_rng.randi() % lands.size()]
 			var start := time + WEATHER_WARN
 			weather = {"zone": zone, "start": start, "end": start + weather_rng.randf_range(WEATHER_TIME.x, WEATHER_TIME.y),
@@ -1441,13 +1443,13 @@ func weather_zone() -> String:
 
 
 ## What the weather does to knight `p` where he stands: WEATHERS[zone], or {} if nothing (clear
-## sky, another land, or his own house's land).
+## sky, another land, or his own house's land, except in the demo, where it is everybody's land).
 func weather_hits(p: Dictionary) -> Dictionary:
 	var zone := weather_zone()
 	if zone.is_empty() or zone_at(p["pos"]) != zone:
 		return {}
 	var home := int(p.get("home", -1))
-	if home >= 0 and home < ZONES.size() and ZONES[home] == zone:
+	if not demo and home >= 0 and home < ZONES.size() and ZONES[home] == zone:   # the demo's one land spares nobody
 		return {}
 	return WEATHERS[zone]
 

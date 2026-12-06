@@ -129,7 +129,7 @@ func start_server(p_dedicated: bool, p_name: String, p_seed: int = 0, p_mode: St
 	game.match_finished.connect(_on_match_finished)
 	_log("map ready: %d lairs" % sim.lairs.size())
 	var clima := OS.get_environment("CLIMA")   # test: CLIMA=palude (rovine, foresta, monti) foretells it at once
-	if WorldSim.WEATHERS.has(clima) and not sim.demo:
+	if WorldSim.WEATHERS.has(clima) and (not sim.demo or clima == WorldSim.DEMO_ZONE):
 		var last := float(OS.get_environment("CLIMA_MINUTI")) * 60.0   # CLIMA_MINUTI=20: it lasts that long
 		sim.force_weather(clima, 0.0 if not debug_fights.is_empty() else 3.0,   # with --fight: on from the first fight
 			last if last > 0.0 else WorldSim.WEATHER_TIME.y)

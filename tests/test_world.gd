@@ -404,12 +404,25 @@ func _weather() -> void:
 		var renamed = WorldSim.from_save(old)
 		var re_lair: Dictionary = renamed.lairs.filter(func(l: Dictionary) -> bool: return l["id"] == swamp[0]["id"])[0]
 		_check(re_lair["monster"] == WorldSim.MONSTERS["palude"][0], "an old save shows the lair's new monster")
-	# Not in the demo.
+	# In the demo only over the open land, time after time; a save's weather elsewhere is dropped.
 	var d := WorldSim.new(6)
 	d.demo = true
-	d.weather_next = 0.0
+	for i in 3:
+		d.weather = {}
+		d.weather_next = d.time
+		_run(d, 1.0)
+		_check(not d.weather.is_empty() and d.weather["zone"] == WorldSim.DEMO_ZONE, "in the demo the weather comes to the Ruins only")
+	d.force_weather("palude")
 	_run(d, 1.0)
-	_check(d.weather.is_empty(), "no weather in the demo")
+	_check(d.weather.is_empty() or d.weather["zone"] == WorldSim.DEMO_ZONE, "in the demo no weather over a shut land")
+	# ...and it hits the Ruins' own house too, which is the only one played in the demo.
+	var dp := d.add_player(1, "Io", false, 0)
+	d.force_weather(WorldSim.DEMO_ZONE, 0.0)
+	_run(d, 0.5)
+	dp["pos"] = WorldSim.demo_rect().get_center()
+	_check(not d.weather_hits(dp).is_empty(), "in the demo the storm slows the De' Ferrai on their own land")
+	d.demo = false
+	_check(d.weather_hits(dp).is_empty(), "out of the demo their own land spares them")
 
 
 ## The Keeper's Judgement: the order of the hands, Keepers as wild Seals, the curse.
