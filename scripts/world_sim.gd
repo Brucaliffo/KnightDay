@@ -557,8 +557,9 @@ func _make_outpost(id: int, p_name: String, zone: String, pos: Vector2) -> Dicti
 
 func _make_lair(id: int, zone: String, p: Vector2, level: int) -> Dictionary:
 	var kinds: Array = MONSTERS[zone]
-	# "bg": which painted arena this lair uses, drawn once at the start like monster and loot,
-	# so going back to the same lair shows the same place. world.gd maps it onto the variants.
+	# "bg": a roll drawn once at the start like monster and loot. The fights no longer use it to
+	# pick their painting (world.gd _fight_location takes each land's paintings in turn); it is
+	# kept for world.gd arena_location and the saves that already carry it.
 	return {"id": id, "zone": zone, "pos": p, "level": level, "monster": kinds[level - 1],
 		"loot": _lair_loot(level), "raided": false, "busy": false, "bg": rng.randi_range(0, 999)}
 

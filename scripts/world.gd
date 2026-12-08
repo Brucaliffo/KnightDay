@@ -31,6 +31,7 @@ var lag_ms: int = 0
 
 # Server
 var sim: WorldSim = null
+var _next_painting := {}          # land -> which of its paintings the next fight there takes (_fight_location)
 var _pub_accum: float = 0.0
 var _priv_accum: float = 0.0
 
@@ -497,13 +498,32 @@ func _server_step(delta: float) -> void:
 			receive_private.rpc_id(pid, st)
 
 
-## Where a fight opening on the map takes place (arena_location, guardian_location).
+## Where a fight opening on the map takes place (arena_location, guardian_location). Every fight in
+## a land takes the next of all its paintings in turn, the open arenas and the lairs alternating
+## (foresta, tana_foresta/1, foresta/2, tana_foresta/2...), so all six are seen, a duel or a lair alike.
 func _fight_location(e: Dictionary) -> String:
 	if e["kind"] == "guardian":
 		return guardian_location()
-	var in_lair: bool = e["kind"] == "lair"
-	var roll: int = int(sim.lairs[int(e["lair"])]["bg"]) if in_lair else randi_range(0, 999)
-	return arena_location(str(e["zone"]), in_lair, roll)
+	var zone := str(e["zone"])
+	var all := zone_paintings(zone)
+	if OS.get_environment("UI_ARENA") != "" or all.is_empty():
+		return arena_location(zone, e["kind"] == "lair", randi_range(0, 999))
+	var i := int(_next_painting.get(zone, randi() % all.size())) % all.size()
+	_next_painting[zone] = (i + 1) % all.size()
+	return all[i]
+
+
+## All the paintings of a land, the open ones and the lairs' taking turns.
+static func zone_paintings(zone: String) -> Array:
+	var open := arena_variants(zone)
+	var lair := arena_variants("tana_" + zone)
+	var out: Array = []
+	for i in maxi(open.size(), lair.size()):
+		if i < open.size():
+			out.append(open[i])
+		if i < lair.size():
+			out.append(lair[i])
+	return out
 
 
 ## Arena background: inside the lair for a monster fight ("tana_palude"...), the zone outdoors
