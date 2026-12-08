@@ -738,7 +738,7 @@ func _lobby_begin() -> void:
 	_world.difficulty_choice = _lobby_difficulty
 	_host(false, reserved)
 	for id: int in guests:
-		lobby_go.rpc_id(id, _world.difficulty())
+		lobby_go.rpc_id(id, _world.difficulty(), _lobby_saved.is_empty())
 
 
 ## The host changes how many bots come in (step: +1 or -1).
@@ -1008,9 +1008,12 @@ func lobby_house_taken() -> void:
 	_close_house_screen()
 
 
+## new_game: the game starts now, from the waiting room: the friend starts inside his castle too
+## (not when he comes into a game already running, nor into a saved one).
 @rpc("authority", "reliable")
-func lobby_go(difficulty: String) -> void:
+func lobby_go(difficulty: String, new_game: bool = false) -> void:
 	_game_difficulty = difficulty
+	_world.intro = new_game
 	_close_house_screen()
 	_my_chosen = false
 	_enter_game()
