@@ -73,6 +73,7 @@ var _plain_t: float = 0.0         # > 0 after Square alone: forward is held back
 var _bot: BotBrain = null
 var _hitstop: float = 0.0
 var _carica_left := 0.0   # test BOT_CARICA: seconds the blow is still held
+var _arena_view: ArenaView = null   # the painted arena (its birds take fright at heavy blows)
 var _trauma: float = 0.0
 var _shake_t: float = 0.0
 var _banner_until: float = 0.0
@@ -121,6 +122,7 @@ func _build_visuals(location: String) -> void:
 	var arena := ArenaView.new()
 	_stage.add_child(arena)
 	var foreground := arena.setup(location)
+	_arena_view = arena
 	_arena_light = arena.light
 	if OS.get_environment("UI_LIGHT_TEST") != "":   # test: a strong green torch on the left of the floor
 		var tl: PointLight2D = (load("res://scripts/fire_light.gd") as GDScript).call("make", Color(0.1, 1, 0.1), 400.0, 4.0)
@@ -379,8 +381,15 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	# The Witness's fight is seen from as far back as the swarm: its step behind the knight wants room.
 	var wide := swarm or entries.any(func(x: Dictionary) -> bool: return str(x.get("kind", "")) == Monsters.GUARDIAN)
 	if swarm:
+		# How many, and how fast, is the host's difficulty's (difficulty.gd "swarm").
+		var lv := clampi(int(entries.filter(func(x: Dictionary) -> bool: return int(x.get("swarm", 0)) > 0)[0].get("level", 1)), 1, 3)
+		var rule: Array = Difficulty.of(str(Settings.get_value("difficolta")))["swarm"][lv]
 		m["swarm"] = true
-		m["on_floor"] = int(entries.filter(func(x: Dictionary) -> bool: return int(x.get("swarm", 0)) > 0)[0]["swarm"])
+		m["swarm_rule"] = rule
+		m["swarm_total"] = randi_range(int(rule[0]), int(rule[1]))
+		m["standing"] = 0
+		m["slow_in"] = randf_range(float(rule[4]), float(rule[5]))
+		m["last_side"] = -1 if randf() < 0.5 else 1
 	if wide:
 		# Seen from further back (match_begin), the floor reaches as near the screen's edges as
 		# the usual one does: ARENA_MIN from the left edge, at this size.
@@ -411,6 +420,8 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 		elif not first.is_empty():
 			f.x = LAIR_KNIGHT.x
 			f.z = LAIR_KNIGHT.y
+	if swarm and (m["reserve"] as Array).size() > int(m["swarm_total"]):
+		(m["reserve"] as Array).resize(int(m["swarm_total"]))   # all alike: the easier levels send fewer
 	_plant_fixed(sim)
 	# A fight between bots only (a bot knight in a lair, two bot knights) runs to the end
 	# with nobody watching; one with players ends when the last of them leaves.
@@ -636,40 +647,54 @@ func _next_wave(mid: int, m: Dictionary, delta: float) -> void:
 
 
 ## A lair's swarm (WorldSim.is_swarm): once the countdown is over its monsters walk in from the
-## left and right edges of the floor, a few at a time, one behind the other; the next few come a
-## few seconds later (sooner if none is left standing), never more standing at once than the
-## lair's level allows (WorldSim.SWARM: 3, 2, 1; the arena holds 4 fighters).
+## left and right edges of the floor, one behind the other. How many stand at once is the
+## difficulty's (difficulty.gd "swarm": usual, most): the floor is kept at the usual count (at once
+## when it is clear, SWARM_REFILL later if some are still standing); one more past it comes in only
+## when the knight is slow, a few seconds with no kill (the clock starts over at each kill), up to
+## the most. They tend to come from the side the last one came from (SWARM_SAME_SIDE).
 const SWARM_ZOOM := 0.8          # the swarm is seen from further back: all drawn this big (as the dragon's fight)
 const SWARM_PIN_Y := 309.0        # ...the floor kept where it is painted (its middle row stays put)
-const SWARM_EVERY := [3.0, 6.0]   # seconds between one group and the next, drawn each time
-const SWARM_CLEARED := 1.2        # ...or this long once the floor is clear
+const SWARM_REFILL := 2.0         # seconds before a fallen one is replaced while others still stand
+const SWARM_SAME_SIDE := 0.7      # chance the next one comes from the side the last one came from
 const FALLEN_SEEN := 0.5          # a fallen monster is taken off the field no sooner (seen dead first)
 const SWARM_IN := 70.0            # where they stop on coming in, this far inside the edge of the floor...
 const SWARM_DEPTH := 140.0        # ...this much further for each one behind on the same side
 const SWARM_OUT := 400.0          # they start this far outside it (off screen)...
 const SWARM_FILE := 200.0         # ...one behind the other, this far apart: they come out one at a time
 const SWARM_Z := [100.0, 30.0, 150.0]
-## How a group comes out: -1 a monster from the left, 1 from the right.
-const SWARM_GROUPS := [[-1], [1], [-1, 1], [-1, -1], [1, 1], [-1, 1, 1], [-1, -1, 1]]
 
 func _next_swarm(mid: int, m: Dictionary, delta: float) -> void:
 	var sim: ArenaSim = m["sim"]
 	var reserve: Array = m["reserve"]
 	if reserve.is_empty() or sim.finished or sim.time < sim.hold_until:
 		return   # alone on the floor through the countdown: they come out at the cry
+	var rule: Array = m["swarm_rule"]
+	var usual := int(rule[2])
+	var most := int(rule[3])
 	var standing := 0
 	for f: FighterSim in sim.fighters.values():
 		if not f.kind.is_empty() and f.is_alive():
 			standing += 1
+	if standing < int(m["standing"]):   # a kill: the slow clock starts over, the gap is refilled
+		m["slow_in"] = randf_range(float(rule[4]), float(rule[5]))
+		m["next_in"] = SWARM_REFILL
+	m["standing"] = standing
+	var want := 0
 	if standing == 0:
-		m["next_in"] = minf(float(m["next_in"]), SWARM_CLEARED)
-	m["next_in"] = float(m["next_in"]) - delta
-	var room := mini(int(m["on_floor"]) - standing, reserve.size())
-	if float(m["next_in"]) > 0.0 or room <= 0:
+		want = usual                     # a clear floor fills at once
+	elif standing < usual:
+		m["next_in"] = float(m["next_in"]) - delta
+		if float(m["next_in"]) <= 0.0:
+			want = usual - standing
+	elif standing < most:
+		m["slow_in"] = float(m["slow_in"]) - delta
+		if float(m["slow_in"]) <= 0.0:
+			want = 1                     # too slow: one more
+	want = mini(want, reserve.size())
+	if want <= 0:
 		return
-	# One just fallen waits a beat before making room: taken off in the very moment it died (the
-	# next group ready, held only by a full floor), no screen had seen it dead yet, and its view
-	# went with it instead of staying on the ground as a corpse.
+	# One just fallen waits a beat before making room: taken off in the very moment it died, no
+	# screen had seen it dead yet, and its view went with it instead of staying on the ground.
 	for f: FighterSim in sim.fighters.values():
 		if not f.kind.is_empty() and not f.is_alive() and f.state_t < FALLEN_SEEN:
 			return
@@ -677,12 +702,15 @@ func _next_swarm(mid: int, m: Dictionary, delta: float) -> void:
 	for f: FighterSim in sim.fighters.values():
 		if not f.kind.is_empty() and not f.is_alive():
 			sim.remove_fighter(f.id)
-	var fits: Array = SWARM_GROUPS.filter(func(g: Array) -> bool: return g.size() <= room)
-	var group: Array = fits.pick_random()
+	# Those still walking in from a side: a new one files in behind them.
 	var on_side := {-1: 0, 1: 0}
-	for side: int in group:
-		if reserve.is_empty() or not sim.has_free_slot():
-			break
+	for f: FighterSim in sim.fighters.values():
+		if not f.kind.is_empty() and f.is_alive() and f.entering and not is_nan(f.enter_x):
+			on_side[-1 if f.enter_x < 640.0 else 1] += 1
+	var n := 0
+	while n < want and not reserve.is_empty() and sim.has_free_slot():
+		var side: int = m["last_side"] if randf() < SWARM_SAME_SIDE else -int(m["last_side"])
+		m["last_side"] = side
 		var f := _add_entry(mid, m, reserve.pop_front())
 		var k: int = on_side[side]
 		on_side[side] = k + 1
@@ -692,9 +720,12 @@ func _next_swarm(mid: int, m: Dictionary, delta: float) -> void:
 		f.z = SWARM_Z[(k + (0 if side < 0 else 1)) % SWARM_Z.size()]
 		f.entering = true
 		f.facing = -side
-	m["next_in"] = randf_range(SWARM_EVERY[0], SWARM_EVERY[1])
+		n += 1
+	m["standing"] = standing + n
+	m["slow_in"] = randf_range(float(rule[4]), float(rule[5]))
+	m["next_in"] = SWARM_REFILL
 	sim.reserve = reserve.size()
-	_log("fight %d: %d monsters come in (%d left)" % [mid, group.size(), reserve.size()])
+	_log("fight %d: %d monsters come in (%d left)" % [mid, n, reserve.size()])
 
 
 ## A peer left: drop his knight (the fight then ends against him).
@@ -1299,6 +1330,8 @@ func _breathe(frame: Dictionary) -> void:
 
 func _feedback(trauma: float, hitstop: float) -> void:
 	_trauma = clampf(_trauma + trauma, 0.0, 1.0)
+	if trauma >= 0.8 and is_instance_valid(_arena_view):   # a heavy blow: the birds take fright
+		_arena_view.startle()
 	if _hitstop <= 0.0:   # one freeze per impact; don't stack
 		_hitstop = hitstop
 

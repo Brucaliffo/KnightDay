@@ -78,7 +78,8 @@ const SPEED := 180.0              # map units per second
 const STONE_SLOW := 0.93          # each Seal you carry slows you a little (pursuers can catch you)
 const ROOM_TOWN := 10             # a tavern room in a village...
 const ROOM_CASTLE := 30           # ...and in someone else's castle (your own is free)
-## A lair's swarm (game.gd _next_swarm), by level: [fewest, most, most standing at once].
+## A lair's swarm (game.gd _next_swarm), by level: [fewest, most, most standing at once]. The most
+## there can be: the difficulty (difficulty.gd "swarm") sends fewer, and sets how many stand at once.
 const SWARM := {1: [6, 10, 3], 2: [3, 7, 2], 3: [1, 3, 1]}
 ## ...each with this share of its life, by level: level 1's go down quickly (there are many),
 ## level 2's a little sooner, level 3's (LAIR3_HP over it) only just.

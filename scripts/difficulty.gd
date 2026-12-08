@@ -19,15 +19,19 @@ extends RefCounted
 ##           made); after the last he is out and a cross keeps his things. 0 or missing: no limit
 ##   boss_hp, boss_power   the lone monster of a level 3 lair: health and damage, times these on
 ##           top of the above (on easy a boss took 4 blows to fell a knight in full plate, and 12 to fall)
+##   swarm   a lair's swarm, by lair level: [fewest, most, usual, most, slow_min, slow_max]: how many
+##           come in all (within WorldSim.SWARM's draw), how many stand at once as a rule, how many at
+##           most; past the usual one more comes in only if the knight is slow, after slow_min..max
+##           seconds with no kill (game.gd _next_swarm). A clear floor fills at once.
 
 const DEFAULT := "medio"
 const NAMES := {"facile": "Facile", "medio": "Medio", "difficile": "Difficile", "hardcore": "Hardcore"}   # options order
 const LEVELS := {
-	"facile": {"power": 0.7, "hp": 0.8, "none": 0.5, "learn": 5, "skill": -0.25, "pace": 1.5, "combo": 0.0, "ranged_cd": [9.0, 12.0], "gold": 0.1, "horse": true, "boss_hp": 0.5, "boss_power": 0.6},
-	"medio": {"power": 1.0, "hp": 1.0, "none": 0.25, "learn": 3, "skill": 0.0, "pace": 1.0, "combo": 0.0, "ranged_cd": [5.0, 8.0], "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
-	"difficile": {"power": 1.4, "hp": 1.4, "none": 0.05, "learn": 2, "skill": 0.45, "pace": 0.6, "combo": 0.6, "ranged_cd": [4.0, 6.0], "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0},
+	"facile": {"power": 0.7, "hp": 0.8, "none": 0.5, "learn": 5, "skill": -0.25, "pace": 1.5, "combo": 0.0, "ranged_cd": [9.0, 12.0], "gold": 0.1, "horse": true, "boss_hp": 0.5, "boss_power": 0.6, "swarm": {1: [3, 5, 2, 3, 10.0, 12.0], 2: [2, 3, 1, 2, 14.0, 16.0], 3: [1, 1, 1, 1, 0.0, 0.0]}},
+	"medio": {"power": 1.0, "hp": 1.0, "none": 0.25, "learn": 3, "skill": 0.0, "pace": 1.0, "combo": 0.0, "ranged_cd": [5.0, 8.0], "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0, "swarm": {1: [4, 7, 2, 3, 5.0, 7.0], 2: [2, 5, 1, 2, 10.0, 12.0], 3: [1, 2, 1, 1, 0.0, 0.0]}},
+	"difficile": {"power": 1.4, "hp": 1.4, "none": 0.05, "learn": 2, "skill": 0.45, "pace": 0.6, "combo": 0.6, "ranged_cd": [4.0, 6.0], "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0, "swarm": {1: [6, 10, 3, 4, 8.0, 10.0], 2: [3, 7, 1, 2, 8.0, 10.0], 3: [1, 3, 1, 1, 0.0, 0.0]}},
 	# All of "difficile", and lives.
-	"hardcore": {"power": 1.4, "hp": 1.4, "none": 0.05, "learn": 2, "skill": 0.45, "pace": 0.6, "combo": 0.6, "ranged_cd": [4.0, 6.0], "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0, "lives": 5},
+	"hardcore": {"power": 1.4, "hp": 1.4, "none": 0.05, "learn": 2, "skill": 0.45, "pace": 0.6, "combo": 0.6, "ranged_cd": [4.0, 6.0], "gold": 0.25, "horse": false, "boss_hp": 1.0, "boss_power": 1.0, "lives": 5, "swarm": {1: [6, 10, 3, 4, 8.0, 10.0], 2: [3, 7, 1, 2, 8.0, 10.0], 3: [1, 3, 1, 1, 0.0, 0.0]}},
 }
 
 
