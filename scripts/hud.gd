@@ -1,6 +1,6 @@
 extends Control
 const ResFile = preload("res://scripts/res_file.gd")
-## HUD drawn by hand: the health and stamina plates (mine left, the other side's right), the "get ready" countdown, a cloth ribbon for the
+## HUD drawn by hand: my house seal with my health and stamina as brush strokes (top left), a bar over everyone else's head, the "get ready" countdown, a cloth ribbon for the
 ## round and the end of the fight (high up, above the heads, never over a finisher), control hints.
 
 const Lingua = preload("res://scripts/lingua.gd")
@@ -15,8 +15,6 @@ var roster: Dictionary = {}   # id -> name
 var my_id: int = 0
 var banner: String = ""
 var lag_ms: int = 0
-## Health and stamina bars; off on "difficile", the host's choice (game.gd match_begin).
-var bars := true
 var pad := false                   # the help line shows the pad's buttons (game.gd sets it)
 ## Seconds left of the "get ready" countdown; below zero it shows go_text for a moment,
 ## -INF when there is none.
@@ -30,25 +28,37 @@ const GO_TIME := 1.3
 var _result: Dictionary = {}
 var _result_t: float = 0.0
 
-## The bars: a painted iron plate (assets/ui/barra_vita.png, tools/gen_images.py barra_vita), mine
-## at the top left, the other side's at the top right, mirrored, one under the other.
-## Places in the plate's own pixels.
-const PLATE_FILE := "res://assets/ui/barra_vita.png"
-const PLATE_W := 310.0            # on screen
-const PLATE_HP := Rect2(197, 58, 748, 62)
-const PLATE_ST := Rect2(196, 130, 749, 21)
-const PLATE_MEDAL := Vector2(96, 100)
-const PLATE_MEDAL_R := 66.0
-const PLATE_MARGIN := Vector2(16, 10)
-const PLATE_ROW := 86.0           # from one plate to the one under it (with its name)
+## My health and stamina: my house's wax seal at the top left and two painted brush strokes
+## out of it, red over ochre (scripts/pennellata.gdshader; art from tools/hud_pennellate.py).
+## Everyone else fighting: a thin bar over the head, where game.gd says the head is (heads).
+const PENNELLATA := preload("res://scripts/pennellata.gdshader")
+const HUD_ART := "res://assets/ui/hud/"
+const SEALS := ["malaspina", "de_ferrai", "valdieri", "roccabruna"]   # by house (WorldSim.HOUSES; a knight's colour is his house)
+const SEAL_AT := Vector2(12, 8)
+const SEAL_SIZE := 78.0
+const HP_STROKE := Vector2(300, 27)
+const ST_STROKE := Vector2(262, 12)
 const HP_COLOR := Color("b3302c")
-const ST_COLOR := Color("d4a24c")
+const INK_RED := Color("8e1a14")      # the drops off the red stroke
 const TRAIL_HOLD := 0.45          # seconds before the trail starts to drain
 const TRAIL_SPEED := 0.6          # of a full bar per second
-static var _plate: Texture2D = null
-const PORTRAITS := "res://assets/ui/ritratti/"
-static var _portraits: Dictionary = {}   # id -> Texture2D, or null when there is none
 var _trail: Dictionary = {}       # id -> [ratio shown by the trail, seconds since the blow]
+var _seal: TextureRect = null
+var _hp_stroke: TextureRect = null
+var _st_stroke: TextureRect = null
+var _seal_house := -1
+## What the strokes show, eased towards the truth: [health, stamina].
+var _shown := [-1.0, -1.0]
+var _flash := 0.0
+var _fresh := 0.0
+var _pulse_t := 0.0
+## Ink drops flying off the red stroke's tip after a blow: [position, velocity, seconds left, radius].
+var _drops: Array = []
+## Over the heads: id -> [where the name over the head is on screen, alpha] (game.gd, every frame).
+var heads: Dictionary = {}
+const BAR_SIZE := Vector2(84, 10)
+var _head_strokes: Dictionary = {}   # id -> its small red stroke (TextureRect, pennellata.gdshader)
+const BAR_DROP := -4.0            # from where a name would be written: well clear of the head
 
 const RIBBON_Y := 150.0           # below the knights' panels, above the tallest monster's head
 const UNFURL := 0.45              # seconds for a ribbon to open
@@ -60,7 +70,50 @@ const CLOTH_LOSS := Ribbon.CHARCOAL
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # the plates, drawn small
+	_hp_stroke = _stroke("pennellata_vita.png", HP_STROKE, 0.0)
+	_hp_stroke.position = SEAL_AT + Vector2(SEAL_SIZE - 16.0, SEAL_SIZE * 0.5 - HP_STROKE.y - 1.0)
+	_st_stroke = _stroke("pennellata_stamina.png", ST_STROKE, 3.3)
+	_st_stroke.position = SEAL_AT + Vector2(SEAL_SIZE - 18.0, SEAL_SIZE * 0.5 + 4.0)
+	_seal = TextureRect.new()   # over the strokes' start, as if they came out of it
+	_seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_seal.size = Vector2.ONE * SEAL_SIZE
+	_seal.pivot_offset = _seal.size * 0.5
+	_seal.position = SEAL_AT
+	_seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_seal.visible = false
+	add_child(_seal)
+
+
+func _stroke(file: String, size: Vector2, seed: float) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = _art(file)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.size = size
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = PENNELLATA
+	m.set_shader_parameter("seed", seed)
+	r.material = m
+	r.visible = false
+	add_child(r)
+	return r
+
+
+static var _arts: Dictionary = {}   # file -> Texture2D (or null)
+
+
+static func _art(file: String) -> Texture2D:
+	if not _arts.has(file):
+		var path := HUD_ART + file
+		var tex: Texture2D = null
+		if ResFile.exists(path):
+			var img := ResFile.image(path)
+			img.generate_mipmaps()   # drawn much smaller than stored
+			tex = ImageTexture.create_from_image(img)
+		_arts[file] = tex
+	return _arts[file]
 
 
 func _process(delta: float) -> void:
@@ -77,7 +130,75 @@ func _process(delta: float) -> void:
 		else:
 			t[0] = move_toward(float(t[0]), r, TRAIL_SPEED * delta)
 		_trail[id] = t
+	_update_strokes(delta)
+	_update_head_strokes(delta)
 	queue_redraw()
+
+
+## The seal and the strokes follow my knight; nobody's (watching, or down to the monsters): none.
+func _update_strokes(delta: float) -> void:
+	var mine := frame.has(my_id) and str((frame[my_id] as Dictionary).get("kind", "")).is_empty()
+	_seal.visible = mine
+	_hp_stroke.visible = mine
+	_st_stroke.visible = mine
+	_update_drops(delta)
+	if not mine:
+		_shown = [-1.0, -1.0]
+		return
+	var f: Dictionary = frame[my_id]
+	var house := int(f["color"]) % SEALS.size()
+	if house != _seal_house:
+		_seal_house = house
+		_seal.texture = _art("sigillo_%s.png" % SEALS[house])
+	var real := [_hp_ratio(f), _st_ratio(f)]
+	if OS.get_environment("UI_PENNELLATE") != "":   # test: the strokes at these levels ("vita,stamina")
+		var lv := OS.get_environment("UI_PENNELLATE").split_floats(",")
+		real = [lv[0], lv[1] if lv.size() > 1 else lv[0]]
+	var hp := float(real[0])
+	var st := float(real[1])
+	if float(_shown[0]) > hp + 0.01:
+		_flash = 1.0   # a blow: the ink flares and drops fly off the tip
+		_splash(float(_shown[0]) - hp)
+	_flash = maxf(0.0, _flash - 4.0 * delta)
+	for i in 2:
+		if float(_shown[i]) < 0.0:
+			_shown[i] = real[i]
+		_shown[i] = lerpf(float(_shown[i]), float(real[i]), 1.0 - exp(-10.0 * delta))
+	# Stamina coming back: the tip is wet while it is painted on.
+	_fresh = lerpf(_fresh, 1.0 if st > float(_shown[1]) + 0.002 else 0.0, 1.0 - exp(-6.0 * delta))
+	var hm := _hp_stroke.material as ShaderMaterial
+	hm.set_shader_parameter("level", _shown[0])
+	hm.set_shader_parameter("trail", maxf(float(_shown[0]), float((_trail.get(my_id, [0.0]) as Array)[0])))
+	hm.set_shader_parameter("flash", _flash)
+	var sm := _st_stroke.material as ShaderMaterial
+	sm.set_shader_parameter("level", _shown[1])
+	sm.set_shader_parameter("trail", _shown[1])
+	sm.set_shader_parameter("fresh", _fresh)
+	# Out of breath: under what the guard needs it flickers (no guard, no blows).
+	var need := FighterSim.GUARD_MIN / float(f.get("max_stamina", FighterSim.MAX_STAMINA))
+	sm.set_shader_parameter("danger", 1.0 - smoothstep(need, need + 0.08, st))
+	# Little life left: the seal beats like a heart, faster as it empties.
+	var low := 1.0 - smoothstep(0.12, 0.3, hp) if hp > 0.0 else 0.0
+	_pulse_t += delta * (5.0 + 5.0 * low)
+	var beat := pow(maxf(0.0, sin(_pulse_t)), 8.0) * low
+	_seal.scale = Vector2.ONE * (1.0 + 0.09 * beat)
+	_seal.modulate = Color(1.0 + 0.5 * beat, 1.0, 1.0)
+
+
+## Drops of red ink off the stroke's tip, more for a heavier blow.
+func _splash(lost: float) -> void:
+	var tip := _hp_stroke.position + Vector2(HP_STROKE.x * (0.035 + 0.965 * float(_shown[0])), HP_STROKE.y * 0.5)
+	for i in clampi(int(lost * 40.0) + 3, 3, 9):
+		_drops.append([tip + Vector2(randf_range(-4, 4), randf_range(-6, 6)),
+			Vector2(randf_range(40, 190), randf_range(-170, 30)), randf_range(0.35, 0.7), randf_range(1.2, 3.2)])
+
+
+func _update_drops(delta: float) -> void:
+	for d: Array in _drops:
+		d[1] = (d[1] as Vector2) + Vector2(0, 700.0 * delta)
+		d[0] = (d[0] as Vector2) + (d[1] as Vector2) * delta
+		d[2] = float(d[2]) - delta
+	_drops = _drops.filter(func(d: Array) -> bool: return float(d[2]) > 0.0)
 
 
 func show_result(r: Dictionary) -> void:
@@ -90,8 +211,8 @@ func _draw() -> void:
 	var ids: Array = frame.keys()
 	ids.sort_custom(func(a: int, b: int) -> bool: return int(frame[a]["color"]) < int(frame[b]["color"]))
 
-	if bars:
-		_draw_plates(font, ids)
+	for d: Array in _drops:
+		draw_circle(d[0], float(d[3]), Color(INK_RED, clampf(float(d[2]) * 3.0, 0.0, 1.0)))
 
 	if not banner.is_empty() and _result.is_empty():
 		_ribbon(font, tr(banner), "", CLOTH_WIN, 1.0, 1.0)
@@ -112,93 +233,62 @@ static func _hp_ratio(f: Dictionary) -> float:
 	return clampf(float(f["hp"]) / float(f.get("max_hp", FighterSim.MAX_HP)), 0.0, 1.0)
 
 
-## Who stands with me (left, me first) and who against (right). Watching without fighting,
-## the knights are on the left and the monsters on the right (two knights: the first on the left).
-func _sides(ids: Array) -> Array:
-	if frame.has(my_id) and str((frame[my_id] as Dictionary).get("kind", "")).is_empty():
-		return [[my_id], ids.filter(func(id: int) -> bool: return id != my_id)]
-	var knights := ids.filter(func(id: int) -> bool: return str((frame[id] as Dictionary).get("kind", "")).is_empty())
-	var monsters := ids.filter(func(id: int) -> bool: return not knights.has(id))
-	if monsters.is_empty() and knights.size() > 1:
-		return [knights.slice(0, 1), knights.slice(1)]
-	return [knights, monsters]
+static func _st_ratio(f: Dictionary) -> float:
+	return clampf(float(f["stamina"]) / float(f.get("max_stamina", FighterSim.MAX_STAMINA)), 0.0, 1.0)
 
 
-func _draw_plates(font: Font, ids: Array) -> void:
-	if _plate == null and ResFile.exists(PLATE_FILE):
-		var img := ResFile.image(PLATE_FILE)
-		img.generate_mipmaps()   # drawn at about a third of its size
-		_plate = ImageTexture.create_from_image(img)
-	var sides := _sides(ids)
-	for s in 2:
-		var row := 0
-		for id: int in sides[s]:
-			_draw_plate(font, id, s == 1, PLATE_MARGIN.y + row * PLATE_ROW)
-			row += 1
-
-
-## One plate: x mirrored on the right side, so its bars empty toward the middle of the screen.
-func _draw_plate(font: Font, id: int, mirror: bool, y: float) -> void:
-	var f: Dictionary = frame[id]
-	var k := PLATE_W / (float(_plate.get_width()) if _plate != null else 1024.0)
-	var origin := Vector2(1280.0 - PLATE_MARGIN.x if mirror else PLATE_MARGIN.x, y)
-	var sx := -k if mirror else k
-	draw_set_transform(origin, 0.0, Vector2(sx, k))
-	var hp := _hp_ratio(f)
-	var st := clampf(float(f["stamina"]) / float(f.get("max_stamina", FighterSim.MAX_STAMINA)), 0.0, 1.0)
-	var trail := float((_trail.get(id, [hp, 0.0]) as Array)[0])
-	if _plate == null:   # not generated yet: a plain dark plate
-		draw_rect(Rect2(0, 20, 1000, 170), Color("1d1a18", 0.9))
-		draw_circle(PLATE_MEDAL, PLATE_MEDAL_R + 12.0, Color("1d1a18", 0.9))
-	else:
-		draw_texture(_plate, Vector2.ZERO)
-	_fill(PLATE_HP, trail, Color("e8d6b0", 0.55))
-	_fill(PLATE_HP, hp, HP_COLOR)
-	_fill(PLATE_ST, st, ST_COLOR)
-	# The medallion: a knight's colour, a monster's dark blood.
-	var monster := not str(f.get("kind", "")).is_empty()
-	var col: Color = Color("5a1712") if monster else KnightView.PALETTE[int(f["color"]) % KnightView.PALETTE.size()].darkened(0.25)
-	draw_circle(PLATE_MEDAL, PLATE_MEDAL_R, col)
-	# The fighter's head (tools/ritratti.py), facing the middle of the screen like its plate.
-	var face := _portrait(str(f.get("kind", "")) if monster else "cavaliere")
-	if face != null:
-		draw_texture_rect(face, Rect2(PLATE_MEDAL - Vector2.ONE * PLATE_MEDAL_R, Vector2.ONE * PLATE_MEDAL_R * 2.0), false)
-	draw_circle(PLATE_MEDAL + Vector2(-14, -18), PLATE_MEDAL_R * 0.55, Color(1, 1, 1, 0.06))
-	draw_arc(PLATE_MEDAL, PLATE_MEDAL_R, 0.0, TAU, 48, Color("1d1a18"), 5.0, true)
-	draw_set_transform(Vector2.ZERO)
-	var n := str(roster.get(id, "?"))
-	var who := Lingua.fighter(n)
-	if id == my_id:
-		who += tr(" (tu)")
-	var nx := origin.x + sx * PLATE_HP.position.x
-	var w := PLATE_HP.size.x * k
-	var at := Vector2(nx - w if mirror else nx, y + 202.0 * k + 15.0)
-	var align := HORIZONTAL_ALIGNMENT_RIGHT if mirror else HORIZONTAL_ALIGNMENT_LEFT
-	draw_string_outline(font, at, who, align, w, 16, 5, Color("1d1a18", 0.85))
-	draw_string(font, at, who, align, w, 16, Ink.PARCHMENT)
-
-
-static func _portrait(fid: String) -> Texture2D:
-	if not _portraits.has(fid):
-		var path := PORTRAITS + fid + ".png"
-		var tex: Texture2D = null
-		if ResFile.exists(path):
-			var img := ResFile.image(path)
-			img.generate_mipmaps()
-			tex = ImageTexture.create_from_image(img)
-		_portraits[fid] = tex
-	return _portraits[fid]
-
-
-## A bar inside one of the plate's channels (plate pixels): the colour, a lighter top, a dark foot.
-func _fill(r: Rect2, ratio: float, color: Color) -> void:
-	if ratio <= 0.0:
-		return
-	var w := r.size.x * ratio
-	draw_rect(Rect2(r.position, Vector2(w, r.size.y)), color)
-	draw_rect(Rect2(r.position, Vector2(w, r.size.y * 0.3)), Color(color.lightened(0.35), 0.55))
-	draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.78), Vector2(w, r.size.y * 0.22)), Color(color.darkened(0.4), 0.6))
-	draw_rect(Rect2(r.position + Vector2(w - 3.0, 0), Vector2(3.0, r.size.y)), Color(color.lightened(0.5), 0.8))
+## A small red brush stroke over everyone's head but mine, where the name would be (a friendly
+## knight keeps his name, just above it), over a faint dark bed of the stroke it was.
+func _update_head_strokes(delta: float) -> void:
+	var ids: Array = frame.keys()
+	var monsters_on := ids.any(func(o: int) -> bool: return not str(frame[o].get("kind", "")).is_empty())
+	var seen := {}
+	for id: int in ids:
+		if id == my_id or not heads.has(id):
+			continue
+		var f: Dictionary = frame[id]
+		# Not over the fallen; nor over a knight on his knees, who has his own count there.
+		if int(f["state"]) in [FighterSim.State.DEAD, FighterSim.State.EXECUTED, FighterSim.State.DOWNED] \
+				or float(f["hp"]) <= 0.0:
+			continue
+		var at: Vector2 = heads[id][0]
+		var alpha: float = heads[id][1]
+		# A friendly knight (monsters on the field) keeps his name: the stroke just under it.
+		var named := str(f.get("kind", "")).is_empty() and monsters_on
+		var c := Vector2(at.x, clampf(at.y + (9.0 if named else BAR_DROP), 30.0, 700.0))
+		# It goes with the fighter: still off the screen while he comes in, it comes in with him.
+		if alpha <= 0.02 or c.x < -BAR_SIZE.x or c.x > 1280.0 + BAR_SIZE.x:
+			continue
+		seen[id] = true
+		var r: TextureRect = _head_strokes.get(id)
+		if r == null:
+			r = _stroke("pennellata_vita.png", BAR_SIZE, float(id % 7) * 1.37)
+			(r.material as ShaderMaterial).set_shader_parameter("bed", 0.45)
+			r.set_meta("shown", _hp_ratio(f))
+			r.set_meta("flash", 0.0)
+			_head_strokes[id] = r
+		r.visible = true
+		r.position = c - BAR_SIZE * 0.5
+		r.modulate.a = alpha
+		var hp := _hp_ratio(f)
+		var shown := float(r.get_meta("shown"))
+		var flash := maxf(0.0, float(r.get_meta("flash")) - 4.0 * delta)
+		if shown > hp + 0.01:
+			flash = 1.0
+		shown = lerpf(shown, hp, 1.0 - exp(-10.0 * delta))
+		r.set_meta("shown", shown)
+		r.set_meta("flash", flash)
+		var m := r.material as ShaderMaterial
+		m.set_shader_parameter("level", shown)
+		m.set_shader_parameter("trail", maxf(shown, float((_trail.get(id, [hp, 0.0]) as Array)[0])))
+		m.set_shader_parameter("flash", flash)
+	for id: int in _head_strokes.keys():
+		if not seen.has(id):
+			if frame.has(id):
+				(_head_strokes[id] as TextureRect).visible = false
+			else:
+				(_head_strokes[id] as TextureRect).queue_free()
+				_head_strokes.erase(id)
 
 
 ## The countdown's words with the seconds left in a ring that empties, then the cry on a ribbon.

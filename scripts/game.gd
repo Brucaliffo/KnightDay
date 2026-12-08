@@ -810,7 +810,6 @@ func match_begin(mid: int, location: String, names: Dictionary, countdown: float
 		_hud.ready_text = ready
 	if not go.is_empty():
 		_hud.go_text = go
-	_hud.bars = not Difficulty.is_hard(level)   # hard: no one knows how much is left, not even of himself
 	if use_bot:
 		_bot = BotBrain.new()
 	if not intro.is_empty():
@@ -1122,7 +1121,10 @@ func _process(delta: float) -> void:
 				if not (view is SpriteKnightView) and int(frame[id]["color"]) >= 4:
 					view.modulate = Color(0.45, 0.45, 0.45)
 				_views[id] = view
-			view.display_name = roster.get(id, "?")
+			# An enemy knight (a duel: no monster on the field) carries no name, only his health bar.
+			var foe: bool = id != me and str(frame[id].get("kind", "")).is_empty() \
+				and not frame.values().any(func(o: Dictionary) -> bool: return not str(o.get("kind", "")).is_empty())
+			view.display_name = "" if foe else roster.get(id, "?")
 			view.apply(frame[id], delta)
 			_last_seen[id] = frame[id]
 		if _spirits != null:
@@ -1290,6 +1292,13 @@ func _feedback(trauma: float, hitstop: float) -> void:
 
 ## The pre-fatality music (assets/audio/scontri/, tools/fatality.py) on the music bus:
 ## "tensione" when a knight drops to his knees (a choir and a low drum, about 5 s), "colpo" when the
+	var heads := {}   # where each name is written over the head: the bar goes under it
+	for id: int in _views:
+		var v: Node2D = _views[id]
+		var at: Vector2 = v.name_canvas() if v.has_method("name_canvas") \
+			else v.get_global_transform_with_canvas() * Vector2(0, -250)
+		heads[id] = [at, v.modulate.a]
+	_hud.heads = heads
 ## execution lands (it cuts the tension), "" to fade the tension out (he bled out, the round ended).
 const FATALITY_DIR := "res://assets/audio/scontri/fatality_"
 const FATALITY_DB := -6.0

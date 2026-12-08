@@ -596,7 +596,7 @@ func _draw_overlay() -> void:
 	var font := ThemeDB.fallback_font
 	var top := -_height_px * scale.y - 22.0
 	var label := display_name + (" (tu)" if is_local else "")
-	if Engine.get_meta("riprese", false):   # filming the trailer: no names over the fighters
+	if Engine.get_meta("riprese", false) or display_name.is_empty():   # filming the trailer: no names over the fighters; an enemy knight has none
 		return
 	_overlay.draw_string_outline(font, Vector2(-90, top), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 16, 4, Color(Ink.PARCHMENT, 0.8))
 	_overlay.draw_string(font, Vector2(-90, top), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 16, Ink.INK)

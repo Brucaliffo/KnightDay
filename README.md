@@ -138,7 +138,7 @@ Pozionista, e valgono per il combattimento successivo.
   | Colpo caricato | tieni premuto J, poi rilascia | spada sopra la testa e bagliore rosso; 45 danni, **non si para** (rompe la guardia), si schiva |
   | Spallata | K tenuto + J | quasi niente danni ma **rompe la guardia** di chi para |
 
-  Ogni colpo costa stamina (barra gialla). Numeri di bilanciamento in `FighterSim.ATTACKS`.
+  Ogni colpo costa stamina (la pennellata ocra, sotto quella rossa della vita, accanto al sigillo della casata; sopra i mostri solo una barretta della vita, a ogni difficoltà; per provarle a un livello: `UI_PENNELLATE=0.4,0.2`). Numeri di bilanciamento in `FighterSim.ATTACKS`.
 - **Parata**: se alzi lo scudo proprio mentre arriva il colpo (≈0,18 s prima) è una **parata perfetta**
   e l'avversario resta sbilanciato. Ogni colpo parato costa stamina; con lo scudo alzato si ricarica, ma
   a un terzo della velocità, quindi una parata tenuta troppo a lungo alla fine si rompe. Con lo scudo

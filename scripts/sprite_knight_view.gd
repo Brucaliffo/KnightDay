@@ -1046,6 +1046,12 @@ func eyes_point() -> Vector2:
 	return _sprite.get_global_transform() * (p - _anchor())
 
 
+## Where its name is written over its head (_draw_overlay), on the screen (canvas, where the HUD
+## draws): the HUD puts its health bar just under it. Each kind of monster its own height.
+func name_canvas() -> Vector2:
+	return get_parent().get_global_transform_with_canvas() * (position + Vector2(0, -_stored_px * scale.y - 22.0))
+
+
 ## His chest on screen (global), as drawn this frame: the stone guardian's beam strikes him there
 ## (scripts/arena_gaze.gd). Each set stands differently over its feet (the anchor): measured on its
 ## guard at 0.62 of his height, three quarters of the way from his back to his front (CHEST_X, a
@@ -1694,7 +1700,7 @@ func _draw_overlay() -> void:
 		var left := clampf(1.0 - anim_t / FighterSim.DOWN_TIME, 0.0, 1.0)
 		_overlay.draw_rect(Rect2(-40, top + 12, 80, 6), Color(0, 0, 0, 0.6))
 		_overlay.draw_rect(Rect2(-40, top + 12, 80 * left, 6), Color(0.75, 0.1, 0.08))
-	if Engine.get_meta("riprese", false):   # filming the trailer: no names over the fighters
+	if Engine.get_meta("riprese", false) or not monster.is_empty() or display_name.is_empty():   # filming the trailer: no names over the fighters; a monster or an enemy knight has only its health bar there (hud.gd)
 		return
 	Ink.label(_overlay, Vector2(0, top), label, 19.0, Color("f0e2b8"))   # the same names as on the map
 	if is_local:

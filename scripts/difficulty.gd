@@ -31,7 +31,7 @@ const LEVELS := {
 }
 
 
-## "difficile" and what is built on it (hardcore): no bars in the arena, rivals that hunt.
+## "difficile" and what is built on it (hardcore): rivals that hunt.
 static func is_hard(level: String) -> bool:
 	return level in ["difficile", "hardcore"]
 
