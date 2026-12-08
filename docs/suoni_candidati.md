@@ -298,6 +298,7 @@ ne uguaglia il volume e le mette dove il gioco le cerca (la tabella è nello scr
 | colpo_ascia / mazza / spadone | il fendente nell'aria di ciascuna arma |
 | impatto_ascia / mazza | l'arma che colpisce un corpo corazzato |
 | scontri/corno | corno da guerra, una nota lunga |
+| arene/<sfondo> (loop) | il sottofondo di ognuno dei 24 dipinti, da 30 s, fatto già in loop da ElevenLabs: vento e foglie nelle foreste, bracieri e gocce nelle cripte, vento d'alta quota e ghiaccio sui monti, rane, grilli e acqua nella palude; le tane con l'eco della grotta (torce nella miniera, la cascata in tana_monti/3). Volume fisso, non `loudnorm` che lo farebbe salire e scendere e romperebbe il giro; `arena_view.gd` li suona a -6 dB sotto la musica dello scontro |
 | clima/vento (loop) | vento di tempesta all'aperto che ulula, raffiche che salgono e scendono |
 | clima/sabbia (loop) | sabbia e graniglia che sbattono su muri di pietra e su un vetro, tempesta costante |
 | clima/ghiaccio | vetro che ghiaccia, cristalli che scricchiolano allargandosi, da vicino, 3 s |

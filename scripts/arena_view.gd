@@ -450,10 +450,17 @@ func _add_lightning(layers: Dictionary) -> void:
 	f.setup(lit, cfg, hash(location))
 
 
-## What is heard all the time in a painting (arena_air.gd PAINTING, "suoni": [[ogg, dB], ...]), as
-## the rain of one where it always rains: looped, on the effects bus, faded in.
+## What is heard all the time in a painting: its own ambience (assets/audio/arene/<painting>.ogg, foresta/2
+## -> foresta_2, made with tools/suoni_elevenlabs.py) and whatever arena_air.gd PAINTING adds ("suoni":
+## [[ogg, dB], ...]), as the rain of one where it always rains: looped, on the effects bus, faded in.
+const AMBIENCE_DIR := "res://assets/audio/arene/"
+const AMBIENCE_DB := -6.0   # the ambiences are normalised to -24 LUFS; the fight's music plays over them
+
+
 func _add_loops() -> void:
-	for l: Array in (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("suoni", []):
+	var loops: Array = [[AMBIENCE_DIR + location.replace("/", "_") + ".ogg", AMBIENCE_DB]]
+	loops.append_array((ArenaAir.PAINTING.get(location, {}) as Dictionary).get("suoni", []))
+	for l: Array in loops:
 		var path := str(l[0])
 		var stream: AudioStreamOggVorbis = ResFile.ogg(path) if ResFile.exists(path) else null
 		if stream == null:

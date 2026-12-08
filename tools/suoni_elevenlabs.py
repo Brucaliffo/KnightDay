@@ -4,6 +4,7 @@ becomes an .ogg where the game looks for it: the silence around it cut, loudness
 A loop gets its tail cross-faded into its head, so it wraps without a click.
     python3 -P tools/suoni_elevenlabs.py [only these outputs...]
 """
+import json
 import pathlib
 import subprocess
 import sys
@@ -91,6 +92,17 @@ SOUNDS = {
        for l in ("it", "en")
        for k, count in (("vinci", 8), ("perdi", 8), ("pari", 4), ("supremo", 2), ("maledizione", 2))
        for n in range(1, count + 1)},
+    # What is heard all the time in each painted arena and lair (arena_view.gd _add_loops): made as loops by
+    # ElevenLabs itself ("loop" on), so they wrap untouched and stay stereo. arene/<painting>_<take>.mp3
+    **{f"assets/audio/arene/{a}.ogg": (f"arene/{a}_{t}", -24, "seamless") for a, t in {
+        "foresta": "a", "foresta_2": "a", "foresta_3": "a",
+        "tana_foresta_1": "a", "tana_foresta_2": "a", "tana_foresta_3": "a",
+        "rovine_1": "b", "rovine_2": "a", "rovine_3": "a",
+        "tana_rovine_1": "a", "tana_rovine_2": "a", "tana_rovine_3": "a",
+        "monti_1": "a", "monti_2": "a", "monti_3": "a",
+        "tana_monti_1": "a", "tana_monti_2": "a", "tana_monti_3": "a",
+        "palude_1": "a", "palude_2": "a", "palude_3": "a",
+        "tana_palude_1": "a", "tana_palude_2": "b", "tana_palude_3": "a"}.items()},
 }
 TRIM = ("silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.02,"
         "areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.1,areverse")
@@ -121,8 +133,9 @@ for out, (take, lufs, loop) in SOUNDS.items():
         a = pathlib.Path(tmp) / "a.wav"
         b = pathlib.Path(tmp) / "b.wav"
         # Two passes: ffmpeg aborts on areverse followed by loudnorm in one graph (tools/voci_prologo.py).
-        run("-i", str(src), "-af", TRIM if not loop else "anull", "-ac", "1", "-ar", "44100", str(a))
-        if loop:
+        run("-i", str(src), "-af", TRIM if not loop else "anull", "-ac", "2" if loop == "seamless" else "1",
+            "-ar", "44100", str(a))
+        if loop is True:
             d = duration(a)
             x = min(XFADE, d / 4)
             run("-i", str(a), "-filter_complex",
@@ -131,6 +144,12 @@ for out, (take, lufs, loop) in SOUNDS.items():
                 f"[tail][head]acrossfade=d={x}:c1=tri:c2=tri[seam];[body][seam]concat=n=2:v=0:a=1",
                 str(b))
             a = b
-        run("-i", str(a), "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11", "-ar", "44100", "-c:a", "libvorbis",
-            "-q:a", "6", str(dst))
+        norm = f"loudnorm=I={lufs}:TP=-1.5:LRA=11"
+        if loop == "seamless":   # one fixed gain, measured first: loudnorm's moving gain would break the seam
+            m = json.loads(subprocess.run(
+                ["ffmpeg", "-hide_banner", "-i", str(a), "-af", norm + ":print_format=json", "-f", "null", "-"],
+                capture_output=True, text=True).stderr.rsplit("{", 1)[1].join(["{", ""]).split("}")[0] + "}")
+            # (loudnorm's own linear mode falls back to the moving gain whenever a peak would pass TP)
+            norm = f"volume={lufs - float(m['input_i']):.2f}dB,alimiter=limit=0.7:level=false:latency=true"
+        run("-i", str(a), "-af", norm, "-ar", "44100", "-c:a", "libvorbis", "-q:a", "6", str(dst))
     print(f"{dst}  {duration(dst):.2f} s")
