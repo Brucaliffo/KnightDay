@@ -22,6 +22,7 @@ const UiSound = preload("res://scripts/ui_sound.gd")
 const WorldSim = preload("res://scripts/world_sim.gd")
 
 signal chosen(home: int)
+signal picked(home: int)       # the moment a house is chosen, before its motto (chosen comes after)
 signal cancelled
 
 const SIZE := Vector2(1280, 720)
@@ -197,6 +198,17 @@ static func _gradient() -> Texture2D:
 	t.width = 4
 	t.height = 256
 	return t
+
+
+## The houses the others hold, while the screen is up (a game with friends: they choose together).
+## A house taken under the player's eyes gets its note and veil at once.
+func set_taken(t: Dictionary) -> void:
+	taken = t
+	for h in _panels.size():
+		var note: Label = _panels[h]["note"]
+		if locked.has(h):
+			continue
+		note.text = tr("Scelta da %s") % str(taken[h]) if taken.has(h) else ""
 
 
 func _choosable(h: int) -> bool:
@@ -382,6 +394,7 @@ func _pick(h: int) -> void:
 		return
 	_picked = h
 	_focus = h
+	picked.emit(h)
 	UiSound.play(self, "menu_scegli")
 	if _video_home != h:
 		_play_clip(h)

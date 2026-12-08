@@ -14,7 +14,7 @@ SKIP_FILES = {"settings.gd", "watchdog.gd", "scene_light.gd", "prologo_testi.gd"
 SKIP_CALL = re.compile(r'(?<![.\w])(print|prints|printerr|push_warning|push_error|assert|_log|load|preload|has_method|'
                        r'get_node|call|connect|is_action|emit_signal|set_shader_parameter|get_bus_index)\s*\(|\bname\s*=\s*"')
 # Short lowercase words a player reads but the filter takes for ids (they reach tr() through a variable).
-EXTRA = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic", "pronto", "bot", "forza", "vigore", "cura", "no", "ovest", "est", "armatura", "arma", "scudo",
+EXTRA = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic", "pronto", "ospita", "ha scelto", "bot", "forza", "vigore", "cura", "no", "ovest", "est", "armatura", "arma", "scudo",
          "Castello Malaspina", "Castello De' Ferrai", "Castello Valdieri", "Castello Roccabruna"]
 # Strings the filter takes for texts but nobody reads: names, node classes, a shader, fragments of
 # texts built elsewhere (the castles' full names are in EXTRA).

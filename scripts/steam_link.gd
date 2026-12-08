@@ -139,6 +139,21 @@ static func set_joinable(joinable: bool) -> void:
 
 # --- Friend --------------------------------------------------------------------------------
 
+const FRIEND_FLAG_IMMEDIATE := 4      # Steam.FRIEND_FLAG_IMMEDIATE: real friends
+
+## Friends in a KnightDay lobby right now (a game to join): [{"name", "lobby"}].
+static func friend_games() -> Array:
+	var out: Array = []
+	if not _on:
+		return out
+	for i in int(steam.call("getFriendCount", FRIEND_FLAG_IMMEDIATE)):
+		var f := int(steam.call("getFriendByIndex", i, FRIEND_FLAG_IMMEDIATE))
+		var g: Dictionary = steam.call("getFriendGamePlayed", f)
+		if int(g.get("id", 0)) == APP_ID and int(g.get("lobby", 0)) != 0:
+			out.append({"name": str(steam.call("getFriendPersonaName", f)), "lobby": int(g["lobby"])})
+	return out
+
+
 func join_lobby(id: int) -> void:
 	leave()
 	steam.call("joinLobby", id)

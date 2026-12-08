@@ -7,11 +7,14 @@ Il matchmaking con sconosciuti resta per dopo.
 
 - **Solo**: tu da solo sulla mappa, senza rivali. Il gioco si ferma quando apri il menu.
 - **Contro bot**: tu più 3 cavalieri rivali guidati dal computer.
-- **Con amici**: fino a 4 giocatori. I posti vuoti li prendono i bot.
+- **Con amici**: da 2 a 4 giocatori. Nella sala d'attesa l'host sceglie quanti bot far entrare nei posti
+  vuoti (anche nessuno: si parte in 2 o in 3). Non si avvia finché non c'è almeno un amico.
 
 ## Posti e bot
 
-- Una partita (tranne Solo) ha sempre **4 cavalieri**. Ogni posto è di un giocatore o di un bot.
+- Contro bot ci sono sempre **4 cavalieri**. Con amici ci sono i giocatori più i bot scelti dall'host
+  (`World.bots_max`); un castello senza cavaliere resta libero per un amico che entra dopo. Una partita
+  salvata riprende con i cavalieri che aveva, senza bot nuovi.
 - Se un giocatore esce, o una partita salvata riprende con meno giocatori, il suo cavaliere
   **diventa un bot** e continua a giocare.
 - Se entra un amico nuovo e c'è un bot, l'amico **prende il posto del bot**: posizione, zaino, oro,
@@ -38,7 +41,7 @@ di oggi un bot da solo prende i quattro Sigilli e vince in circa 15 minuti di gi
 - Si salva in automatico ogni 2 minuti, alla fine di ogni scontro e quando qualcuno esce. Ogni
   partita ha il suo file in `user://partite/`.
 - Uno scontro in corso non si salva: se si chiude a metà, riprende con il cavaliere davanti alla tana.
-- Si salva anche chiudendo la finestra. Le prove (`--quit-after`, `--fight`, `UI_TEST`) non salvano,
+- Si salva anche chiudendo la finestra. Le prove (`--quit-after`, `--fight`, `UI_TEST`, `MENU_TEST`) non salvano,
   a meno di `KNIGHT_SAVE=1`.
 - Alla ripresa tutti i cavalieri tornano bot finché il loro giocatore non rientra. Per il primo minuto
   i cavalieri degli amici restano fermi ad aspettarli.
@@ -56,9 +59,26 @@ di oggi un bot da solo prende i quattro Sigilli e vince in circa 15 minuti di gi
 
 - **Schermata iniziale**: Continua (l'ultima partita), Nuova partita, Carica, Partecipa, Opzioni, Esci.
 - **Nuova partita**: scegli la modalità e il nome del tuo cavaliere.
-- **Sala d'attesa** (Con amici): 4 posti, inviti gli amici, chi entra sceglie il nome, l'host avvia. Si
-  può anche entrare a partita iniziata.
+- **Sala d'attesa** (Con amici): 4 posti, inviti gli amici; l'host sceglie con − e + quanti bot entrano e
+  avvia quando ci sono almeno 2 giocatori (`LOBBY_MIN_PLAYERS` in `main.gd`). All'avvio tutti i giocatori
+  scelgono la casata insieme: chi ha scelto vede gli altri scegliere, una casata presa si spegne sulle
+  schermate degli altri. Quando hanno scelto tutti la partita comincia e i bot prendono i castelli
+  rimasti. Esc dell'host sulla scelta torna alla sala per tutti. Si può anche entrare a partita iniziata
+  (castello libero o posto di un bot).
+- **Difficoltà** (Con amici): l'host la sceglie nella sala d'attesa (parte da quella delle sue opzioni).
+  All'avvio diventa della partita (`WorldSim.difficulty`, salvata con lei) e non si cambia più: nelle
+  Opzioni in partita è grigia per tutti, host compreso. Una partita con amici salvata prima la prende
+  dalle opzioni dell'host alla prima ripresa, poi resta quella. Solo e Contro bot seguono le opzioni.
+- **Password** (facoltativa): una nuova partita ne ha già una a caso (due parole inglesi e un numero,
+  `_random_password` in `main.gd`); l'host la cambia o la cancella nella sala d'attesa. Chi entra (dall'invito, dalla lista
+  amici o con l'indirizzo, prima o dopo l'avvio) se la vede chiedere; se è sbagliata gliela richiede.
+  Resta nel salvataggio (`meta.password`) e vale anche quando si riprende la partita.
+- **Rientrare**: chi esce torna con «Partecipa» accanto al nome dell'host nella lista amici di Steam,
+  dall'invito, oppure da *Partecipa* nel gioco, che con Steam elenca le partite in corso degli amici.
+  Riprende il suo cavaliere, che nel frattempo era un bot.
 - **Carica**: le partite salvate, con modalità, giocatori, Sigilli e data. Si possono cancellare.
+  Continua e Carica mostrano solo le partite ospitate da questo giocatore (`meta.host`, `Saves.is_mine`);
+  senza partite sue, Continua resta grigio. Chi era ospite rientra con Partecipa, quando l'host riprende.
 - **Partecipa**: con l'indirizzo IP; con Steam, dagli inviti e dalla lista amici (vedi sotto).
 
 ## Steam
@@ -85,7 +105,8 @@ gioco parte lo stesso.
   dall'editor: provare l'invito da una build esportata). Achievement e matchmaking con sconosciuti: per dopo.
 - **Opzioni**: volume (generale, musica, effetti), schermo intero o finestra, risoluzione, vsync, nome
   del giocatore. Comandi personalizzabili più avanti.
-- **Menu in partita** (Esc): riprendi, opzioni, invita amici, salva ed esci.
+- **Menu in partita** (Esc): riprendi, opzioni, invita amici (l'host, con Steam; senza Steam mostra il
+  suo indirizzo), salva ed esci.
 
 ## Fasi
 

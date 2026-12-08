@@ -92,6 +92,15 @@ var shooting_weapon := "spada"    # --arma with --riprese: the knight's weapon
 var shooting_seal := false        # --sigillo: the next --fight's lair or rival holds a Seal
 var start_gold := -1              # --oro N: the host's knight starts a new game with N gold (-1: as usual)
 var house_choice := -1            # the house the host chose on the house-selection screen (-1: by lot)
+## With friends: how many bots the host let in from the waiting room (-1: one in every empty seat).
+## A seat left empty stays free for a friend who comes in later.
+var bots_max := -1
+## With friends: the game's password ("" for none): a friend who comes in (now or later) must type it.
+## Kept in the saved game, so it holds when the game is carried on.
+var password := ""
+## With friends: the difficulty the host chose in the waiting room. Fixed for the whole game (saved
+## with it): nobody changes it afterwards, not even the host from his options.
+var difficulty_choice := ""
 var _save_accum: float = 0.0
 var _demo_border_said := 0.0      # the demo's "other lands are shut" message: not again before this time
 var _demo_end_for := 0            # the player who beat the demo's knight: the end shows once he is free
@@ -107,8 +116,10 @@ func start_server(p_dedicated: bool, p_name: String, p_seed: int = 0, p_mode: St
 	if saved.is_empty():
 		sim = WorldSim.new(p_seed)
 		save_id = Saves.new_id()
+		if mode == "amici":
+			sim.difficulty = difficulty_choice if Difficulty.NAMES.has(difficulty_choice) else str(Settings.get_value("difficolta"))
 		# Hardcore: the lives are fixed now, for the whole game (difficulty.gd "lives").
-		sim.lives_max = int(Difficulty.of(str(Settings.get_value("difficolta"))).get("lives", 0))
+		sim.lives_max = int(Difficulty.of(difficulty()).get("lives", 0))
 		for p: Dictionary in sim.players.values():
 			p["lives"] = sim.lives_max
 	else:
@@ -119,6 +130,9 @@ func start_server(p_dedicated: bool, p_name: String, p_seed: int = 0, p_mode: St
 			names[int(p["id"])] = p["name"]
 		_log("game %s resumed (%s, %d knights)" % [save_id, mode, sim.players.size()])
 		_grace_until = sim.time + RESUME_GRACE
+		if mode == "amici" and sim.difficulty.is_empty():   # saved before it was fixed: fixed from now on
+			sim.difficulty = str(Settings.get_value("difficolta"))
+	game.fixed_difficulty = sim.difficulty
 	sim.demo = Demo.on() and not dedicated
 	if sim.demo:
 		mode = "solo"   # the demo is played alone
@@ -155,8 +169,15 @@ func start_server(p_dedicated: bool, p_name: String, p_seed: int = 0, p_mode: St
 			names[int(p["id"])] = p["name"]
 	if not reserved.is_empty():
 		_grace_until = sim.time + RESUME_GRACE
+	if not saved.is_empty() and mode == "amici":
+		bots_max = 0   # a saved game with friends keeps the knights it had: no new bots
 	_fill_bots()
 	save_now()
+
+
+## The game's difficulty: fixed with friends, else the host's options (it may change between fights).
+func difficulty() -> String:
+	return sim.difficulty if sim != null and not sim.difficulty.is_empty() else str(Settings.get_value("difficolta"))
 
 
 ## Writes the game to its file (the host does it by itself: see AUTOSAVE_EVERY, the end of every
@@ -170,7 +191,8 @@ func save_now() -> void:
 		knights.append({"name": p["name"], "bot": str(p.get("owner", "")).is_empty(), "seals": (p["inv"]["stones"] as Array).size()})
 		seals = maxi(seals, (p["inv"]["stones"] as Array).size())
 	var meta := {"id": save_id, "mode": mode, "knights": knights, "seals": seals, "finished": sim.winner != 0,
-		"saved_at": Time.get_unix_time_from_system(), "played": sim.time}
+		"saved_at": Time.get_unix_time_from_system(), "played": sim.time, "password": password,
+		"host": Profile.id()}   # who hosts it: only he finds it in Continua / Carica
 	if not Saves.write(save_id, {"meta": meta, "world": sim.save_data()}):
 		_log("could not save the game %s" % save_id)
 	_save_accum = 0.0
@@ -200,7 +222,9 @@ func _build_view() -> void:
 func _fill_bots() -> void:
 	if mode == "solo":
 		return
-	while sim.free_home() >= 0:
+	var added := 0
+	while sim.free_home() >= 0 and (bots_max < 0 or added < bots_max):
+		added += 1
 		var p := sim.add_player(0, sim.bot_name(), true)
 		names[int(p["id"])] = p["name"]
 		_log("bot %d '%s'" % [p["id"], p["name"]])
@@ -372,7 +396,7 @@ func _server_step(delta: float) -> void:
 				continue
 			Watchdog.step = "bot sulla mappa"
 			Watchdog.who = int(p["id"])
-			MapBot.think(sim, p, delta, str(Settings.get_value("difficolta")))
+			MapBot.think(sim, p, delta, difficulty())
 			Watchdog.who = 0
 	if not _waiting.is_empty() and _free_bot() != 0:
 		var w: Array = _waiting.pop_front()
@@ -680,7 +704,7 @@ static func arena_variants(loc: String) -> Array:
 func _on_match_finished(mid: int, winner_id: int, potions_left: Dictionary) -> void:
 	var horses_before := sim.horses.size()
 	var fighters: Array = (sim._fights.get(mid, {}) as Dictionary).get("players", [])
-	var events := sim.end_fight(mid, winner_id, potions_left, Difficulty.of(str(Settings.get_value("difficolta"))))
+	var events := sim.end_fight(mid, winner_id, potions_left, Difficulty.of(difficulty()))
 	if fighters.any(func(pid: int) -> bool: return not WorldSim.is_bot_id(pid)):
 		save_now.call_deferred()   # a player's fight is over: keep what he won or lost
 	receive_lairs.rpc(sim.public_lairs())
@@ -1133,7 +1157,8 @@ func _client_input(_delta: float) -> void:
 			else:
 				_interact_seq += 1
 	if multiplayer.is_server():
-		sim.set_input(1, move, _interact_seq)
+		if sim != null:   # a friend just left the game: offline for a frame, before the title
+			sim.set_input(1, move, _interact_seq)
 	else:
 		var seq := _interact_seq
 		var send := func() -> void: submit_map_input.rpc_id(1, move, seq)

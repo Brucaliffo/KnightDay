@@ -1,9 +1,13 @@
 extends RefCounted
 ## Saved games on the host: one file per game in user://partite/<id>.save, written as Godot
 ## text (var_to_str) through a temporary file, so a crash while saving never spoils it.
-## A file: {"meta": {id, mode, names, seals, finished, saved_at}, "world": WorldSim.save_data()}.
+## A file: {"meta": {id, mode, names, seals, finished, saved_at, host}, "world": WorldSim.save_data()}.
+## "host" is the profile that hosts the game (Profile.id()): only that player carries it on, so a
+## friend sharing the computer, or a profile that never hosted, does not see it.
 
 const DIR := "user://partite/"
+const Profile = preload("res://scripts/profile.gd")
+const WorldSim = preload("res://scripts/world_sim.gd")
 
 
 static func new_id() -> String:
@@ -34,7 +38,20 @@ static func remove(id: String) -> void:
 	DirAccess.remove_absolute(DIR + id + ".save")
 
 
-## Every saved game's meta, the most recent first.
+## A game this player hosted. Saves from before "host" was kept: alone or against bots, the one
+## knight with a player is the host's; with friends it cannot be told, so everybody's.
+static func is_mine(data: Dictionary) -> bool:
+	var meta: Dictionary = data["meta"]
+	var host := str(meta.get("host", ""))
+	if host.is_empty() and str(meta.get("mode", "")) != "amici":
+		for p: Dictionary in data["world"].get("players", []):
+			if not str(p.get("owner", "")).is_empty():
+				host = str(p["owner"])
+				break
+	return host.is_empty() or WorldSim.same_owner(host, Profile.id())
+
+
+## Every saved game's meta this player hosted, the most recent first.
 static func list() -> Array:
 	var out: Array = []
 	var d := DirAccess.open(DIR)
@@ -44,7 +61,7 @@ static func list() -> Array:
 		if not f.ends_with(".save"):
 			continue
 		var data := read(f.get_basename())
-		if not data.is_empty():
+		if not data.is_empty() and is_mine(data):
 			out.append(data["meta"])
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["saved_at"]) > float(b["saved_at"]))
 	return out

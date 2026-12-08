@@ -297,6 +297,7 @@ var _fights: Dictionary = {}     # fight id -> {"kind": "lair"/"duel", "lair": i
 ## The itch.io demo (scripts/demo.gd): only DEMO_ZONE is open, players start from its castle,
 ## and a knight waits in its corner once the zone's Seal is found. Set by world.gd, never saved.
 var demo := false
+var difficulty := ""              # a game with friends: its difficulty, fixed when it is made ("" : the host's options)
 var demo_won := false             # the demo's waiting knight has been beaten (saved)
 ## The weather: {} while the sky is clear, else {"zone", "start", "end"} (it is foretold until
 ## "start", on until "end"). Its own dice, so every other draw stays as it was.
@@ -359,7 +360,7 @@ func save_data() -> Dictionary:
 	return {"version": SAVE_VERSION, "time": time, "rng": rng.state, "lairs": ls,
 		"towns": towns.duplicate(true), "horses": horses.duplicate(true), "next_horse": _next_horse,
 		"lives_max": lives_max, "graves": graves.duplicate(true), "next_grave": _next_grave,
-		"next_fight": _next_fight, "lore_salt": lore_salt, "demo_won": demo_won, "winner_home": int(players[winner]["home"]) if players.has(winner) else -1,
+		"next_fight": _next_fight, "lore_salt": lore_salt, "difficulty": difficulty, "demo_won": demo_won, "winner_home": int(players[winner]["home"]) if players.has(winner) else -1,
 		"weather": weather.duplicate(), "weather_next": weather_next, "weather_last": weather_last,
 		"weather_rng": weather_rng.state, "dragon": dragon.duplicate(), "dragon_next": dragon_next,
 		"dragon_hoard": dragon_hoard.duplicate(true), "dragon_rng": dragon_rng.state, "epic_rng": epic_rng.state, "players": ps}
@@ -384,6 +385,7 @@ static func from_save(d: Dictionary) -> RefCounted:
 	w._next_grave = int(d.get("next_grave", 1))
 	w._next_fight = int(d["next_fight"])
 	w.lore_salt = int(d.get("lore_salt", 0))
+	w.difficulty = str(d.get("difficulty", ""))
 	w.demo_won = bool(d.get("demo_won", false))
 	if d.has("weather_next"):   # older saves: the clear sky and the dice of a new game
 		w.weather = d["weather"]

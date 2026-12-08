@@ -6,6 +6,13 @@ const Controls = preload("res://scripts/controls.gd")
 ## joined, the language ("" = the system's, scripts/lingua.gd), the keyboard hand (scripts/controls.gd). The player's name lives in profile.gd.
 
 const PATH := "user://opzioni.cfg"
+
+
+## Each player's own options. KNIGHT_PROFILE (two players on one computer, for tests) keeps a file
+## of its own, so one window's language or volume does not reach the other.
+static func _path() -> String:
+	var who := OS.get_environment("KNIGHT_PROFILE").validate_filename()
+	return PATH if who.is_empty() else "user://opzioni_%s.cfg" % who
 const DEFAULTS := {"volume": 80, "music": 70, "effects": 80, "fullscreen": false,
 	"window": 0, "vsync": true, "address": "127.0.0.1", "lingua": "", "difficolta": "medio", "mano": "destra"}
 const WINDOWS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
@@ -14,15 +21,15 @@ const BUSES := {"music": "Musica", "effects": "Effetti"}
 
 static func get_value(key: String) -> Variant:
 	var c := ConfigFile.new()
-	c.load(PATH)
+	c.load(_path())
 	return c.get_value("options", key, DEFAULTS[key])
 
 
 static func set_value(key: String, v: Variant) -> void:
 	var c := ConfigFile.new()
-	c.load(PATH)
+	c.load(_path())
 	c.set_value("options", key, v)
-	c.save(PATH)
+	c.save(_path())
 	apply()
 
 

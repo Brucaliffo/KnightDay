@@ -48,6 +48,12 @@ var _theme: Theme
 var _in_game := false
 var _lobby_rows: VBoxContainer = null
 var _lobby_hint: Label = null
+var _lobby_bots: Label = null        # the host's bot count, between its - and + buttons
+var _lobby_bot_less: Button = null
+var _lobby_bot_more: Button = null
+var _lobby_go: Button = null
+var _lobby_diff: OptionButton = null    # the host's choice of difficulty (a new game)
+var _lobby_diff_label: Label = null     # the difficulty, as the others (or a saved game) see it
 var _confirm_delete := ""
 var _music: AudioStreamPlayer = null
 var _texs: Dictionary = {}        # path -> Texture2D
@@ -252,6 +258,9 @@ func _screen(title: String, width: float = 520.0) -> VBoxContainer:
 		c.queue_free()
 	_status = null
 	_lobby_rows = null
+	_lobby_bots = null
+	_lobby_diff = null
+	_lobby_diff_label = null
 	if _in_game:
 		var veil := ColorRect.new()
 		veil.color = Color(0, 0, 0, 0.55)
@@ -507,6 +516,9 @@ func show_title(message: String = "") -> void:
 	for c in _root.get_children():
 		c.queue_free()
 	_lobby_rows = null
+	_lobby_bots = null
+	_lobby_diff = null
+	_lobby_diff_label = null
 	_backdrop(Color.WHITE)
 	# The right third of the painting is the dark sky: the logo and a column of plates there.
 	var side := VBoxContainer.new()
@@ -563,8 +575,8 @@ func show_title(message: String = "") -> void:
 	_box = col
 	# Words cut in the sky, lit gold under the mouse or the pad; the first is the last game, if any.
 	var last := Saves.latest()
-	if not last.is_empty():
-		_entry(_button("Continua", func() -> void: main.menu_resume(last)))
+	var go_on := _entry(_button("Continua", func() -> void: main.menu_resume(last)))
+	go_on.disabled = last.is_empty()   # no game of his to carry on: there, but grey
 	_entry(_button("Nuova partita", show_new_game))
 	var load_b := _entry(_button("Carica partita", show_saves))
 	load_b.disabled = Saves.list().is_empty()
@@ -704,6 +716,15 @@ func show_join() -> void:
 	_box.add_child(addr)
 	_box.add_child(_label("Con Steam aperto entri dagli inviti degli amici, o da «Partecipa» accanto al loro nome nella lista amici di Steam." \
 		if SteamLink.on() else "Con Steam entrerai dagli inviti degli amici.", 16, Color(TEXT, 0.7)))
+	var games := SteamLink.friend_games()   # friends hosting or playing a game now: one button each
+	if not games.is_empty():
+		_box.add_child(_label("Partite dei tuoi amici"))
+		for g: Dictionary in games:
+			_button(str(g["name"]), func() -> void:
+				var n := name_edit.text.strip_edges()
+				if not n.is_empty():
+					Profile.set_player_name(n)
+				main.menu_join_steam(int(g["lobby"])))
 	var r := _row()
 	_button("Indietro", show_title, r)
 	var go := _button("Entra", func() -> void:
@@ -718,6 +739,26 @@ func show_join() -> void:
 		main.menu_join(a, n), r)
 	_add_status()
 	go.grab_focus.call_deferred()
+
+
+## The friend's game wants a password (wrong: the one typed was not it).
+func show_password(wrong: bool) -> void:
+	_screen("Password", 520)
+	_box.add_child(_label("Questa partita ha una password." if not wrong else "Password sbagliata: riprova."))
+	var pw := LineEdit.new()
+	pw.secret = true
+	pw.max_length = 24
+	_box.add_child(pw)
+	var r := _row()
+	_button("Indietro", show_title, r)
+	var go := _button("Entra", func() -> void:
+		if pw.text.strip_edges().is_empty():
+			return
+		set_status("Entro nella partita dell'amico...")
+		main.menu_join_password(pw.text), r)
+	pw.text_submitted.connect(func(_t: String) -> void: go.pressed.emit())
+	_add_status()
+	pw.grab_focus.call_deferred()
 
 
 ## The options' left column: every name as wide as the longest, so every choice starts and ends alike.
@@ -768,8 +809,14 @@ func show_options(back: Callable) -> void:
 	diff.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	diff.item_selected.connect(func(i: int) -> void: Settings.set_value("difficolta", str(diff.get_item_metadata(i))))
 	rd.add_child(diff)
-	_box.add_child(_label("Vale per mostri e cavalieri bot, dallo scontro dopo. Con altri conta quella di chi ospita.",
-		14, Color(TEXT, 0.7)))
+	var locked: String = main.locked_difficulty() if main != null else ""
+	if not locked.is_empty():   # a game with friends: its own difficulty, fixed when it was made
+		for i in diff.item_count:
+			if str(diff.get_item_metadata(i)) == locked:
+				diff.selected = i
+		diff.disabled = true
+	_box.add_child(_label("Vale per mostri e cavalieri bot, dallo scontro dopo. Con altri conta quella di chi ospita." if locked.is_empty() \
+		else "In questa partita con amici la difficoltà è stata scelta alla creazione e non si cambia.", 14, Color(TEXT, 0.7)))
 	for key: String in ["volume", "music", "effects"]:
 		var r := _row()
 		var l := _label({"volume": "Volume generale", "music": "Musica", "effects": "Effetti"}[key])
@@ -879,8 +926,10 @@ func show_controls_map(back: Callable, page: String = "tastiera") -> void:
 # --- Waiting room (a game with friends, before it starts) -----------------------------------
 
 ## rows: [{"name", "note", "here": bool}] four seats; addresses: where friends can reach the host
-## (empty on a friend's screen); host_name: who starts the game.
-func show_lobby(is_host: bool, rows: Array, addresses: Array, host_name: String) -> void:
+## (empty on a friend's screen); host_name: who starts the game. lobby (host only): {"players": how
+## many are in, "min": how many it takes to start, "bots": the bots that come in (-1: a saved game,
+## no choice), "bots_max": the empty seats}.
+func show_lobby(is_host: bool, rows: Array, addresses: Array, host_name: String, lobby: Dictionary = {}) -> void:
 	if _lobby_rows == null:
 		_screen("Sala d'attesa", 640)
 		if is_host and SteamLink.on():
@@ -891,6 +940,43 @@ func show_lobby(is_host: bool, rows: Array, addresses: Array, host_name: String)
 		_lobby_rows = VBoxContainer.new()
 		_lobby_rows.add_theme_constant_override("separation", 6)
 		_box.add_child(_lobby_rows)
+		if is_host and int(lobby.get("bots", -1)) >= 0:   # how many bots: - N +
+			var b := _row()
+			_lobby_bot_less = _button("−", func() -> void: main.menu_lobby_bots(-1), b)
+			_lobby_bots = _label("", 20)
+			_lobby_bots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_lobby_bots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_child(_lobby_bots)
+			b.move_child(_lobby_bots, 1)
+			_lobby_bot_more = _button("+", func() -> void: main.menu_lobby_bots(1), b)
+		# The difficulty: the host chooses it for a new game; then it is the game's, for good.
+		var rd := _row()
+		var dl := _label("Difficoltà")
+		dl.custom_minimum_size = Vector2(LABEL_W, 0)
+		rd.add_child(dl)
+		if is_host and not bool(lobby.get("difficulty_fixed", false)):
+			_lobby_diff = OptionButton.new()
+			for key: String in Difficulty.NAMES:
+				_lobby_diff.add_item(Difficulty.NAMES[key])
+				_lobby_diff.set_item_metadata(_lobby_diff.item_count - 1, key)
+			_lobby_diff.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_lobby_diff.item_selected.connect(func(i: int) -> void: main.menu_lobby_difficulty(str(_lobby_diff.get_item_metadata(i))))
+			rd.add_child(_lobby_diff)
+		else:   # a friend's screen, or a saved game: the game's, shown
+			_lobby_diff_label = _label("", 20)
+			_lobby_diff_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+			_lobby_diff_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rd.add_child(_lobby_diff_label)
+		if not bool(lobby.get("difficulty_fixed", false)):
+			_box.add_child(_label("Si sceglie ora e resta questa per tutta la partita: poi nessuno la cambia.", 14, Color(TEXT, 0.7)))
+		if is_host:   # the password: empty, every friend with the invite or the address comes in
+			_box.add_child(_label("Password"))
+			var pw := LineEdit.new()
+			pw.max_length = 24
+			pw.text = str(lobby.get("password", ""))
+			pw.placeholder_text = tr("Password (facoltativa)")
+			pw.text_changed.connect(func(t: String) -> void: main.menu_lobby_password(t))
+			_box.add_child(pw)
 		_lobby_hint = _label("", 17, Color(TEXT, 0.8))
 		_box.add_child(_lobby_hint)
 		var r := _row()
@@ -898,8 +984,8 @@ func show_lobby(is_host: bool, rows: Array, addresses: Array, host_name: String)
 		if is_host and SteamLink.on():
 			_button("Invita amici", SteamLink.invite, r)
 		if is_host:
-			var go := _button("Avvia la partita", func() -> void: main.menu_start_lobby(), r)
-			go.grab_focus.call_deferred()
+			_lobby_go = _button("Avvia la partita", func() -> void: main.menu_start_lobby(), r)
+			_lobby_go.grab_focus.call_deferred()
 		_add_status()
 	for c in _lobby_rows.get_children():
 		c.queue_free()
@@ -923,18 +1009,47 @@ func show_lobby(is_host: bool, rows: Array, addresses: Array, host_name: String)
 		var note := _label(str(row["note"]), 17, Color(TEXT, 0.7))
 		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(note)
-	_lobby_hint.text = "I posti vuoti li prendono i bot. Chi arriva dopo l'avvio entra lo stesso." if is_host \
-		else tr("Aspetta che %s avvii la partita.") % host_name
+	var choosing := bool(lobby.get("choosing", false))
+	var diff_key := str(lobby.get("difficulty", ""))
+	if _lobby_diff != null:
+		for i in _lobby_diff.item_count:
+			if str(_lobby_diff.get_item_metadata(i)) == diff_key:
+				_lobby_diff.selected = i
+		_lobby_diff.disabled = choosing
+	if _lobby_diff_label != null:
+		_lobby_diff_label.text = tr(Difficulty.NAMES.get(diff_key, diff_key))
+	if not is_host:
+		_lobby_hint.text = "Gli altri scelgono la casata: la partita comincia quando hanno scelto tutti." if choosing \
+			else tr("Aspetta che %s avvii la partita.") % host_name
+		return
+	var ready := int(lobby.get("players", 1)) >= int(lobby.get("min", 2))
+	_lobby_go.disabled = not ready or choosing
+	if _lobby_bots != null:
+		var bots := int(lobby.get("bots", 0))
+		_lobby_bots.text = tr("Bot: %d") % bots
+		_lobby_bot_less.disabled = bots <= 0 or choosing
+		_lobby_bot_more.disabled = bots >= int(lobby.get("bots_max", 0)) or choosing
+	if choosing:
+		_lobby_hint.text = "Gli altri scelgono la casata: la partita comincia quando hanno scelto tutti."
+	else:
+		_lobby_hint.text = "Chi arriva dopo l'avvio entra lo stesso." if ready \
+			else "Servono almeno due giocatori: aspetta che entri un amico."
 
 
 # --- In-game menu ---------------------------------------------------------------------
 
-func show_pause(is_host: bool, paused_game: bool) -> void:
+## friends: the host of a game with friends (he can call them in); addresses: where they reach him
+## without Steam.
+func show_pause(is_host: bool, paused_game: bool, friends := false, addresses: Array = []) -> void:
 	_in_game = true
 	visible = true
 	_screen("Pausa" if paused_game else "Menu", 420)
 	_button("Riprendi", func() -> void: main.menu_close_pause())
-	_button("Opzioni", show_options.bind(func() -> void: show_pause(is_host, paused_game)))
+	_button("Opzioni", show_options.bind(func() -> void: show_pause(is_host, paused_game, friends, addresses)))
+	if friends and SteamLink.on():
+		_button("Invita amici", SteamLink.invite)
+	elif friends and not addresses.is_empty():
+		_box.add_child(_label(tr("Gli amici entrano con Partecipa e il tuo indirizzo: %s") % ", ".join(addresses), 16, Color(TEXT, 0.7)))
 	if is_host:
 		_box.add_child(_label("La partita si salva da sola.", 16, Color(TEXT, 0.7)))
 		_button("Salva ed esci al menu", func() -> void: main.menu_exit_to_title())
@@ -967,4 +1082,7 @@ func hide_menu() -> void:
 	for c in _root.get_children():
 		c.queue_free()
 	_lobby_rows = null
+	_lobby_bots = null
+	_lobby_diff = null
+	_lobby_diff_label = null
 	_status = null

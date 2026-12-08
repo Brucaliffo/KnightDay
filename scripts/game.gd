@@ -43,6 +43,7 @@ const SHAKE_DECAY := 1.6
 const SHAKE_MAX := Vector2(14, 9)
 
 var dedicated: bool = false
+var fixed_difficulty := ""        # a game with friends: its own (world.gd), else the host's options
 var lag_ms: int = 0              # simulated round-trip latency (client side)
 var use_bot: bool = false
 
@@ -383,7 +384,7 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	if swarm:
 		# How many, and how fast, is the host's difficulty's (difficulty.gd "swarm").
 		var lv := clampi(int(entries.filter(func(x: Dictionary) -> bool: return int(x.get("swarm", 0)) > 0)[0].get("level", 1)), 1, 3)
-		var rule: Array = Difficulty.of(str(Settings.get_value("difficolta")))["swarm"][lv]
+		var rule: Array = Difficulty.of(_difficulty())["swarm"][lv]
 		m["swarm"] = true
 		m["swarm_rule"] = rule
 		m["swarm_total"] = randi_range(int(rule[0]), int(rule[1]))
@@ -438,7 +439,7 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	var go: String = (omens["go"] as Array).pick_random()
 	for h: int in m["humans"]:
 		match_begin.rpc_id(h, mid, location, names, sim.hold_until, ready, go, music_for(entries), intro,
-			str(Settings.get_value("difficolta")), SWARM_ZOOM if wide else 1.0)   # the host's: on "difficile" nobody sees the bars
+			_difficulty(), SWARM_ZOOM if wide else 1.0)   # the host's: on "difficile" nobody sees the bars
 
 
 ## A monster too big for the stage (monsters.gd "fixed": the dragon) stands where its "at" says,
@@ -566,7 +567,7 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 		f.weapon = str(e.get("weapon", ""))
 	if bool(e["bot"]):
 		# The difficulty is the host's (the fight runs here) and touches only bots.
-		var level := Difficulty.of(str(Settings.get_value("difficolta")))
+		var level := Difficulty.of(_difficulty())
 		if not f.kind.is_empty():
 			f.power *= float(level["power"])
 			f.max_hp *= float(level["hp"])
@@ -1737,3 +1738,8 @@ func _on_event(e: Dictionary) -> void:
 			_banner_until = _now() + 1.2
 			_effects.clear_stains()
 			SpriteKnightView.release_finishers()   # played: off the card until someone kneels again
+
+
+## The difficulty fights run at: the game's own with friends, else the host's options.
+func _difficulty() -> String:
+	return fixed_difficulty if not fixed_difficulty.is_empty() else str(Settings.get_value("difficolta"))
