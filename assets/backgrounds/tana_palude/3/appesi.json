@@ -1,0 +1,50 @@
+[
+ {
+  "layer": "mid",
+  "file": "erbe_rosse.png",
+  "x": 1015,
+  "y": 234,
+  "px": 85,
+  "py": 0
+ },
+ {
+  "layer": "mid",
+  "file": "fiori_gialli.png",
+  "x": 1150,
+  "y": 207,
+  "px": 88,
+  "py": 0
+ },
+ {
+  "layer": "mid",
+  "file": "erbe_verdi.png",
+  "x": 1310,
+  "y": 222,
+  "px": 46,
+  "py": 0
+ },
+ {
+  "layer": "mid",
+  "file": "mandibola.png",
+  "x": 1745,
+  "y": 99,
+  "px": 26,
+  "py": -4
+ },
+ {
+  "layer": "mid",
+  "file": "ossa.png",
+  "x": 1940,
+  "y": 152,
+  "px": 63,
+  "py": 0
+ },
+ {
+  "layer": "mid",
+  "file": "teschio.png",
+  "x": 2088,
+  "y": 152,
+  "px": 39,
+  "py": -2
+ }
+]

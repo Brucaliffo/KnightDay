@@ -4,7 +4,8 @@ const ResFile = preload("res://scripts/res_file.gd")
 ##
 ## Painted art: put PNGs in  assets/backgrounds/<location>/  (see docs/art/style-guide.md).
 ##   full.png                     one complete painting, floor included (no parallax), and/or
-##   sky.png far.png mid.png floor.png   layers on the same canvas, back to front, with parallax
+##   sky.png far.png [far2.png] mid.png floor.png   layers on the same canvas, back to front, with parallax
+##                                (far2: an optional plane between the far and the middle distance)
 ##                                (tools/strati_sfondo.py cuts them out of full.png; with both, the
 ##                                layers are drawn and full.png only gives the light)
 ##   front.png                    optional foreground drawn OVER the knights
@@ -17,15 +18,34 @@ const KnightView = preload("res://scripts/knight_view.gd")
 const SceneLight = preload("res://scripts/scene_light.gd")
 const ArenaFront = preload("res://scripts/arena_front.gd")
 const ArenaFauna = preload("res://scripts/arena_fauna.gd")
+const ArenaFlash = preload("res://scripts/arena_flash.gd")
 const ArenaDrift = preload("res://scripts/arena_drift.gd")
+const ArenaAir = preload("res://scripts/arena_air.gd")
 const DARK := 0.23      # a painting darker than this (mean light) is a dark place: eyes in the dark
 const HORIZON := 0.62   # where the painted floor begins, as a share of the canvas (tools/strati_sfondo.py)
 
 const VIEW := Vector2(1280, 720)
 const CAM_DRIFT := 80.0            # how far the camera follows the fight sideways
 const SHAKE_MARGIN := 30.0
-const LAYERS := [["sky", 0.1], ["far", 0.3], ["mid", 0.6], ["floor", 1.0]]
+const LAYERS := [["sky", 0.1], ["clouds", 0.16], ["far", 0.3], ["far2", 0.45], ["mid", 0.6], ["floor", 1.0]]
 const FRONT_LAYER := ["front", 1.25]
+const WIND_SHADER := preload("res://scripts/vento_fondo.gdshader")
+const SKY_SHADER := preload("res://scripts/cielo.gdshader")
+const BANNER_SHADER := preload("res://scripts/bandiera.gdshader")
+const SMOKE_SHADER := preload("res://scripts/fumo.gdshader")
+const MOSS_SHADER := preload("res://scripts/alghe.gdshader")
+const SHADOW_SHADER := preload("res://scripts/ombre_nuvole.gdshader")
+const FLOW_SHADER := preload("res://scripts/nuvole_flusso.gdshader")
+const WATER_SHADER := preload("res://scripts/acqua.gdshader")
+const FIRE_SHADER := preload("res://scripts/fuoco.gdshader")
+const FireGlow = preload("res://scripts/fire_glow.gd")
+const ScenaDipinta = preload("res://scripts/scena_dipinta.gd")
+const Appeso = preload("res://scripts/appeso.gd")
+## Wind in the far and middle layers (vento_fondo.gdshader) by painted place, 0..1: the crowns sway
+## and now and then a gust crosses the wood. Places not listed stay still (the lairs, the cave).
+## The big trees are in the middle layer: they sway a little less than the far wood.
+const WIND := {"foresta": 0.5}
+const WIND_LAYER := {"far": 1.0, "far2": 0.85, "mid": 0.75}
 
 var location: String = "foresta"
 var has_art: bool = false
@@ -58,7 +78,16 @@ func setup(p_location: String) -> Node2D:
 				add_child(_make_layer(ImageTexture.create_from_image(limg), float(entry[1])))
 				lit = (get_child(get_child_count() - 1) as Node).get_child(0) as Sprite2D
 				layers[entry[0]] = [get_child(get_child_count() - 1), limg]
+				_add_life(get_child(get_child_count() - 1), lit, str(entry[0]))
 		_add_fauna(layers, lit, location.begins_with("tana_") or (img != null and _mean_light(img) < DARK))
+		_add_banners(layers, dir)
+		_add_fire_glow(layers)
+		_add_scenes(layers, dir)
+		_add_smoke(layers, dir)
+		_add_hanging(layers, dir)
+		_add_cloud_shadows(layers)
+		_add_lightning(layers)
+		_add_loops()
 	elif img != null:
 		add_child(_make_layer(ImageTexture.create_from_image(img), 1.0))
 		lit = (get_child(get_child_count() - 1) as Node).get_child(0) as Sprite2D
@@ -98,6 +127,349 @@ func setup(p_location: String) -> Node2D:
 	return front
 
 
+## The life of one layer: the sky's clouds drifting (cielo.gdshader), the wind in the trees
+## (vento_fondo.gdshader), and what moves inside that layer (arena_air.gd layer_air: leaves, mist,
+## birds, shafts of sun), so the nearer layers pass in front of it.
+func _add_life(layer: Node, sprite: Sprite2D, kind: String) -> void:
+	var w := float(WIND.get(location.get_slice("/", 0), 0.0)) * float(WIND_LAYER.get(kind, 0.0))
+	if kind == "far" and ResFile.exists("res://assets/backgrounds/%s/far2.png" % location):
+		w = 0.0   # with a far2 the far layer is hills and sky: the wind starts at the far wood
+	if kind == "sky" or kind == "clouds":
+		var sky := ShaderMaterial.new()
+		sky.shader = SKY_SHADER
+		var c: Dictionary = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("nuvole", {})
+		if kind == "clouds":   # the low clouds: drifting on, faster than the sky, rolling over
+			sprite.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			sky.set_shader_parameter("pan_px", 0.0)
+			sky.set_shader_parameter("scroll", float(c.get("scroll", 14.0)))
+			sky.set_shader_parameter("boil_px", float(c.get("boil", 26.0)))
+			sky.set_shader_parameter("warp_px", 10.0)
+		else:
+			sky.set_shader_parameter("boil_px", float(c.get("boil_sky", 0.0)))
+			# In a lair the "sky" is the far depth of the cave (or the land outside its mouth): it stays put.
+			if location.begins_with("tana_") or c.has("pan"):
+				sky.set_shader_parameter("pan_px", float(c.get("pan", 0.0)))
+		sprite.material = sky
+	elif _layer_cfg("fuoco", kind) != null:
+		# The painted fires of this layer licking and flickering (fuoco.gdshader), PAINTING "fuoco":
+		# {"strato", "forza": how far the tongues waver}; the mask beside the layer.
+		var fc: Dictionary = _layer_cfg("fuoco", kind)
+		var fmask := _load_texture("res://assets/backgrounds/%s/%s_fuoco.png" % [location, kind])
+		if fmask != null:
+			var fmat := ShaderMaterial.new()
+			fmat.shader = FIRE_SHADER
+			fmat.set_shader_parameter("mask", fmask)
+			fmat.set_shader_parameter("lick_px", 5.0 * float(fc.get("forza", 1.0)))
+			sprite.material = fmat
+	elif _layer_cfg("alghe", kind) != null:
+		# The moss hanging from the branches swinging (alghe.gdshader), PAINTING "alghe": {"strato":
+		# [layers], "forza": how far a tip swings}; the mask beside the layer.
+		var mc: Dictionary = _layer_cfg("alghe", kind)
+		var amask := _load_texture("res://assets/backgrounds/%s/%s_alghe.png" % [location, kind])
+		if amask != null:
+			var amat := ShaderMaterial.new()
+			amat.shader = MOSS_SHADER
+			amat.set_shader_parameter("mask", amask)
+			amat.set_shader_parameter("sway_px", float(mc.get("forza", 7.0)) * (0.6 if kind == "far2" else 1.0))
+			sprite.material = amat
+	elif _water_cfg(kind) != null:
+		# The still water of this layer rippling (acqua.gdshader), PAINTING "acqua": {"strato",
+		# "onda": how far the reflections waver, canvas px}; the mask beside the layer.
+		var wc: Dictionary = _water_cfg(kind)
+		var wmask := _load_texture("res://assets/backgrounds/%s/%s_acqua.png" % [location, kind])
+		if wmask != null:
+			var wmat := ShaderMaterial.new()
+			wmat.shader = WATER_SHADER
+			wmat.set_shader_parameter("mask", wmask)
+			wmat.set_shader_parameter("wave_px", float(wc.get("onda", 3.0)))
+			sprite.material = wmat
+	elif _flow_cfg(kind) != null:
+		# Clouds streaming between the mountains of this layer (nuvole_flusso.gdshader), PAINTING
+		# "flusso": {"strato", "vel": canvas px per second, "dir": Vector2}; the mask beside the layer.
+		var f: Dictionary = _flow_cfg(kind)
+		var mask := _load_texture("res://assets/backgrounds/%s/%s_flusso.png" % [location, kind])
+		if mask != null:
+			var mat := ShaderMaterial.new()
+			mat.shader = FLOW_SHADER
+			mat.set_shader_parameter("mask", mask)
+			mat.set_shader_parameter("flow_px", float(f.get("vel", 8.0)) * 9.0)
+			mat.set_shader_parameter("dir", f.get("dir", Vector2(1.0, 0.06)))
+			mat.set_shader_parameter("period", float(f.get("periodo", 9.0)))   # a waterfall: short
+			sprite.material = mat
+	elif kind == "floor" and (ArenaAir.PAINTING.get(location, {}) as Dictionary).has("volta"):
+		# The boughs overhead, in the nearest layer, swaying in the wind (vento_fondo.gdshader) and
+		# the floor under them still: PAINTING "volta": {"basso": share of the height where the sway
+		# ends, "pieno": above this it is full, "forza"}.
+		var vc: Dictionary = ArenaAir.PAINTING[location]["volta"]
+		var vmat := ShaderMaterial.new()
+		vmat.shader = WIND_SHADER
+		vmat.set_shader_parameter("strength", float(vc.get("forza", 0.6)))
+		vmat.set_shader_parameter("ground", float(vc.get("basso", 0.3)))
+		vmat.set_shader_parameter("top_full", float(vc.get("pieno", 0.04)))
+		sprite.material = vmat
+	elif w > 0.0:
+		var mat := ShaderMaterial.new()
+		mat.shader = WIND_SHADER
+		mat.set_shader_parameter("strength", w)
+		mat.set_shader_parameter("ground", HORIZON - 0.02)
+		sprite.material = mat
+	for p: Node in ArenaAir.layer_air(location, kind):
+		layer.add_child(p)
+
+
+## A heavy blow in the fight (game.gd): the birds on the ruins take fright (arena_fauna.gd).
+func startle() -> void:
+	for layer: Node in get_children():
+		for c: Node in layer.get_children():
+			if c is ArenaFauna:
+				(c as ArenaFauna).startle()
+
+
+## The banners of a painting waving (bandiera.gdshader): cut out of their layers beforehand, each its
+## own picture, listed in bandiere.json beside the layers ([{"layer", "file", "x", "y"}], x/y its
+## top-left in the painting's pixels); placed back exactly where it was, inside its own layer.
+## PAINTING "bandiere": {"vento": how hard the wind blows them, 1 a breeze}.
+func _add_banners(layers: Dictionary, dir: String) -> void:
+	var path := dir + "bandiere.json"
+	if not ResFile.exists(path):
+		return
+	var list: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (list is Array):
+		return
+	var cfg: Dictionary = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("bandiere", {})
+	var i := 0
+	for b: Dictionary in list:
+		if not layers.has(str(b["layer"])):
+			continue
+		var tex := _load_texture(dir + "bandiere/" + str(b["file"]))
+		if tex == null:
+			continue
+		var layer: Node = layers[str(b["layer"])][0]
+		var under: Sprite2D = layer.get_child(0)
+		var k := under.scale.x
+		var top_left := under.position - under.texture.get_size() * k * 0.5
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.centered = false
+		s.scale = Vector2(k, k)
+		s.position = top_left + Vector2(float(b["x"]), float(b["y"])) * k
+		var mat := ShaderMaterial.new()
+		mat.shader = BANNER_SHADER
+		mat.set_shader_parameter("wind", float(cfg.get("vento", 1.0)))
+		mat.set_shader_parameter("phase", float(i) * 2.3)
+		s.material = mat
+		layer.add_child(s)
+		layer.move_child(s, 1)   # right over its layer, under that layer's air
+		i += 1
+
+
+## Short painted scenes (tools/clip_dipinta.py) playing now and then over their spot of a layer:
+## PAINTING "scena": [{"nome": the scene's folder and json, "ogni": [min, max] seconds between,
+## "prima": seconds before the first}].
+## The smoke of a painted fire rising (fumo.gdshader): cut out of its layer beforehand into fumo/,
+## PAINTING "fumo": [{"strato", "file", "x", "y"}] (x/y its top-left in the painting's pixels).
+func _add_smoke(layers: Dictionary, dir: String) -> void:
+	var list: Variant = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("fumo")
+	if not (list is Array):
+		return
+	var i := 0
+	for e: Dictionary in list:
+		var kind := str(e["strato"])
+		var tex := _load_texture(dir + "fumo/" + str(e["file"]))
+		if tex == null or not layers.has(kind):
+			continue
+		var layer: Node = layers[kind][0]
+		var under: Sprite2D = layer.get_child(0)
+		var k := under.scale.x
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.centered = false
+		s.scale = Vector2(k, k)
+		s.position = under.position - under.texture.get_size() * k * 0.5 + Vector2(float(e["x"]), float(e["y"])) * k
+		var mat := ShaderMaterial.new()
+		mat.shader = SMOKE_SHADER
+		mat.set_shader_parameter("phase", float(i) * 3.7)
+		s.material = mat
+		layer.add_child(s)
+		layer.move_child(s, 1)
+		i += 1
+
+
+## Things hanging from a painting's beam swinging (appeso.gd): cut out beforehand into appesi/, listed
+## in appesi.json beside the layers: [{"layer", "file", "x", "y", "px", "py"}] (x/y its top-left in the
+## painting's pixels, px/py the knot it hangs from, inside the picture).
+func _add_hanging(layers: Dictionary, dir: String) -> void:
+	var path := dir + "appesi.json"
+	if not ResFile.exists(path):
+		return
+	var list: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (list is Array):
+		return
+	for e: Dictionary in list:
+		var kind := str(e["layer"])
+		var tex := _load_texture(dir + "appesi/" + str(e["file"]))
+		if tex == null or not layers.has(kind):
+			continue
+		var layer: Node = layers[kind][0]
+		var under: Sprite2D = layer.get_child(0)
+		var k := under.scale.x
+		var knot := Vector2(float(e["px"]), float(e["py"]))
+		var s: Sprite2D = Appeso.new()
+		s.texture = tex
+		s.centered = false
+		s.offset = -knot
+		s.scale = Vector2(k, k)
+		s.position = under.position - under.texture.get_size() * k * 0.5 + (Vector2(float(e["x"]), float(e["y"])) + knot) * k
+		layer.add_child(s)
+		layer.move_child(s, 1)
+
+
+func _add_scenes(layers: Dictionary, dir: String) -> void:
+	var list: Variant = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("scena")
+	if not (list is Array):
+		return
+	for cfg: Dictionary in list:
+		var name := str(cfg["nome"])
+		if not ResFile.exists(dir + name + ".json"):
+			continue
+		var info: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir + name + ".json"))
+		if not (info is Dictionary) or not layers.has(str(info["layer"])):
+			continue
+		var frames: Array[Texture2D] = []
+		for f: String in info["frames"]:
+			var tex := _load_texture(dir + name + "/" + f)
+			if tex != null:
+				frames.append(tex)
+		if frames.is_empty():
+			continue
+		var layer: Node = layers[str(info["layer"])][0]
+		var under: Sprite2D = layer.get_child(0)
+		var k := under.scale.x
+		var top_left := under.position - under.texture.get_size() * k * 0.5
+		var s: Sprite2D = ScenaDipinta.new()
+		s.centered = false
+		s.scale = Vector2(k, k)
+		s.position = top_left + Vector2(float(info["x"]), float(info["y"])) * k
+		var every: Array = cfg.get("ogni", [25.0, 50.0])
+		s.setup(frames, float(info["fps"]), Vector2(float(every[0]), float(every[1])), float(cfg.get("prima", 8.0)))
+		layer.add_child(s)
+		layer.move_child(s, 1)   # right over its layer, under that layer's air
+
+
+## Shadows of clouds sliding over the floor (ombre_nuvole.gdshader), in the paintings that have them:
+## PAINTING "ombre": {"da": the stage y of the floor's horizon, "scuro", "copre", "vel"}.
+func _add_cloud_shadows(layers: Dictionary) -> void:
+	var cfg: Variant = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("ombre")
+	if not (cfg is Dictionary) or not layers.has("floor"):
+		return
+	var top := float(cfg.get("da", 450.0))
+	var r := ColorRect.new()
+	r.position = Vector2(-300.0, top)
+	r.size = Vector2(1900.0, VIEW.y + SHAKE_MARGIN - top + 40.0)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = SHADOW_SHADER
+	mat.set_shader_parameter("origin", r.position)
+	mat.set_shader_parameter("size", r.size)
+	mat.set_shader_parameter("dark", float(cfg.get("scuro", 0.32)))
+	mat.set_shader_parameter("cover", float(cfg.get("copre", 0.45)))
+	mat.set_shader_parameter("speed", float(cfg.get("vel", 22.0)))
+	r.material = mat
+	var layer: Node = layers["floor"][0]
+	layer.add_child(r)
+	layer.move_child(r, 1)
+
+
+## The painted fires lighting the room, wavering (fire_glow.gd): PAINTING "fuoco" {"luce": [the
+## flames: [canvas px, layer, reach], or stage points over the floor layer], "raggio": how far their
+## light reaches, "luce_forza"}. The painted flames of that layer flicker in time with their light.
+func _add_fire_glow(layers: Dictionary) -> void:
+	var f: Variant = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("fuoco")
+	if not (f is Dictionary) or not (f as Dictionary).has("luce") or not layers.has("floor"):
+		return
+	# Each light in its flame's own layer, so it slides with it: [canvas px, layer, reach] or, the
+	# old way, a stage point over the floor layer.
+	var by_layer := {}
+	for e: Variant in (f as Dictionary)["luce"]:
+		var kind := "floor"
+		var p: Vector2
+		var reach := 1.0
+		if e is Array:
+			kind = str(e[1])
+			if not layers.has(kind):
+				continue
+			var under: Sprite2D = (layers[kind][0] as Node).get_child(0)
+			var k := under.scale.x
+			p = under.position - under.texture.get_size() * k * 0.5 + (e[0] as Vector2) * k
+			reach = float(e[2]) if (e as Array).size() > 2 else 1.0
+		else:
+			p = e
+		if not by_layer.has(kind):
+			by_layer[kind] = []
+		(by_layer[kind] as Array).append([p, reach])
+	for kind: String in by_layer:
+		var g := FireGlow.new()
+		g.name = "FireGlow"
+		var under: Sprite2D = (layers[kind][0] as Node).get_child(0)
+		g.setup(by_layer[kind], float(f.get("raggio", 420.0)), float(f.get("luce_forza", 0.2)), Color(1.0, 0.55, 0.22),
+				under.material as ShaderMaterial if under.material is ShaderMaterial and (under.material as ShaderMaterial).shader == FIRE_SHADER else null)
+		(layers[kind][0] as Node).add_child(g)
+
+
+func _layer_cfg(key: String, kind: String) -> Variant:
+	var f: Variant = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get(key)
+	if not (f is Dictionary):
+		return null
+	var st: Variant = (f as Dictionary).get("strato", "")
+	return f if (st is Array and kind in (st as Array)) or str(st) == kind else null
+
+
+func _water_cfg(kind: String) -> Variant:
+	var f: Variant = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("acqua")
+	return f if f is Dictionary and str((f as Dictionary).get("strato", "")) == kind else null
+
+
+func _flow_cfg(kind: String) -> Variant:
+	var f: Variant = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("flusso")
+	return f if f is Dictionary and str((f as Dictionary).get("strato", "")) == kind else null
+
+
+## Lightning far off, in the paintings that have it (arena_air.gd PAINTING, "lampi").
+const FLASH_LAYER := {"sky": 1.0, "clouds": 1.0, "far": 0.9, "far2": 0.7, "mid": 0.35, "floor": 0.12}
+func _add_lightning(layers: Dictionary) -> void:
+	var cfg: Variant = (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("lampi")
+	if not (cfg is Dictionary):
+		return
+	var lit: Array = []
+	for kind: String in FLASH_LAYER:
+		if layers.has(kind):
+			lit.append([(layers[kind][0] as Node).get_child(0), FLASH_LAYER[kind], kind in ["sky", "clouds"]])
+	var f := ArenaFlash.new()
+	f.name = "Lightning"
+	add_child(f)
+	f.setup(lit, cfg, hash(location))
+
+
+## What is heard all the time in a painting (arena_air.gd PAINTING, "suoni": [[ogg, dB], ...]), as
+## the rain of one where it always rains: looped, on the effects bus, faded in.
+func _add_loops() -> void:
+	for l: Array in (ArenaAir.PAINTING.get(location, {}) as Dictionary).get("suoni", []):
+		var path := str(l[0])
+		var stream: AudioStreamOggVorbis = ResFile.ogg(path) if ResFile.exists(path) else null
+		if stream == null:
+			continue
+		stream.loop = true
+		var p := AudioStreamPlayer.new()
+		p.stream = stream
+		p.bus = "Effetti" if AudioServer.get_bus_index("Effetti") >= 0 else "Master"
+		p.volume_db = -60.0
+		var db := float(l[1])
+		p.ready.connect(func() -> void:   # (the arena may be built before it is in the tree)
+			p.play(randf() * stream.get_length())   # not always from the same drop
+			p.create_tween().tween_property(p, "volume_db", db, 2.0).set_trans(Tween.TRANS_SINE))
+		add_child(p)
+
+
 ## Animals and insects in the painting (arena_fauna.gd), each inside the layer it lives in.
 func _add_fauna(layers: Dictionary, any: Sprite2D, dark: bool) -> void:
 	if any == null or not layers.has("far") or not layers.has("mid"):
@@ -120,22 +492,34 @@ func _add_fauna(layers: Dictionary, any: Sprite2D, dark: bool) -> void:
 			for dy in range(-40, 41, 20):
 				c += img.get_pixelv(px.call(x + dx, y + dy))
 		return Color(c.r / 25.0, c.g / 25.0, c.b / 25.0)
-	var ground := top_left.y + size.y * k * HORIZON - 2.0
+	# (a repainted arena says where its own floor begins: PAINTING "orizzonte")
+	var hz := float((ArenaAir.PAINTING.get(location, {}) as Dictionary).get("orizzonte", HORIZON))
+	var ground := top_left.y + size.y * k * hz - 2.0
 	var far_look := func(x: float, y: float) -> float:
 		return (1.0 - float(alpha.call("mid", x, y))) * (1.0 - float(alpha.call("floor", x, y)))
 	var mid_look := func(x: float, y: float) -> float:
 		return 1.0 - float(alpha.call("floor", x, y))
-	for kind: String in ["far", "mid", "floor"]:
+	for kind: String in ["far", "far2", "mid", "floor"]:
 		if not layers.has(kind):
+			continue
+		# (the far wood only for eyes placed there by hand, in the gaps between nearer roots)
+		# (or animals a painting puts there itself: bats in front of the far cliffs)
+		if kind == "far2" and not ((ArenaFauna.EYE_SPOTS.get(location, {}) as Dictionary).has("far2")) \
+				and not ((ArenaFauna.PAINTING_ZONES.get(location, {}) as Dictionary).has("far2")):
 			continue
 		var f := ArenaFauna.new()
 		f.name = "Fauna"
+		f.stones = func(x: float, y: float) -> float: return float(alpha.call("mid", x, y))
 		var img: Image = layers[kind][1]
 		var paint := func(x: float, y: float) -> Color:
 			return img.get_pixelv(px.call(x, y))
-		var look: Callable = far_look if kind == "far" else mid_look if kind == "mid" else func(_x: float, _y: float) -> float: return 1.0
+		var look: Callable = far_look if kind == "far" or kind == "far2" else mid_look if kind == "mid" else func(_x: float, _y: float) -> float: return 1.0
 		if f.setup(location, kind, ground, look, paint, haze, dark):
 			(layers[kind][0] as Node).add_child(f)
+			# Its own mist drifts in front of its animals (PAINTING "animali_nella_nebbia": false, they in front:
+			# small ones, the mice in the ruins, went ghostly behind it).
+			if ArenaAir.PAINTING.has(location) and bool((ArenaAir.PAINTING[location] as Dictionary).get("animali_nella_nebbia", true)):
+				(layers[kind][0] as Node).move_child(f, 1)
 		else:
 			f.free()
 

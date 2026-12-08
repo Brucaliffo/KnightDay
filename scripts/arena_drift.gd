@@ -19,12 +19,12 @@ const ZONES := {   # what passes, and how often each against the others
 	"rovine": {"leaf": 0.8, "butterfly": 0.3, "dust": 0.4},
 	"monti": {"snow": 1.0, "leaf": 0.2},
 	"osservatorio": {"leaf": 0.6, "bat": 0.3, "dust": 0.5},
-	"tana": {"dust": 1.0, "bat": 0.3},
+	"tana": {"dust": 1.0, "bat": 1.0},
 }
 const DUST := {"osservatorio": Color(0.75, 0.85, 1.0)}   # its colour (else the fire's)
 const FLYERS := {   # frames, flap (s), height px, speed px/s
 	"butterfly": [["foresta/fauna/farfalla_aperta", "foresta/fauna/farfalla_mezza", "foresta/fauna/farfalla_chiusa", "foresta/fauna/farfalla_mezza"], 0.09, Vector2(60, 85), Vector2(380, 520)],
-	"bat": [["_tane/fauna/pipistrello_su", "_tane/fauna/pipistrello_giu"], 0.06, Vector2(90, 130), Vector2(650, 850)],
+	"bat": [["_tane/fauna/pipistrello_su", "_tane/fauna/pipistrello_chiuso", "_tane/fauna/pipistrello_giu", "_tane/fauna/pipistrello_chiuso"], 0.045, Vector2(90, 130), Vector2(650, 850)],
 	"dragonfly": [["palude/fauna/libellula_su", "palude/fauna/libellula_giu"], 0.035, Vector2(55, 75), Vector2(520, 720)],
 }
 const EVERY := Vector2(3.5, 8.0)       # seconds between two
@@ -142,7 +142,7 @@ func _spawn(kind: String) -> void:
 			it["flap"] = float(spec[1])
 			s.position = Vector2(-90.0 if dir > 0.0 else 1370.0, float(it["y0"]))
 			if kind == "bat":
-				s.modulate = Color(0.22, 0.2, 0.22, 0.0)
+				s.modulate = Color(0.72, 0.64, 0.6, 0.0)   # in the shade near the lens, but its painting still shows
 		"snow":   # a few big flakes drifting down past the lens
 			_flurry(s, it)
 		"dust":   # a few specks floating up through the light, then gone

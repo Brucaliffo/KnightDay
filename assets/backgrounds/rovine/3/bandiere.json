@@ -1,0 +1,20 @@
+[
+ {
+  "layer": "mid",
+  "file": "mid_0.png",
+  "x": 1807,
+  "y": 468
+ },
+ {
+  "layer": "floor",
+  "file": "floor_0.png",
+  "x": 2429,
+  "y": 210
+ },
+ {
+  "layer": "floor",
+  "file": "floor_1.png",
+  "x": 470,
+  "y": 275
+ }
+]

@@ -16,6 +16,12 @@ const FIGHTER := Vector2(150, 300)       # the box of a fighter above its feet (
 
 var knights: Node2D = null     # game.gd: the fighters, to see who is behind a piece
 var _pieces: Array[Sprite2D] = []
+var _hanging: Array = []       # [Sprite2D, phase, how much, how fast]: what hangs from above sways a little
+var _t := 0.0
+var _drips: Array = []        # [drop Sprite2D, tip position, seconds until it next forms, age, falling speed]
+const DRIP_FORM := 0.9         # seconds a drop swells at the tip before it lets go
+const DRIP_FALL := 1500.0      # px/s² as it falls
+const SWAY := 0.022            # radians: how far a hanging piece swings (a cobweb more)
 
 
 ## Builds the pieces for a place ("foresta/2" uses foresta's). Returns how many there are.
@@ -70,14 +76,101 @@ func _add(par: Node2D, path: String, at: Vector2, height: float, on_ground: bool
 	var sc := height / img.get_height()
 	s.scale = Vector2(sc * (-1.0 if flip else 1.0), sc)
 	s.position = at + Vector2(0, -height * 0.5 if on_ground else height * 0.5)
+	if not on_ground:   # hung by its top: it swings from there
+		s.offset = Vector2(0.0, img.get_height() * 0.5)
+		s.position = at
+		if path.contains("stalattite") or path.contains("ghiaccio"):
+			# stone and ice stay still: they drip instead, from their lowest tips
+			_add_drips(par, img, at, sc * (-1.0 if flip else 1.0))
+		else:
+			# how much it swings, how fast: a cobweb more, a chain like a heavy pendulum (wide and slow)
+			var how := 1.8 if path.contains("ragnatela") else (3.6 if path.contains("catena") else 1.0)
+			_hanging.append([s, randf() * TAU, how, 0.55 if path.contains("catena") else 1.0])
 	s.modulate = SHADE
 	par.add_child(s)
 	_pieces.append(s)
 
 
+## Drops of water gathering at the lowest tips of an icicle or a stalactite and falling past the camera.
+## `img` is the shrunk picture, hung by its top centre at `at`, shown `scale_x` (negative: flipped) wide.
+func _add_drips(par: Node2D, img: Image, at: Vector2, scale_x: float) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var low: Array[int] = []   # for each column, the lowest pixel that is solid
+	for x in w:
+		var y := h - 1
+		while y >= 0 and img.get_pixel(x, y).a < 0.5:
+			y -= 1
+		low.append(y)
+	var tips: Array[int] = []
+	var order := range(w)
+	order.sort_custom(func(a: int, b: int) -> bool: return low[a] > low[b])
+	for x: int in order:   # the deepest first, a fair way apart from one another
+		if low[x] < h * 0.35 or tips.size() >= 3:
+			break
+		if tips.all(func(t: int) -> bool: return absi(t - x) > w / 6):
+			tips.append(x)
+	var sc := absf(scale_x)
+	var drop := _drop_texture()
+	for x: int in tips:
+		var d := Sprite2D.new()
+		d.texture = drop
+		d.centered = true
+		d.offset = Vector2(0.0, -drop.get_height() * 0.5)   # held by its top until it lets go
+		d.modulate = Color(0.85, 0.93, 1.0, 0.0)
+		par.add_child(d)
+		var tip := at + Vector2((float(x) + 0.5 - w * 0.5) * scale_x, float(low[x]) * sc - 4.0)
+		_drips.append([d, tip, randf_range(0.3, 3.0), -1.0, 0.0])
+
+
+static func _drop_texture() -> ImageTexture:
+	var img := Image.create(9, 16, false, Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 9:
+			# a tear: narrow at the top, round at the bottom
+			var r := 4.2 * sqrt(clampf(float(y) / 11.0, 0.0, 1.0)) if y < 12 else sqrt(maxf(0.0, 16.0 - pow(float(y) - 11.5, 2.0) * 3.5))
+			var dx := absf(float(x) - 4.0)
+			var a := clampf(r - dx, 0.0, 1.0)
+			var lit := 1.0 if (x == 3 and y > 6 and y < 13) else 0.75
+			img.set_pixel(x, y, Color(lit, lit, lit, a * 0.9))
+	return ImageTexture.create_from_image(img)
+
+
+func _step_drips(delta: float) -> void:
+	for dr: Array in _drips:
+		var d: Sprite2D = dr[0]
+		if float(dr[3]) < 0.0:   # waiting for the next to gather
+			dr[2] = float(dr[2]) - delta
+			if float(dr[2]) <= 0.0:
+				dr[3] = 0.0
+				dr[4] = 0.0
+				d.position = dr[1]
+			continue
+		dr[3] = float(dr[3]) + delta
+		var age := float(dr[3])
+		if age < DRIP_FORM:   # swelling at the tip
+			var k := age / DRIP_FORM
+			d.scale = Vector2(0.55 + 0.45 * k, 0.35 + 0.75 * k * k)
+			d.modulate.a = 0.85 * minf(1.0, k * 2.0)
+		else:   # falling, stretched a little by the speed
+			dr[4] = float(dr[4]) + DRIP_FALL * delta
+			d.position.y += float(dr[4]) * delta
+			d.scale = Vector2(0.9, 1.1 + minf(0.9, float(dr[4]) / 900.0))
+			if d.position.y > 800.0:
+				d.modulate.a = 0.0
+				dr[3] = -1.0
+				dr[2] = randf_range(1.2, 4.0)
+
+
 func _process(delta: float) -> void:
 	if _pieces.is_empty():
 		return
+	_t += delta
+	_step_drips(delta)
+	for h: Array in _hanging:
+		var ph := float(h[1])
+		var t := _t * float(h[3])
+		(h[0] as Sprite2D).rotation = (sin(t * 0.7 + ph) + 0.35 * sin(t * 1.9 + ph * 2.0)) * SWAY * float(h[2])
 	var boxes: Array[Rect2] = []
 	if knights != null:
 		for v: Node in knights.get_children():
@@ -88,7 +181,8 @@ func _process(delta: float) -> void:
 	for s: Sprite2D in _pieces:
 		var t := s.get_global_transform_with_canvas()
 		var size := s.texture.get_size() * t.get_scale().abs()
-		var box := Rect2(t.origin - size * 0.35, size * 0.7)   # its soft edge does not count
+		var mid := t.origin + Vector2(0.0, size.y * 0.5 if s.offset.y > 0.0 else 0.0)   # a hanging one is held by its top
+		var box := Rect2(mid - size * 0.35, size * 0.7)   # its soft edge does not count
 		var behind := boxes.any(func(b: Rect2) -> bool: return b.intersects(box))
 		var want := SEEN if behind else 1.0
 		s.modulate.a = move_toward(s.modulate.a, want, delta * 3.0)

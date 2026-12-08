@@ -1,20 +1,110 @@
 {
  "foglie": false,
  "ciuffi": [
-  {"pezzo": "ciuffo_secca", "x": 220, "y": 460, "h": 44, "flip": false},
-  {"pezzo": "ciuffo_secca", "x": 741, "y": 460, "h": 27, "flip": true},
-  {"pezzo": "ciuffo_secca", "x": 318, "y": 466, "h": 40, "flip": true},
-  {"pezzo": "ciuffo_muschio", "x": 660, "y": 468, "h": 34, "flip": false},
-  {"pezzo": "ciuffo_muschio", "x": 1199, "y": 470, "h": 34, "flip": true},
-  {"pezzo": "ciuffo_secca", "x": 1128, "y": 474, "h": 39, "flip": true},
-  {"pezzo": "fungo_alti", "x": 1291, "y": 480, "h": 39, "flip": false},
-  {"pezzo": "ciuffo_muschio", "x": 450, "y": 602, "h": 16, "flip": false},
-  {"pezzo": "ciuffo_muschio", "x": 90, "y": 602, "h": 22, "flip": false},
-  {"pezzo": "ciuffo_muschio", "x": 936, "y": 656, "h": 16, "flip": true},
-  {"pezzo": "ciuffo_muschio", "x": 84, "y": 674, "h": 19, "flip": false},
-  {"pezzo": "ciuffo_muschio", "x": 696, "y": 692, "h": 20, "flip": true},
-  {"pezzo": "ciuffo_muschio", "x": 996, "y": 698, "h": 22, "flip": false},
-  {"pezzo": "ciuffo_morta", "x": 101, "y": 701, "h": 43, "flip": true},
-  {"pezzo": "ciuffo_secca", "x": 1250, "y": 708, "h": 42, "flip": false}
+  {
+   "pezzo": "ciuffo_secca",
+   "x": 220,
+   "y": 486,
+   "h": 44,
+   "flip": false
+  },
+  {
+   "pezzo": "ciuffo_secca",
+   "x": 741,
+   "y": 486,
+   "h": 27,
+   "flip": true
+  },
+  {
+   "pezzo": "ciuffo_secca",
+   "x": 318,
+   "y": 492,
+   "h": 40,
+   "flip": true
+  },
+  {
+   "pezzo": "ciuffo_muschio",
+   "x": 660,
+   "y": 494,
+   "h": 34,
+   "flip": false
+  },
+  {
+   "pezzo": "ciuffo_muschio",
+   "x": 1199,
+   "y": 496,
+   "h": 34,
+   "flip": true
+  },
+  {
+   "pezzo": "ciuffo_secca",
+   "x": 1128,
+   "y": 500,
+   "h": 39,
+   "flip": true
+  },
+  {
+   "pezzo": "fungo_alti",
+   "x": 1291,
+   "y": 506,
+   "h": 39,
+   "flip": false
+  },
+  {
+   "pezzo": "ciuffo_muschio",
+   "x": 450,
+   "y": 602,
+   "h": 16,
+   "flip": false
+  },
+  {
+   "pezzo": "ciuffo_muschio",
+   "x": 90,
+   "y": 602,
+   "h": 22,
+   "flip": false
+  },
+  {
+   "pezzo": "ciuffo_muschio",
+   "x": 936,
+   "y": 656,
+   "h": 16,
+   "flip": true
+  },
+  {
+   "pezzo": "ciuffo_muschio",
+   "x": 84,
+   "y": 674,
+   "h": 19,
+   "flip": false
+  },
+  {
+   "pezzo": "ciuffo_muschio",
+   "x": 696,
+   "y": 692,
+   "h": 20,
+   "flip": true
+  },
+  {
+   "pezzo": "ciuffo_muschio",
+   "x": 996,
+   "y": 698,
+   "h": 22,
+   "flip": false
+  },
+  {
+   "pezzo": "ciuffo_morta",
+   "x": 101,
+   "y": 701,
+   "h": 43,
+   "flip": true
+  },
+  {
+   "pezzo": "ciuffo_secca",
+   "x": 1250,
+   "y": 708,
+   "h": 42,
+   "flip": false
+  }
  ]
 }

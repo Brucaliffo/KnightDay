@@ -1,21 +1,21 @@
 {
  "foglie": false,
  "ciuffi": [
-  {"pezzo": "ciuffo_secca", "x": 928, "y": 460, "h": 35, "flip": true},
-  {"pezzo": "ciuffo_secca", "x": 1154, "y": 464, "h": 29, "flip": true},
-  {"pezzo": "ciuffo_morta", "x": 1268, "y": 468, "h": 30, "flip": true},
-  {"pezzo": "ciuffo_morta", "x": 116, "y": 476, "h": 40, "flip": false},
-  {"pezzo": "ciuffo_secca", "x": 358, "y": 476, "h": 33, "flip": true},
-  {"pezzo": "ciuffo_secca", "x": 536, "y": 476, "h": 47, "flip": true},
-  {"pezzo": "ciuffo_morta", "x": 653, "y": 476, "h": 43, "flip": false},
-  {"pezzo": "ciuffo_morta", "x": 219, "y": 484, "h": 44, "flip": false},
-  {"pezzo": "ciuffo_muschio", "x": 960, "y": 506, "h": 17, "flip": true},
-  {"pezzo": "ciuffo_muschio", "x": 90, "y": 524, "h": 23, "flip": true},
-  {"pezzo": "ciuffo_muschio", "x": 108, "y": 578, "h": 19, "flip": true},
-  {"pezzo": "ciuffo_muschio", "x": 450, "y": 596, "h": 20, "flip": false},
-  {"pezzo": "ciuffo_muschio", "x": 630, "y": 596, "h": 17, "flip": false},
-  {"pezzo": "ciuffo_muschio", "x": 300, "y": 662, "h": 18, "flip": true},
-  {"pezzo": "ciuffo_morta", "x": 1218, "y": 691, "h": 34, "flip": false},
-  {"pezzo": "ciuffo_secca", "x": 59, "y": 698, "h": 32, "flip": false}
+  {"pezzo": "ciuffo_secca", "x": 928, "y": 490, "h": 35, "flip": true},
+  {"pezzo": "ciuffo_secca", "x": 1154, "y": 494, "h": 29, "flip": true},
+  {"pezzo": "ciuffo_morta", "x": 1268, "y": 498, "h": 30, "flip": true},
+  {"pezzo": "ciuffo_morta", "x": 116, "y": 506, "h": 40, "flip": false},
+  {"pezzo": "ciuffo_secca", "x": 358, "y": 506, "h": 33, "flip": true},
+  {"pezzo": "ciuffo_secca", "x": 536, "y": 506, "h": 47, "flip": true},
+  {"pezzo": "ciuffo_morta", "x": 653, "y": 506, "h": 43, "flip": false},
+  {"pezzo": "ciuffo_morta", "x": 219, "y": 514, "h": 44, "flip": false},
+  {"pezzo": "ciuffo_muschio", "x": 960, "y": 518, "h": 17, "flip": true},
+  {"pezzo": "ciuffo_muschio", "x": 90, "y": 536, "h": 23, "flip": true},
+  {"pezzo": "ciuffo_muschio", "x": 108, "y": 590, "h": 19, "flip": true},
+  {"pezzo": "ciuffo_muschio", "x": 450, "y": 608, "h": 20, "flip": false},
+  {"pezzo": "ciuffo_muschio", "x": 630, "y": 608, "h": 17, "flip": false},
+  {"pezzo": "ciuffo_muschio", "x": 300, "y": 674, "h": 18, "flip": true},
+  {"pezzo": "ciuffo_morta", "x": 1218, "y": 703, "h": 34, "flip": false},
+  {"pezzo": "ciuffo_secca", "x": 59, "y": 710, "h": 32, "flip": false}
  ]
 }

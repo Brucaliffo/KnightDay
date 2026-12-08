@@ -1,0 +1,26 @@
+[
+ {
+  "layer": "far2",
+  "file": "far2_0.png",
+  "x": 1858,
+  "y": 509
+ },
+ {
+  "layer": "mid",
+  "file": "mid_0.png",
+  "x": 2023,
+  "y": 272
+ },
+ {
+  "layer": "floor",
+  "file": "floor_0.png",
+  "x": 258,
+  "y": 138
+ },
+ {
+  "layer": "floor",
+  "file": "floor_1.png",
+  "x": 2442,
+  "y": 255
+ }
+]

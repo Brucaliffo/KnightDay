@@ -112,7 +112,7 @@ func _draw_shadows() -> void:
 		for i in 3:   # three soft rings: a blurred patch
 			var w := p.z * (1.0 - i * 0.22)
 			_shadows.draw_set_transform(Vector2(p.x, p.y), 0.0, Vector2(1.0, 0.28))
-			_shadows.draw_circle(Vector2.ZERO, w * 0.5, Color(0.05, 0.04, 0.03, SHADOW / 3.0))
+			_shadows.draw_circle(Vector2.ZERO, w * 0.5, Color(0.05, 0.04, 0.03, SHADOW / 3.0 * (1.0 + float(_plan_opts.get("fondi", 0.0)))))
 	_shadows.draw_set_transform(Vector2.ZERO)
 
 
@@ -261,8 +261,12 @@ func _tint(paint: Callable, at: Vector2, tex: Texture2D) -> Color:
 	var ratio := clampf(g.get_luminance() * 1.35 / maxf(own, 0.05), 0.3, 1.1)
 	var lum := maxf(g.get_luminance(), 0.04)
 	var hue := Color(minf(g.r / lum, 1.6), minf(g.g / lum, 1.6), minf(g.b / lum, 1.6))
-	var m := Color(1, 1, 1).lerp(hue, 0.3) * ratio
-	m.a = 1.0
+	# erba.json "fondi" (0..1): one with the floor, not laid on it: more of the floor's hue, a little
+	# darker, and further back a little see-through, so its own haze shows through as on the floor.
+	var f := float(_plan_opts.get("fondi", 0.0))
+	var m := Color(1, 1, 1).lerp(hue, 0.3 + 0.45 * f) * ratio * (1.0 - 0.12 * f)
+	var back := clampf((ArenaSim.FLOOR_BOTTOM_Y - at.y) / (ArenaSim.FLOOR_BOTTOM_Y - ArenaSim.FLOOR_TOP_Y), 0.0, 1.0)
+	m.a = 1.0 - 0.35 * f * back
 	return m
 
 
