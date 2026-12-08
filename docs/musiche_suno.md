@@ -76,8 +76,9 @@ Non serve che finiscano bene: i brani che girano in loop li taglio io nel punto 
 | 14 | `castello` | cortile del proprio castello | 2-3 min | sì |
 | 15 | `osservatorio` | vicino all'Osservatorio, finale | 2-3 min | sì |
 | 19 | `Un altro giorno` | teaser narrativo (solo video) | 2 min | no |
+| 20 | `Vigilat` | video delle 24 arene (solo video) | 4:45 | no |
 
-Per il trailer c'è una scheda a parte, con le voci (17); per il teaser narrativo la 19.
+Per il trailer c'è una scheda a parte, con le voci (17); per il teaser narrativo la 19; per il video delle arene la 20, anche lei con le voci.
 
 Il menu ha già la sua musica (`assets/audio/menu.ogg`). Se vuoi un tema del gioco tutto fatto con
 Suno c'è una scheda in più in fondo (16).
@@ -556,6 +557,83 @@ montaggio (i due silenzi di colpo li faccio io). Meglio un brano un po' più lun
 
 **Se esce troppo epica:** togli `war drums` e aggiungi `restrained, intimate`. **Se non si ferma mai:** va bene lo
 stesso, gli stop li faccio io in montaggio; tieni la versione con la campana più riconoscibile.
+
+---
+
+### 20. Video delle arene: coro delicato
+
+Per il video delle 24 arene (`riprese/arene_24.mp4`, 4:30): titolo, poi Rovine, Foresta, Monti e Palude, sei scene
+ciascuna. Lo stesso mondo di *Vigilans* (voci bianche in latino, campane, ghironda), ma **piano**: niente tamburi,
+niente ottoni, niente scansione da stadio. Una ninna nanna sacra che respira lenta e cresce appena verso la fine.
+Le parole sono quelle di *Vigilans*, cantate dolci, così è lo stesso inno in un'altra veste. I sottofondi delle
+scene restano sotto, più bassi.
+
+Suno non rispetta i secondi: meglio un brano un po' più lungo del video; i blocchi li sposto io al montaggio.
+
+| Campo | Valore |
+|---|---|
+| Instrumental | **spento** |
+| Duration (Advanced, se c'è) | Custom, 4:45 (il video dura 4:30) |
+| Weirdness | 30% |
+| Style Influence | 80% |
+
+- **Title:** `Vigilat`
+- **Styles:**
+  ```
+  gentle sacred medieval choral music, children's boy choir singing softly in Latin, solo boy soprano, slow 60 BPM, D minor modal, tender and luminous, low string drone, soft hurdy-gurdy drone, distant tolling bells, harp arpeggios, celesta and glass harmonica shimmer, long slow swells, vast cathedral reverb, lullaby-like, calm and sorrowful, dark fantasy, no percussion, grows slightly warmer toward the end, soft fade out
+  ```
+- **Exclude:**
+  ```
+  drums, taiko, war drums, percussion, brass, staccato, chanting, epic trailer, aggressive, fast tempo, pop, rock, electric guitar, synthesizer, EDM, english lyrics, autotune, solo pop singer
+  ```
+- **Lyrics** (le parole di *Vigilans*; tra parentesi la traduzione, da **non** incollare):
+  ```
+  [Intro: bells and drone, solo boy soprano, very soft]
+  Vigilat, vigilat
+  lux in tenebris
+
+  [Verse 1: children's choir, hushed]
+  Quattuor sigilla
+  regnum fractum iacet
+  rex qui non moritur
+  in umbra tacet
+
+  [Interlude: harp and hurdy-gurdy, no voices]
+
+  [Verse 2: children's choir, gentle]
+  Surge, eques, surge
+  sanguis non obliviscitur
+  Surge, eques, surge
+  lux in tenebris
+
+  [Chorus: full children's choir, soft and wide]
+  Vigilat, vigilat
+  custos videt omnia
+  mors et vita, memoria
+  dominium, aeternitas
+
+  [Interlude: bells and strings, no voices]
+
+  [Final Chorus: choir a little warmer, still gentle]
+  Vigilat, vigilat
+  custos videt omnia
+  mors et vita, memoria
+  dominium, aeternitas
+
+  [Outro: solo boy soprano, fading]
+  Vigilat
+  lux in tenebris
+  [End]
+  ```
+  Traduzione: *Veglia, veglia / luce nelle tenebre. Quattro sigilli / il regno giace spezzato / il re che non muore /
+  tace nell'ombra. Alzati, cavaliere / il sangue non dimentica. Veglia / il Custode vede tutto / morte e vita,
+  memoria / dominio, eternità.*
+
+**Come usarla nel video:** l'Intro sotto il titolo e le prime Rovine; i due Verse tra Rovine e Foresta; il primo
+Chorus sui Monti; il Final Chorus sulla Palude; l'Outro sull'ultima scena e sul nero.
+
+**Se esce troppo epica o con i tamburi:** rigenera; se succede spesso, aggiungi `a cappella, intimate, restrained`
+agli stili. **Se il coro canta in inglese o inventa parole:** aggiungi `Latin lyrics only` agli stili.
 
 ---
 

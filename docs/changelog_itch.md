@@ -1,7 +1,62 @@
 # Changelog per itch.io
 
 Da incollare nel devlog o nella pagina della demo (erbrucaliffo.itch.io/knightday). In inglese come la pagina.
-Copre il branch `personaggi-dipinti` (PR Brucaliffo/KnightDay#1), versione 0.3.0.
+
+## 0.4.0 (bozza da rivedere)
+
+La 0.3.0 non è mai uscita su itch (dalla 0.2.1 si passa alla 0.4.0): questo post comprende anche le sue novità.
+
+```
+KnightDay — demo update v0.4.0
+
+NEW: CHOOSE YOUR HOUSE
+• A new game now opens on the four great houses, each with its own painted film, the music of its land and its knight waiting in a living pose.
+  (In the demo you ride for House De' Ferrai; the other houses open in the full game.)
+
+WEATHER
+• Sandstorms now sweep over the Ruins, foretold a little before they break. While one rages, knights are slower on the map and their blows come 20% slower, in lairs and duels alike.
+  (In the full game every land has its own weather: rain, sandstorm, fog and snow.)
+
+ARENAS REPAINTED
+• Every arena has depth now: the painting is split into layers that move as the camera follows the fight, with blurred foliage and stones passing in front.
+• The ground lives: grass, ferns and flowers sway in the wind, bend as fighters pass and spring back after a boot. Dry leaves roll across the floor.
+• Crows, butterflies and other creatures roam the arenas; in the dark lairs, pairs of eyes blink in the corners.
+
+NEW FIGHTS
+• The Fallen Knight has a new attack: he plants his sword and three spectres fly out of the blade to circle and drain you. Dodge in time!
+• Some lairs now send their monsters in swarms, walking in from both sides a few at a time. Those who fall stay on the ground.
+
+HARDCORE MODE
+• A new difficulty: five lives and no way to get them back. When the last is gone, a cross marks the spot where you fell, holding everything you carried.
+
+THE BACKPACK
+• A new board beside the backpack: your house's portrait and your stats, each with the pieces of gear that raise it.
+• New icons for the rings.
+• Leaving a loot behind without taking anything now asks you to confirm.
+
+THE KEEPER'S JUDGEMENT, REDONE
+• The tavern dice table has a new look: painted coin piles for the stakes, clearer buttons, the rules on a proper sheet.
+• The innkeeper now talks back, fully voiced, when you win, lose or draw.
+
+A MORE PAINTED WORLD
+• The prologue has been repainted in the same brushwork as the rest of the game.
+• Animals roam the map and scatter when a knight rides by.
+• In towns your knight's tabard keeps its folds and colour, and he stands on the ground with a proper shadow.
+
+MENUS AND CONTROLS
+• New menus in the dark-and-gold style of the title screen.
+• The "press to enter" medallion appears at the door you are standing at, with your gamepad's button (PlayStation or Xbox symbols).
+
+ALSO
+• The map runs lighter: it only redraws what is near the screen.
+• The game closes cleanly, without sounds starting again.
+• Outpost names are translated into English.
+• The potion seller no longer offers potions to drink at the counter: drink them from your backpack.
+```
+
+## 0.3.0 (mai pubblicata: confluita nella 0.4.0)
+
+Copre il branch `personaggi-dipinti` (PR Brucaliffo/KnightDay#1).
 
 ```
 KnightDay — update v0.3.0
