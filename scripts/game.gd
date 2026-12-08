@@ -72,6 +72,7 @@ var _thrust_t: float = 0.0        # > 0 after R1 + Square: forward is held for t
 var _plain_t: float = 0.0         # > 0 after Square alone: forward is held back for the attack
 var _bot: BotBrain = null
 var _hitstop: float = 0.0
+var _carica_left := 0.0   # test BOT_CARICA: seconds the blow is still held
 var _trauma: float = 0.0
 var _shake_t: float = 0.0
 var _banner_until: float = 0.0
@@ -968,6 +969,11 @@ func _gather_and_send_input(delta: float) -> void:
 			_attack_seq += 1
 		if cmd["dodge"]:
 			_dodge_seq += 1
+		if OS.get_environment("BOT_CARICA") != "":   # test (videos): every blow he starts he holds, so it charges
+			if cmd["attack"]:
+				_carica_left = 1.0
+			_carica_left -= delta
+			held = held or _carica_left > 0.0
 		if OS.get_environment("BOT_LONTANO") != "":   # test: he only keeps away from the monsters (450-650 off)
 			_keep_away(cmd)
 			move = cmd["move"]
@@ -1261,6 +1267,13 @@ func _process(delta: float) -> void:
 	_hud.frame = frame
 	_hud.roster = roster
 	_hud.my_id = me
+	var heads := {}   # where each name is written over the head: the bar goes under it
+	for id: int in _views:
+		var v: Node2D = _views[id]
+		var at: Vector2 = v.name_canvas() if v.has_method("name_canvas") \
+			else v.get_global_transform_with_canvas() * Vector2(0, -250)
+		heads[id] = [at, v.modulate.a]
+	_hud.heads = heads
 
 
 ## Snow on the mountains: knights, orcs and trolls breathe out smoke (WeatherFX.BREATHERS), quicker
@@ -1292,13 +1305,6 @@ func _feedback(trauma: float, hitstop: float) -> void:
 
 ## The pre-fatality music (assets/audio/scontri/, tools/fatality.py) on the music bus:
 ## "tensione" when a knight drops to his knees (a choir and a low drum, about 5 s), "colpo" when the
-	var heads := {}   # where each name is written over the head: the bar goes under it
-	for id: int in _views:
-		var v: Node2D = _views[id]
-		var at: Vector2 = v.name_canvas() if v.has_method("name_canvas") \
-			else v.get_global_transform_with_canvas() * Vector2(0, -250)
-		heads[id] = [at, v.modulate.a]
-	_hud.heads = heads
 ## execution lands (it cuts the tension), "" to fade the tension out (he bled out, the round ended).
 const FATALITY_DIR := "res://assets/audio/scontri/fatality_"
 const FATALITY_DB := -6.0

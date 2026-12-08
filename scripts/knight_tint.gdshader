@@ -45,6 +45,7 @@ uniform vec2 ghost = vec2(1.0);
 // A raging monster (sprite_knight_view.gd _show_rage): 0..1, a red glow on the edges of the figure
 // and a redder cast all over.
 uniform float rage = 0.0;
+uniform float charge = 0.0;         // a heavy blow being charged: 0..1, a little over 1 as it comes ready (sprite_knight_view.gd)
 // Turned to stone by the guardian's gaze (sprite_knight_view.gd, FighterSim.PETRIFIED): the stone has
 // climbed him up to stored-frame row x (from his feet), its rough edge y pixels tall. y 0: no stone.
 uniform vec2 stone = vec2(0.0);
@@ -264,6 +265,18 @@ void fragment() {
 		c.rgb = mix(c.rgb, rock, cover);
 		float rim = cover * (1.0 - smoothstep(stone.y * 0.6, stone.y * 1.4, fpx.y - stone.x + rough));
 		c.rgb += vec3(0.22, 0.2, 0.16) * rim;                    // the dust where the stone is climbing
+	}
+	if (charge > 0.0) {
+		// Charging a heavy blow: an ember glow climbs its edges, wider as the charge grows.
+		float near = 0.0;
+		float reach = 3.0 + 9.0 * min(charge, 1.0);
+		for (int i = 0; i < 8; i++) {
+			float a = float(i) * 0.785398;
+			near += texture(TEXTURE, UV + vec2(cos(a), sin(a)) * TEXTURE_PIXEL_SIZE * reach).a;
+		}
+		float edge = c.a * (1.0 - near / 8.0);
+		c.rgb = mix(c.rgb, c.rgb * vec3(1.18, 0.95, 0.78), 0.4 * min(charge, 1.0));
+		c.rgb += vec3(1.0, 0.48, 0.12) * edge * 2.0 * charge;
 	}
 	c.rgb = mix(c.rgb, vec3(1.0, 0.35, 0.3), flash * 0.5);
 	if (cut_mode != 0) {

@@ -139,6 +139,19 @@ var _sprite: Sprite2D
 var _overlay: Node2D
 var _flash: float = 0.0
 var _time: float = 0.0
+## Charging a heavy blow (_show_charge): an ember aura on its edges and behind it, embers drawn in
+## towards the chest, a flash as the blow comes ready; then a puff of dust as the blow comes down.
+var _charge := 0.0                  # the glow shown, 0..1
+var _charge_kick := 0.0             # the flash as the heavy blow comes ready
+var _charge_ready := false
+var _tremble := 0.0                 # sideways, near CHARGE_MAX
+var _ready_ring := -1.0             # seconds since that flash: a ring of light opens out (-1: none)
+var _embers: Array = []             # {from (offset from the chest), life, age, spin}, global px
+var _dust: Array = []               # {p, v, r, life, age}, global
+var _fx_back: Node2D                # behind the figure, added light: the aura's haze
+var _fx_front: Node2D               # in front: the embers, the ring
+var _dust_node: Node2D              # in front: the dust
+const EMBER := Color(1.0, 0.55, 0.18)
 var _walk_phase: float = 0.0       # ground walked, in stored-frame pixels (negative: backwards)
 var _last_pos: Vector2 = Vector2.INF
 var _speed: float = 0.0
@@ -563,6 +576,19 @@ func _ready() -> void:
 	_aura.draw.connect(_draw_wisps)
 	add_child(_aura)
 	move_child(_aura, 0)
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_fx_back = Node2D.new()
+	_fx_back.material = add
+	_fx_back.draw.connect(_draw_charge_back)
+	add_child(_fx_back)
+	move_child(_fx_back, 0)
+	_fx_front = Node2D.new()   # plain paint: added light washes out on a bright painting
+	_fx_front.draw.connect(_draw_charge_front)
+	add_child(_fx_front)
+	_dust_node = Node2D.new()
+	_dust_node.draw.connect(_draw_dust)
+	add_child(_dust_node)
 
 
 ## The arena's light (SceneLight.analyse of its painting).
@@ -606,6 +632,8 @@ func apply(f: Dictionary, delta: float) -> void:
 		_root_free = -1.0
 	elif _root_free >= 0.0:
 		_root_free += delta
+	var old_state := state
+	var old_attack := attack
 	state = new_state
 	attack = new_attack
 	facing = f["facing"]
@@ -616,6 +644,7 @@ func apply(f: Dictionary, delta: float) -> void:
 	thrown = bool(f.get("thrown", false))
 	_pick_finish()
 	_show_rage(f, delta)
+	_show_charge(old_state, old_attack, delta)
 	if is_downed():
 		_down_t = _down_t + delta if was_down else 0.0
 	if eaten and state != FighterSim.State.DEAD and not is_downed():
@@ -664,7 +693,7 @@ func apply(f: Dictionary, delta: float) -> void:
 	modulate.a *= 1.0 - _gone
 	_rise_t = maxf(0.0, _rise_t - delta) if state == FighterSim.State.WINDUP else 0.0
 	# The Witness's lightning on him (game.gd from ArenaZap): he shakes where he stands.
-	_flip.position = Vector2(randf_range(-3.0, 3.0), randf_range(-1.5, 1.5)) if shaking else Vector2.ZERO
+	_flip.position = Vector2(randf_range(-3.0, 3.0), randf_range(-1.5, 1.5)) if shaking else Vector2(_tremble, 0.0)
 	# ...and it chars him: he darkens while it is on him, and slowly comes back after, smoking.
 	_charred = clampf(_charred + (CHAR_IN if shaking else -CHAR_OUT) * delta, 0.0, 1.0)
 	_sprite.modulate = Color.WHITE.lerp(CHARRED, _charred)
@@ -741,6 +770,9 @@ func apply(f: Dictionary, delta: float) -> void:
 		_prefetch(_anims["distanza"])
 	_overlay.queue_redraw()
 	_aura.queue_redraw()
+	_fx_back.queue_redraw()
+	_fx_front.queue_redraw()
+	_dust_node.queue_redraw()
 
 
 func _anim_named(names: Array) -> Dictionary:
@@ -1525,6 +1557,125 @@ func _show_rage(f: Dictionary, delta: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("rage", _rage * pulse)
 
 
+## Charging a heavy blow (FighterSim CHARGE): the ember aura grows until the blow is ready
+## (CHARGE_MIN), flashes then, and pulses on; near CHARGE_MAX, when it goes off by itself, it
+## trembles. As the heavy blow comes down (ACTIVE), dust blows out from the feet.
+func _show_charge(old_state: int, old_attack: String, delta: float) -> void:
+	var h := _stored_px * absf(scale.y)
+	var chest := global_position + Vector2(0, -h * 0.55)
+	var charging := state == FighterSim.State.CHARGE and _gone < 0.5
+	var k := clampf(anim_t / FighterSim.CHARGE_MIN, 0.0, 1.0) if charging else 0.0
+	var ready := charging and anim_t >= FighterSim.CHARGE_MIN
+	if ready and not _charge_ready:
+		_charge_kick = 1.0
+		_ready_ring = 0.0
+	_charge_ready = ready
+	_charge = move_toward(_charge, k, delta * (5.0 if charging else 3.0))
+	_charge_kick = maxf(0.0, _charge_kick - delta * 3.5)
+	if _ready_ring >= 0.0:
+		_ready_ring += delta
+		if _ready_ring > 0.4:
+			_ready_ring = -1.0
+	var late := smoothstep(0.7, 1.0, anim_t / FighterSim.CHARGE_MAX) if charging else 0.0
+	var beat := 0.8 + 0.2 * sin(_time * (7.0 + 14.0 * late))
+	(_sprite.material as ShaderMaterial).set_shader_parameter("charge", _charge * beat + _charge_kick * 0.7)
+	_tremble = randf_range(-1.0, 1.0) * late * 4.0   # about to go off: it trembles
+	# Embers drawn in from round it, more as the charge grows.
+	if charging:
+		var rate := delta * (16.0 + 50.0 * k)
+		for i in int(rate) + (1 if randf() < fmod(rate, 1.0) else 0):
+			var a := randf() * TAU
+			_embers.append({"from": Vector2(cos(a), sin(a) * 1.2) * h * randf_range(0.4, 0.62),
+				"life": randf_range(0.35, 0.6), "age": 0.0, "spin": randf_range(-1.2, 1.2), "r": randf_range(1.8, 3.4)})
+	for e: Dictionary in _embers:
+		e["age"] = float(e["age"]) + delta
+		e["at"] = chest
+	_embers = _embers.filter(func(e: Dictionary) -> bool: return float(e["age"]) < float(e["life"]))
+	# The heavy blow coming down: dust blows out along the floor from the feet.
+	if state == FighterSim.State.ACTIVE and attack == "pesante" \
+			and not (old_state == FighterSim.State.ACTIVE and old_attack == "pesante"):
+		var feet := global_position
+		for i in 22:
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var sp := randf_range(0.25, 0.9) * h
+			_dust.append({"p": feet + Vector2(side * randf_range(0.0, 0.1) * h, randf_range(-0.03, 0.02) * h),
+				"v": Vector2(side * sp, -randf_range(0.02, 0.18) * h), "r": randf_range(0.04, 0.08) * h,
+				"life": randf_range(0.55, 0.95), "age": 0.0})
+	for d: Dictionary in _dust:
+		d["age"] = float(d["age"]) + delta
+		d["v"] = (d["v"] as Vector2) * exp(-3.5 * delta)   # the air stops it
+		d["p"] = (d["p"] as Vector2) + (d["v"] as Vector2) * delta
+		d["r"] = float(d["r"]) * (1.0 + 1.1 * delta)
+	_dust = _dust.filter(func(d: Dictionary) -> bool: return float(d["age"]) < float(d["life"]))
+
+
+## Behind it, while charging: a warm haze round the body (one soft radial gradient, no rings).
+static var _haze: GradientTexture2D = null
+
+
+func _draw_charge_back() -> void:
+	var glow := _charge + _charge_kick * 0.6
+	if glow <= 0.01:
+		return
+	if _haze == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.45, Color(1, 1, 1, 0.35))
+		_haze = GradientTexture2D.new()
+		_haze.gradient = g
+		_haze.fill = GradientTexture2D.FILL_RADIAL
+		_haze.fill_from = Vector2(0.5, 0.5)
+		_haze.fill_to = Vector2(1.0, 0.5)
+		_haze.width = 128
+		_haze.height = 128
+	var h := _stored_px * absf(scale.y)
+	_fx_back.draw_set_transform_matrix(_fx_back.get_global_transform().affine_inverse())
+	var c := global_position + Vector2(0, -h * 0.42)
+	var size := Vector2(h * 0.75, h * 1.0) * (0.85 + 0.2 * glow)
+	var beat := 0.85 + 0.15 * sin(_time * 7.0)
+	_fx_back.draw_texture_rect(_haze, Rect2(c - size * 0.5, size), false, Color(EMBER, 0.3 * glow * beat))
+
+
+## In front, while charging: the embers drawn in to the chest, and the ring as the blow comes ready.
+func _draw_charge_front() -> void:
+	if _embers.is_empty() and _ready_ring < 0.0:
+		return
+	_fx_front.draw_set_transform_matrix(_fx_front.get_global_transform().affine_inverse())
+	for e: Dictionary in _embers:
+		var u := float(e["age"]) / float(e["life"])
+		var pull := u * u   # slow at first, then sucked in
+		var off: Vector2 = (e["from"] as Vector2).rotated(float(e["spin"]) * u) * (1.0 - pull)
+		var at: Vector2 = (e.get("at", global_position) as Vector2) + off
+		var a := sin(u * PI)
+		_fx_front.draw_circle(at, float(e["r"]) * 2.2, Color(EMBER, 0.25 * a))
+		_fx_front.draw_circle(at, float(e["r"]), Color(1.0, 0.62, 0.22, 0.95 * a))
+		_fx_front.draw_circle(at, float(e["r"]) * 0.45, Color(1.0, 0.9, 0.6, a))
+	if _ready_ring >= 0.0:
+		var h := _stored_px * absf(scale.y)
+		var u := _ready_ring / 0.4
+		var c := global_position + Vector2(0, -h * 0.5)
+		var r := h * (0.14 + 0.26 * sqrt(u))
+		_fx_front.draw_arc(c, r, 0.0, TAU, 48, Color(EMBER, 0.25 * (1.0 - u)), 14.0 * (1.0 - u) + 2.0, true)
+		_fx_front.draw_arc(c, r, 0.0, TAU, 48, Color(1.0, 0.7, 0.3, 0.75 * (1.0 - u)), 4.0 * (1.0 - u) + 1.0, true)
+
+
+## The dust of a heavy blow: soft puffs the colour of the arena's floor.
+func _draw_dust() -> void:
+	if _dust.is_empty():
+		return
+	_dust_node.draw_set_transform_matrix(_dust_node.get_global_transform().affine_inverse())
+	var floor_col: Color = _scene_light.get("floor", Color(0.45, 0.4, 0.34))
+	var col := floor_col.lightened(0.3)
+	for d: Dictionary in _dust:
+		var u := float(d["age"]) / float(d["life"])
+		var a := (1.0 - u) * smoothstep(0.0, 0.12, u) * 0.3
+		var p: Vector2 = d["p"]
+		var r := float(d["r"])
+		for i in 3:
+			_dust_node.draw_circle(p, r * (1.0 - 0.25 * float(i)), Color(col, a * (0.5 + 0.25 * float(i))))
+
+
 ## The Witness raging (monsters.gd "rage_look" "spettrale"): instead of the red glow, pale spectral
 ## smoke rises off its whole figure and trails back (drawn in _draw_overlay, in screen space).
 func _spectral_smoke(delta: float) -> void:
@@ -1683,10 +1834,6 @@ func _draw_overlay() -> void:
 		_puffs_on(_overlay, CHAR_SMOKE, 0.06)
 	_overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / scale)
 	var top := -_stored_px * scale.y - 22.0
-	# Charging a heavy blow: a pulsing red glow above the knight, the "get away" warning.
-	if state == FighterSim.State.CHARGE:
-		var pulse := 0.5 + 0.5 * sin(anim_t * 18.0)
-		_overlay.draw_circle(Vector2(0, top + 30), 10.0 + 6.0 * pulse, Color(1.0, 0.3, 0.15, 0.5 + 0.3 * pulse))
 	if state == FighterSim.State.DEAD:
 		return
 	var filmed := _anims.has(ROOT_CLIP)   # the film binds him; drawn roots only without one
