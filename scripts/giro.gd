@@ -66,8 +66,8 @@ func _process(delta: float) -> void:
 			if world.sim != null and world.sim.players.has(1) and not world.my_row().is_empty():
 				_setup()
 				_go("arrive")
-		"arrive":   # the map's opening (tower, then castle), a beat on the castle, then in
-			if not world.view.intro_playing() and world.me.has("shop") and _t >= 1.5:
+		"arrive":   # a beat on the castle, then in
+			if world.me.has("shop") and _t >= 1.5:
 				world.view.open_shop()
 				_steps = _courtyard()
 				_go("courtyard")

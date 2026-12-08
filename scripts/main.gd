@@ -537,7 +537,7 @@ func menu_new_game(mode: String, p_name: String) -> void:
 	_opts["mode"] = mode
 	_opts["load"] = ""
 	await _prologue()
-	_world.intro = true   # the map opens on the lit tower, then on his castle
+	_world.intro = true   # the game starts inside his castle
 	if mode == "amici":   # with friends the houses are chosen together, when the host starts the game
 		_opts["house"] = -1
 		_menus.visible = true

@@ -214,7 +214,7 @@ func _build_view() -> void:
 	view.world = self
 	add_child(view)
 	if intro and DisplayServer.get_name() != "headless":
-		view.play_intro()
+		view.start_at_home()
 
 
 # --- Server -------------------------------------------------------------------
@@ -1185,7 +1185,7 @@ func in_finale() -> bool:
 # --- Client -------------------------------------------------------------------
 
 var _delayed: Array = []
-## A new game (main.menu_new_game): the map opens on the Observatory's lit tower (WorldView.play_intro).
+## A new game (main.menu_new_game): it starts inside the player's castle (WorldView.start_at_home).
 var intro := false
 var _finale_wanted := false      # this player won: the finale starts when he leaves the arena
 var _finale: Node = null
@@ -1248,7 +1248,7 @@ func _client_input(_delta: float) -> void:
 		move = director.map_move()
 	elif use_bot:
 		move = _bot_move()
-	elif view.shop_open() or view.pack_open() or view.intro_playing():
+	elif view.shop_open() or view.pack_open():
 		pass   # the shop / the backpack has the keys (they close themselves)
 	elif not view.is_typing():
 		move = Input.get_vector("move_left", "move_right", "move_up", "move_down")

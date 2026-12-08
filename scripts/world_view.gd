@@ -427,37 +427,12 @@ func _ready() -> void:
 	add_child(loot_screen)
 
 
-## The map of a new game opens on the Observatory, its tower lit (the prologue ends on it), holds
-## there, then the camera glides to the player's castle. A key cuts it short.
-const INTRO_HOLD := 2.5
-const INTRO_GLIDE := 4.0
-const INTRO_FROM := Vector2(0, -260)   # from the Observatory's position: the tower, not its foot
-var _intro := -1.0
+## A new game starts inside the player's castle: its courtyard opens as soon as he is on the map.
+var _home_at_start := false
 
 
-func play_intro() -> void:
-	_intro = 0.0
-	_camera.position_smoothing_enabled = false
-
-
-func intro_playing() -> bool:
-	return _intro >= 0.0
-
-
-func _intro_cam(me: Vector2, delta: float) -> Vector2:
-	_intro += delta
-	var k := clampf((_intro - INTRO_HOLD) / INTRO_GLIDE, 0.0, 1.0)
-	if k >= 1.0:
-		_intro = -1.0
-		_camera.position_smoothing_enabled = true
-		return me
-	return (WorldSim.OBSERVATORY + INTRO_FROM).lerp(me, k * k * (3.0 - 2.0 * k))
-
-
-func _unhandled_input(e: InputEvent) -> void:
-	if _intro > 0.3 and e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton):
-		_intro = INTRO_HOLD + INTRO_GLIDE   # straight to his castle
-		get_viewport().set_input_as_handled()
+func start_at_home() -> void:
+	_home_at_start = true
 
 
 func set_active(on: bool) -> void:
@@ -1203,7 +1178,7 @@ func _process(delta: float) -> void:
 		if id == me:
 			_me_moving = step.length() > 3.0 and st == WorldSim.PState.FREE
 		if id == me and _debug_cam == Vector2.INF and st != WorldSim.PState.OUT:
-			_camera.position = _intro_cam(s.position, delta) if _intro >= 0.0 else s.position
+			_camera.position = s.position
 		_sync_ghost(id, s)
 	for id: int in _knights.keys():
 		if not seen.has(id):
@@ -1217,6 +1192,10 @@ func _process(delta: float) -> void:
 	_update_ambience(delta)
 	_update_loot_panel()
 	_near_view = _view_area()
+	if _home_at_start and world.me.has("shop"):
+		_home_at_start = false
+		if not shop_open():
+			open_shop()
 	if OS.get_environment("UI_TEST") in ["shop", "castello"] and not _ui_test_done and world.me.has("shop"):
 		_ui_test_done = true
 		open_shop()
@@ -1654,7 +1633,7 @@ func _update_ambience(delta: float) -> void:
 		var inv: Dictionary = world.me.get("inv", {})
 		var st := int(world.me.get("state", 0))
 		var lair := _lair_heard()
-		_sounds.update(delta, _active and _intro < 0.0, _me_moving, bool(_mounted.get(me_id, false)),
+		_sounds.update(delta, _active, _me_moving, bool(_mounted.get(me_id, false)),
 			(inv.get("stones", []) as Array).size(), st == WorldSim.PState.DEAD, st == WorldSim.PState.FIGHT,
 			seen, zone, shop_open(), str(lair.get("kind", "")), float(lair.get("dist", INF)))
 	if _ambience.is_empty():
