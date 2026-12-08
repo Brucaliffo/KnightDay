@@ -1,8 +1,8 @@
 {
  "Destrorso": "Right-handed",
  "Mancino": "Left-handed",
- "WASD muovi, J colpo, K para, L schiva, I zaino, E interagisci. Il pad non cambia.": "WASD move, J strike, K block, L dodge, I backpack, E interact. The pad stays the same.",
- "Frecce muovi, F colpo, D para, S schiva, E zaino, R interagisci. Il pad non cambia.": "Arrows move, F strike, D block, S dodge, E backpack, R interact. The pad stays the same.",
+ "WASD muovi, Shift + A/D arretra, J colpo, K para, L schiva, I zaino, E interagisci. Il pad non cambia.": "WASD move, Shift + A/D back off, J strike, K block, L dodge, I backpack, E interact. The pad stays the same.",
+ "Frecce muovi, Shift + frecce arretra, F colpo, D para, S schiva, E zaino, R interagisci. Il pad non cambia.": "Arrows move, Shift + arrows back off, F strike, D block, S dodge, E backpack, R interact. The pad stays the same.",
  "Frecce": "Arrows",
  "Effetti": "Effects",
  "Ser Tancredi": "Ser Tancredi",
@@ -1030,5 +1030,9 @@
  "guardi %s · ←/→ un altro cavaliere · Esc per uscire dalla partita": "watching %s · ←/→ another knight · Esc to leave the game",
  "nessun cavaliere da guardare · Esc per uscire dalla partita": "no knight left to watch · Esc to leave the game",
  "Hardcore": "Hardcore",
- "Gli altri stanno ancora guardando il finale · Esc per chiudere la partita": "The others are still watching the ending · Esc to close the game"
+ "Gli altri stanno ancora guardando il finale · Esc per chiudere la partita": "The others are still watching the ending · Esc to close the game",
+ "In combattimento: %s gira il cavaliere, Shift + %s arretra senza girarsi.": "In a fight: %s turns the knight, Shift + %s backs off without turning.",
+ "frecce": "arrows",
+ "In combattimento: levetta a sinistra o a destra gira il cavaliere, L2 + levetta arretra senza girarsi.": "In a fight: the stick left or right turns the knight, L2 + stick backs off without turning.",
+ "In combattimento: levetta a sinistra o a destra gira il cavaliere, LT + levetta arretra senza girarsi.": "In a fight: the stick left or right turns the knight, LT + stick backs off without turning."
 }

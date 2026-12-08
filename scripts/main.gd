@@ -784,6 +784,8 @@ func _setup_input_map() -> void:
 	_add_action("move_right", [], [JOY_BUTTON_DPAD_RIGHT], JOY_AXIS_LEFT_X, 1.0)
 	_add_action("move_up", [], [JOY_BUTTON_DPAD_UP], JOY_AXIS_LEFT_Y, -1.0)
 	_add_action("move_down", [], [JOY_BUTTON_DPAD_DOWN], JOY_AXIS_LEFT_Y, 1.0)
+	# Held in a fight: left / right step back without turning the knight (without it they turn him).
+	_add_action("retreat", [], [], JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_add_action("attack", [], [JOY_BUTTON_RIGHT_SHOULDER])
 	_add_action("block", [], [JOY_BUTTON_LEFT_SHOULDER])
 	_add_action("thrust", [], [JOY_BUTTON_X])   # pad: R1 + Square is the thrust (keyboard: forward + attack)

@@ -50,6 +50,8 @@ func _init() -> void:
 	_test_weapons_and_shields()
 	_test_opening()
 	_test_guard_turns()
+	_test_player_turns()
+	_test_back_hit()
 	_test_block_cancels_windup()
 	_test_monster_tactics()
 	_test_difficulty()
@@ -936,6 +938,68 @@ func _test_guard_turns() -> void:
 	_run(sim, 1.0)
 	_check(k.state != FighterSim.State.BLOCK or k.stamina <= before,
 		"behind the guard stamina does not come back (%.0f -> %.0f)" % [before, k.stamina])
+
+
+## A player's knight (steer) turns only when told: left / right turn him, with "retreat" held he
+## steps back facing where he was; a monster behind him swinging does not turn him round.
+func _test_player_turns() -> void:
+	print("the player turns the knight")
+	var sim := ArenaSim.new()
+	var k := sim.add_fighter(1, "K")
+	var front := sim.add_fighter(-1000, "orco")
+	var back := sim.add_fighter(-1001, "orco")
+	front.kind = "orco"
+	back.kind = "orco"
+	k.x = 600.0
+	front.x = 700.0
+	back.x = 480.0
+	for f: FighterSim in [k, front, back]:
+		f.z = 80.0
+	k.steer = true
+	k.facing = 1
+	sim.step(DT)
+	_in(back, 0.0, false, false, 1, 0)
+	_run(sim, 0.3)
+	_check(k.facing == 1, "the one behind swings: he does not turn by himself")
+	back.x = 200.0
+	front.x = 1000.0
+	_run(sim, 1.5)
+	k.in_retreat = true
+	var x0 := k.x
+	_in(k, -1.0, false, false, 0, 0)
+	_run(sim, 0.3)
+	_check(k.facing == 1 and k.x < x0 - 5.0, "Shift + left: he steps back still facing right (x %.0f -> %.0f)" % [x0, k.x])
+	k.in_retreat = false
+	_run(sim, 0.1)
+	_check(k.facing == -1, "left alone: he turns round")
+	_in(k, 1.0, false, false, 0, 0)
+	_run(sim, 0.1)
+	_check(k.facing == 1, "right: he turns back")
+
+
+## A blow in the back costs a knight half again its damage; the same blow from in front, the plain one.
+func _test_back_hit() -> void:
+	print("struck in the back")
+	var lost := {}
+	for face: int in [1, -1]:
+		var sim := ArenaSim.new()
+		var k := sim.add_fighter(1, "K")
+		var m := sim.add_fighter(-1000, "orco")
+		m.kind = "orco"
+		k.x = 600.0
+		m.x = 520.0
+		k.z = 80.0
+		m.z = 80.0
+		k.steer = true
+		sim.step(DT)
+		k.facing = face
+		m.facing = 1
+		var hp0 := k.hp
+		_in(m, 0.0, false, false, 1, 0)
+		_run(sim, 0.8)
+		lost[face] = hp0 - k.hp
+	_check(lost[-1] > 0.0 and absf(lost[1] - lost[-1] * ArenaSim.BACK_HIT) < 0.01,
+		"facing it %.1f, back to it %.1f" % [lost[-1], lost[1]])
 
 
 func _test_block_cancels_windup() -> void:

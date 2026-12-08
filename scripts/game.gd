@@ -739,13 +739,17 @@ func server_remove_peer(id: int) -> void:
 	(m["sim"] as ArenaSim).remove_fighter(id)
 
 
-func _server_apply_input(id: int, move: Vector2, block: bool, held: bool, attack_seq: int, dodge_seq: int, drink_seq: int = 0) -> void:
+## steer: 0 the knight turns by himself (a bot plays him), 1 he turns where the player tells him,
+## 2 the same with "retreat" held (he steps back without turning).
+func _server_apply_input(id: int, move: Vector2, block: bool, held: bool, attack_seq: int, dodge_seq: int, drink_seq: int = 0, steer: int = 0) -> void:
 	var mid: int = _peer_match.get(id, 0)
 	if mid == 0 or not matches.has(mid):
 		return
 	var f: FighterSim = (matches[mid]["sim"] as ArenaSim).fighters.get(id)
 	if f != null:
 		f.apply_input(move.x, move.y, block, held, attack_seq, dodge_seq, drink_seq)
+		f.steer = steer > 0
+		f.in_retreat = steer == 2
 
 
 func _physics_process(delta: float) -> void:
@@ -819,10 +823,10 @@ func _step_matches(delta: float) -> void:
 # --- RPCs ------------------------------------------------------------------
 
 @rpc("any_peer", "unreliable_ordered")
-func submit_input(move: Vector2, block: bool, held: bool, attack_seq: int, dodge_seq: int, drink_seq: int) -> void:
+func submit_input(move: Vector2, block: bool, held: bool, attack_seq: int, dodge_seq: int, drink_seq: int, steer: int = 0) -> void:
 	if not multiplayer.is_server():
 		return
-	_server_apply_input(multiplayer.get_remote_sender_id(), move, block, held, attack_seq, dodge_seq, drink_seq)
+	_server_apply_input(multiplayer.get_remote_sender_id(), move, block, held, attack_seq, dodge_seq, drink_seq, steer)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -991,6 +995,7 @@ func _gather_and_send_input(delta: float) -> void:
 	var move := Vector2.ZERO
 	var block := false
 	var held := false
+	var steer := 0   # a bot's knight turns by himself
 	if _bot != null:
 		var cmd := _bot.think(multiplayer.get_unique_id(), _latest_frame(), delta)
 		move = cmd["move"]
@@ -1010,6 +1015,7 @@ func _gather_and_send_input(delta: float) -> void:
 			move = cmd["move"]
 	else:
 		move = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		steer = 2 if InputMap.has_action("retreat") and Input.is_action_pressed("retreat") else 1
 		block = Input.is_action_pressed("block")
 		held = Input.is_action_pressed("attack")
 		var thrust_press := InputMap.has_action("thrust") and Input.is_action_just_pressed("thrust")
@@ -1048,12 +1054,12 @@ func _gather_and_send_input(delta: float) -> void:
 		block = block or _bash_t > 0.0
 
 	if multiplayer.is_server():
-		_server_apply_input(1, move, block, held, _attack_seq, _dodge_seq, _drink_seq)   # listen host plays locally
+		_server_apply_input(1, move, block, held, _attack_seq, _dodge_seq, _drink_seq, steer)   # listen host plays locally
 		return
 	var a := _attack_seq
 	var d := _dodge_seq
 	var q := _drink_seq
-	var send := func() -> void: submit_input.rpc_id(1, move, block, held, a, d, q)
+	var send := func() -> void: submit_input.rpc_id(1, move, block, held, a, d, q, steer)
 	if lag_ms > 0:
 		_delayed.append({"due": _now() + lag_ms / 2000.0, "fn": send})
 	else:

@@ -5,6 +5,7 @@ extends RefCounted
 ## The floor is x (left/right) by z (depth). floor_y() maps depth to screen height,
 ## so the same numbers drive the simulation and the 2.5D drawing.
 
+const BACK_HIT := 1.5   # a knight struck in the back takes half again the damage
 const GUARD_TURN_RANGE := 420.0   # how far a swing can be for a raised guard to turn to it
 ## A knight drawing a blow on a monster keeps on it (_aim_knights): this fast in depth and along
 ## the floor, if it is no further than this past the blow's reach.
@@ -288,6 +289,13 @@ static func _floor_dist(a: FighterSim, b: FighterSim) -> float:
 
 func _update_facing(list: Array) -> void:
 	for f: FighterSim in list:
+		# A player's knight, once the fight is on: he faces where he was last told (left or right
+		# without "retreat"), only while free to turn (standing, walking or behind his guard).
+		if f.steer and time >= hold_until:
+			if (f.state == FighterSim.State.IDLE or f.state == FighterSim.State.BLOCK) \
+					and not f.in_retreat and absf(f.in_move.x) > 0.5:
+				f.facing = 1 if f.in_move.x > 0.0 else -1
+			continue
 		if not (f.state == FighterSim.State.IDLE or f.state == FighterSim.State.BLOCK \
 				or f.state == FighterSim.State.WINDUP or f.state == FighterSim.State.CHARGE):
 			continue
@@ -377,8 +385,10 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 
 		var bashed := _shield_bash(a)
 		var shatter := b.state == FighterSim.State.PETRIFIED   # a statue: the blow breaks the stone, harder
+		# A knight struck from behind (his back to the blow) takes BACK_HIT times the damage.
+		var behind := b.kind.is_empty() and not b_faces_a
 		b.hp = maxf(0.0, b.hp - float(atk["damage"]) * a.power * (a.bash if bashed else 1.0) \
-			* (FighterSim.PETRIFY_STRIKE if shatter else 1.0))
+			* (FighterSim.PETRIFY_STRIKE if shatter else 1.0) * (BACK_HIT if behind else 1.0))
 		b.knock_v = 0.0 if b.fixed else a.facing * float(atk["knock"])
 		var killed := b.hp <= 0.0
 		# A lethal blow does not kill a knight outright: he drops to his knees, open to an
@@ -396,6 +406,8 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 		e["hp"] = b.hp
 		if shatter:
 			e["shatter"] = true
+		if behind:
+			e["behind"] = true
 		events.append(e)
 
 

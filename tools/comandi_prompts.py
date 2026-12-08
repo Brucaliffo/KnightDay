@@ -7,6 +7,7 @@ fight / on the map and in the backpack), each in Italian and in English. Files i
 <name>.png (Italian) and <name>_en.png (English), name one of tastiera_destra, tastiera_sinistra,
 pad_ps_scontro, pad_ps_mappa, pad_xbox_scontro, pad_xbox_mappa.
 
+In a fight left/right turn the knight, Shift (L2/LT on the pad) held makes him step back.
 The keys are the ones of scripts/controls.gd (SCHEMES) and scripts/main.gd (pad buttons): change
 them there first, then here, then regenerate (--force).
 """
@@ -31,12 +32,14 @@ W = {
     "it": {"destra": "Destrorsi", "sinistra": "Mancini", "move": "Muovi", "interact": "Interagisci", "attack": "Colpo",
            "block": "Parata", "dodge": "Schivata", "inventory": "Zaino", "menu": "Menu", "bash": "Spallata",
            "thrust": "Affondo (con {b})", "use": "Usa", "back": "Indietro", "sell": "Vendi", "diary": "Diario",
-           "combo": "Avanti + {a}: affondo   {k} + {a}: spallata",
+           "combo": "Avanti + {a}: affondo   {k} + {a}: spallata   {t}: gira   Shift + {t}: arretra",
+           "retreat": "Arretra (tieni)", "turn": "Muovi / gira",
            "pad_fight": "Pad - Combattimento", "pad_map": "Pad - Mappa e zaino"},
     "en": {"destra": "Right-handed", "sinistra": "Left-handed", "move": "Move", "interact": "Interact", "attack": "Strike",
            "block": "Block", "dodge": "Dodge", "inventory": "Backpack", "menu": "Menu", "bash": "Shoulder bash",
            "thrust": "Thrust (with {b})", "use": "Use", "back": "Back", "sell": "Sell", "diary": "Diary",
-           "combo": "Forward + {a}: thrust   {k} + {a}: shoulder bash",
+           "combo": "Forward + {a}: thrust   {k} + {a}: shoulder bash   {t}: turn   Shift + {t}: back off",
+           "retreat": "Back off (hold)", "turn": "Move / turn",
            "pad_fight": "Pad - Combat", "pad_map": "Pad - Map and backpack"},
 }
 
@@ -44,13 +47,13 @@ PADS = {
     "ps": {"look": "A generic modern twin-stick gamepad with no brand or logo, seen from the front and slightly from above "
                    "so the shoulder buttons show; its two sticks sit side by side below the face buttons and the d-pad, "
                    "and its four face buttons on the right are marked with a cross, a circle, a square and a triangle.",
-           "rb": "R1", "lb": "L1", "a": "cross", "b": "circle", "x": "square", "y": "triangle",
+           "rb": "R1", "lb": "L1", "lt": "L2", "a": "cross", "b": "circle", "x": "square", "y": "triangle",
            "start": "the Options button (right of the touchpad)", "select": "the Share button (left of the touchpad)"},
     "xbox": {"look": "A generic modern gamepad in the Xbox layout with no brand or logo, seen from the front and slightly "
                      "from above so the bumpers show: offset sticks (the left stick high on the left, the d-pad low on the "
                      "left, the right stick low on the right), and four round face buttons on the right marked with the "
                      "letters A (bottom), B (right), X (left) and Y (top), all in plain ink with no colours.",
-             "rb": "RB", "lb": "LB", "a": "A", "b": "B", "x": "X", "y": "Y",
+             "rb": "RB", "lb": "LB", "lt": "LT", "a": "A", "b": "B", "x": "X", "y": "Y",
              "start": "the Menu button (three lines, right of centre)", "select": "the View button (two squares, left of centre)"},
 }
 
@@ -60,13 +63,13 @@ def keyboard(lang, hand):
     if hand == "destra":
         keys = (f"W, A, S, D with one label \"{w['move']}\"; E labelled \"{w['interact']}\"; "
                 f"J labelled \"{w['attack']}\"; K labelled \"{w['block']}\"; L labelled \"{w['dodge']}\"; "
-                f"I labelled \"{w['inventory']}\"; the space bar labelled \"{w['dodge']}\"; Esc labelled \"{w['menu']}\". ")
-        combo = w["combo"].format(a="J", k="K")
+                f"I labelled \"{w['inventory']}\"; the left Shift key labelled \"{w['retreat']}\"; the space bar labelled \"{w['dodge']}\"; Esc labelled \"{w['menu']}\". ")
+        combo = w["combo"].format(a="J", k="K", t="A/D")
     else:
         keys = (f"the four arrow keys with one label \"{w['move']}\"; F labelled \"{w['attack']}\"; "
                 f"D labelled \"{w['block']}\"; S labelled \"{w['dodge']}\"; E labelled \"{w['inventory']}\"; "
-                f"R labelled \"{w['interact']}\"; Enter labelled \"{w['interact']}\"; Esc labelled \"{w['menu']}\". ")
-        combo = w["combo"].format(a="F", k="D")
+                f"R labelled \"{w['interact']}\"; the left Shift key labelled \"{w['retreat']}\"; Enter labelled \"{w['interact']}\"; Esc labelled \"{w['menu']}\". ")
+        combo = w["combo"].format(a="F", k="D", t="←/→")
     return (style(lang) + "\n"
             f"A full computer keyboard drawn from above. Title at the top: \"{w[hand]}\". "
             f"Highlighted in warm gold: {keys}Small note under the title: \"{combo}\".")
@@ -76,7 +79,7 @@ def pad(lang, kind, page):
     w, p = W[lang], PADS[kind]
     if page == "scontro":
         title = w["pad_fight"]
-        labels = (f"left stick \"{w['move']}\"; {p['rb']} \"{w['attack']}\"; {p['lb']} \"{w['block']}\"; "
+        labels = (f"left stick \"{w['turn']}\"; {p['lt']} \"{w['retreat']}\"; {p['rb']} \"{w['attack']}\"; {p['lb']} \"{w['block']}\"; "
                   f"{p['a']} button \"{w['dodge']}\"; {p['b']} button \"{w['bash']}\"; "
                   f"{p['x']} button \"{w['thrust'].format(b=p['rb'])}\"; {p['start']} \"{w['menu']}\".")
     else:

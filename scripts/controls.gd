@@ -2,6 +2,8 @@ extends RefCounted
 ## Keyboard schemes, chosen in Opzioni ("mano"): right-handed (default) or left-handed. The pad is
 ## the same for both. Applied at start and whenever the option changes.
 ##
+##   (both)    left / right turn the knight in a fight; with Shift held (L2 on the pad) he steps
+##             back without turning.
 ##   destra    WASD (or arrows) to move, the right hand on J K L I: J blow, K guard, L dodge, I pack,
 ##             E interact.
 ##   sinistra  the arrows to move with the right hand, the left hand on E S D F: F blow, D guard,
@@ -13,8 +15,8 @@ extends RefCounted
 const HANDS := {"destra": "Destrorso", "sinistra": "Mancino"}
 ## What each scheme puts under the hands, shown under the choice in Opzioni.
 const HAND_NOTES := {
-	"destra": "WASD muovi, J colpo, K para, L schiva, I zaino, E interagisci. Il pad non cambia.",
-	"sinistra": "Frecce muovi, F colpo, D para, S schiva, E zaino, R interagisci. Il pad non cambia.",
+	"destra": "WASD muovi, Shift + A/D arretra, J colpo, K para, L schiva, I zaino, E interagisci. Il pad non cambia.",
+	"sinistra": "Frecce muovi, Shift + frecce arretra, F colpo, D para, S schiva, E zaino, R interagisci. Il pad non cambia.",
 }
 ## The control charts (tools/comandi_prompts.py): assets/ui/comandi/<name>.png, <name>_en.png in English.
 const CHARTS := "res://assets/ui/comandi/"
@@ -28,14 +30,14 @@ static func chart(name: String) -> String:
 const SCHEMES := {
 	"destra": {
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
+		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "retreat": [KEY_SHIFT],
 		"attack": [KEY_J, KEY_Z], "block": [KEY_K, KEY_X], "dodge": [KEY_L, KEY_SPACE],
 		"interact": [KEY_E, KEY_ENTER], "inventory": [KEY_I, KEY_TAB], "pack_use": [KEY_J],
 		"diary": [KEY_N], "pack_sell": [KEY_V], "menu": [KEY_ESCAPE],
 	},
 	"sinistra": {
 		"move_left": [KEY_LEFT], "move_right": [KEY_RIGHT],
-		"move_up": [KEY_UP], "move_down": [KEY_DOWN],
+		"move_up": [KEY_UP], "move_down": [KEY_DOWN], "retreat": [KEY_SHIFT],
 		"attack": [KEY_F], "block": [KEY_D], "dodge": [KEY_S, KEY_SPACE],
 		"interact": [KEY_R, KEY_ENTER], "inventory": [KEY_E, KEY_TAB], "pack_use": [KEY_F],
 		"diary": [KEY_N], "pack_sell": [KEY_V], "menu": [KEY_ESCAPE],

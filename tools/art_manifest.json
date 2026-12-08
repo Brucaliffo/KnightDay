@@ -2058,210 +2058,6 @@
   "ref": null
  },
  {
-  "id": "comandi_tastiera_destra",
-  "group": "comandi",
-  "title": "Tastiera, destra (it)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA full computer keyboard drawn from above. Title at the top: \"Destrorsi\". Highlighted in warm gold: W, A, S, D with one label \"Muovi\"; E labelled \"Interagisci\"; J labelled \"Colpo\"; K labelled \"Parata\"; L labelled \"Schivata\"; I labelled \"Zaino\"; the space bar labelled \"Schivata\"; Esc labelled \"Menu\". Small note under the title: \"Avanti + J: affondo   K + J: spallata\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/tastiera_destra.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/tastiera_destra.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_tastiera_sinistra",
-  "group": "comandi",
-  "title": "Tastiera, sinistra (it)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA full computer keyboard drawn from above. Title at the top: \"Mancini\". Highlighted in warm gold: the four arrow keys with one label \"Muovi\"; F labelled \"Colpo\"; D labelled \"Parata\"; S labelled \"Schivata\"; E labelled \"Zaino\"; R labelled \"Interagisci\"; Enter labelled \"Interagisci\"; Esc labelled \"Menu\". Small note under the title: \"Avanti + F: affondo   D + F: spallata\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/tastiera_sinistra.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/tastiera_sinistra.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_pad_ps_scontro",
-  "group": "comandi",
-  "title": "Pad ps, scontro (it)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern twin-stick gamepad with no brand or logo, seen from the front and slightly from above so the shoulder buttons show; its two sticks sit side by side below the face buttons and the d-pad, and its four face buttons on the right are marked with a cross, a circle, a square and a triangle. Title at the top: \"Pad - Combattimento\". Labels: left stick \"Muovi\"; R1 \"Colpo\"; L1 \"Parata\"; cross button \"Schivata\"; circle button \"Spallata\"; square button \"Affondo (con R1)\"; the Options button (right of the touchpad) \"Menu\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/pad_ps_scontro.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/pad_ps_scontro.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_pad_ps_mappa",
-  "group": "comandi",
-  "title": "Pad ps, mappa (it)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern twin-stick gamepad with no brand or logo, seen from the front and slightly from above so the shoulder buttons show; its two sticks sit side by side below the face buttons and the d-pad, and its four face buttons on the right are marked with a cross, a circle, a square and a triangle. Title at the top: \"Pad - Mappa e zaino\". Labels: left stick \"Muovi\"; cross button \"Interagisci\"; triangle button \"Zaino\"; square button \"Usa\"; circle button \"Indietro\"; L1 \"Vendi\"; the Share button (left of the touchpad) \"Diario\"; the Options button (right of the touchpad) \"Menu\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/pad_ps_mappa.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/pad_ps_mappa.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_pad_xbox_scontro",
-  "group": "comandi",
-  "title": "Pad xbox, scontro (it)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern gamepad in the Xbox layout with no brand or logo, seen from the front and slightly from above so the bumpers show: offset sticks (the left stick high on the left, the d-pad low on the left, the right stick low on the right), and four round face buttons on the right marked with the letters A (bottom), B (right), X (left) and Y (top), all in plain ink with no colours. Title at the top: \"Pad - Combattimento\". Labels: left stick \"Muovi\"; RB \"Colpo\"; LB \"Parata\"; A button \"Schivata\"; B button \"Spallata\"; X button \"Affondo (con RB)\"; the Menu button (three lines, right of centre) \"Menu\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/pad_xbox_scontro.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/pad_xbox_scontro.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_pad_xbox_mappa",
-  "group": "comandi",
-  "title": "Pad xbox, mappa (it)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern gamepad in the Xbox layout with no brand or logo, seen from the front and slightly from above so the bumpers show: offset sticks (the left stick high on the left, the d-pad low on the left, the right stick low on the right), and four round face buttons on the right marked with the letters A (bottom), B (right), X (left) and Y (top), all in plain ink with no colours. Title at the top: \"Pad - Mappa e zaino\". Labels: left stick \"Muovi\"; A button \"Interagisci\"; Y button \"Zaino\"; X button \"Usa\"; B button \"Indietro\"; LB \"Vendi\"; the View button (two squares, left of centre) \"Diario\"; the Menu button (three lines, right of centre) \"Menu\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/pad_xbox_mappa.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/pad_xbox_mappa.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_tastiera_destra_en",
-  "group": "comandi",
-  "title": "Tastiera, destra (en)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA full computer keyboard drawn from above. Title at the top: \"Right-handed\". Highlighted in warm gold: W, A, S, D with one label \"Move\"; E labelled \"Interact\"; J labelled \"Strike\"; K labelled \"Block\"; L labelled \"Dodge\"; I labelled \"Backpack\"; the space bar labelled \"Dodge\"; Esc labelled \"Menu\". Small note under the title: \"Forward + J: thrust   K + J: shoulder bash\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/tastiera_destra_en.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/tastiera_destra_en.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_tastiera_sinistra_en",
-  "group": "comandi",
-  "title": "Tastiera, sinistra (en)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA full computer keyboard drawn from above. Title at the top: \"Left-handed\". Highlighted in warm gold: the four arrow keys with one label \"Move\"; F labelled \"Strike\"; D labelled \"Block\"; S labelled \"Dodge\"; E labelled \"Backpack\"; R labelled \"Interact\"; Enter labelled \"Interact\"; Esc labelled \"Menu\". Small note under the title: \"Forward + F: thrust   D + F: shoulder bash\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/tastiera_sinistra_en.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/tastiera_sinistra_en.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_pad_ps_scontro_en",
-  "group": "comandi",
-  "title": "Pad ps, scontro (en)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern twin-stick gamepad with no brand or logo, seen from the front and slightly from above so the shoulder buttons show; its two sticks sit side by side below the face buttons and the d-pad, and its four face buttons on the right are marked with a cross, a circle, a square and a triangle. Title at the top: \"Pad - Combat\". Labels: left stick \"Move\"; R1 \"Strike\"; L1 \"Block\"; cross button \"Dodge\"; circle button \"Shoulder bash\"; square button \"Thrust (with R1)\"; the Options button (right of the touchpad) \"Menu\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/pad_ps_scontro_en.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/pad_ps_scontro_en.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_pad_ps_mappa_en",
-  "group": "comandi",
-  "title": "Pad ps, mappa (en)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern twin-stick gamepad with no brand or logo, seen from the front and slightly from above so the shoulder buttons show; its two sticks sit side by side below the face buttons and the d-pad, and its four face buttons on the right are marked with a cross, a circle, a square and a triangle. Title at the top: \"Pad - Map and backpack\". Labels: left stick \"Move\"; cross button \"Interact\"; triangle button \"Backpack\"; square button \"Use\"; circle button \"Back\"; L1 \"Sell\"; the Share button (left of the touchpad) \"Diary\"; the Options button (right of the touchpad) \"Menu\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/pad_ps_mappa_en.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/pad_ps_mappa_en.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_pad_xbox_scontro_en",
-  "group": "comandi",
-  "title": "Pad xbox, scontro (en)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern gamepad in the Xbox layout with no brand or logo, seen from the front and slightly from above so the bumpers show: offset sticks (the left stick high on the left, the d-pad low on the left, the right stick low on the right), and four round face buttons on the right marked with the letters A (bottom), B (right), X (left) and Y (top), all in plain ink with no colours. Title at the top: \"Pad - Combat\". Labels: left stick \"Move\"; RB \"Strike\"; LB \"Block\"; A button \"Dodge\"; B button \"Shoulder bash\"; X button \"Thrust (with RB)\"; the Menu button (three lines, right of centre) \"Menu\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/pad_xbox_scontro_en.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/pad_xbox_scontro_en.png"
-  },
-  "ref": null
- },
- {
-  "id": "comandi_pad_xbox_mappa_en",
-  "group": "comandi",
-  "title": "Pad xbox, mappa (en)",
-  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern gamepad in the Xbox layout with no brand or logo, seen from the front and slightly from above so the bumpers show: offset sticks (the left stick high on the left, the d-pad low on the left, the right stick low on the right), and four round face buttons on the right marked with the letters A (bottom), B (right), X (left) and Y (top), all in plain ink with no colours. Title at the top: \"Pad - Map and backpack\". Labels: left stick \"Move\"; A button \"Interact\"; Y button \"Backpack\"; X button \"Use\"; B button \"Back\"; LB \"Sell\"; the View button (two squares, left of centre) \"Diary\"; the Menu button (three lines, right of centre) \"Menu\".",
-  "size": "1536x1024",
-  "out": "art_src/ui/comandi/pad_xbox_mappa_en.png",
-  "place": {
-   "kind": "cover",
-   "size": [
-    1536,
-    1024
-   ],
-   "to": "assets/ui/comandi/pad_xbox_mappa_en.png"
-  },
-  "ref": null
- },
- {
   "id": "casella",
   "group": "ui",
   "title": "Casella vuota dello zaino e del bottino",
@@ -2985,6 +2781,210 @@
    "kind": "key",
    "to": "assets/map/markers/croce.png",
    "max": 900
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_tastiera_destra",
+  "group": "comandi",
+  "title": "Tastiera, destra (it)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA full computer keyboard drawn from above. Title at the top: \"Destrorsi\". Highlighted in warm gold: W, A, S, D with one label \"Muovi\"; E labelled \"Interagisci\"; J labelled \"Colpo\"; K labelled \"Parata\"; L labelled \"Schivata\"; I labelled \"Zaino\"; the left Shift key labelled \"Arretra (tieni)\"; the space bar labelled \"Schivata\"; Esc labelled \"Menu\". Small note under the title: \"Avanti + J: affondo   K + J: spallata   A/D: gira   Shift + A/D: arretra\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/tastiera_destra.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/tastiera_destra.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_tastiera_sinistra",
+  "group": "comandi",
+  "title": "Tastiera, sinistra (it)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA full computer keyboard drawn from above. Title at the top: \"Mancini\". Highlighted in warm gold: the four arrow keys with one label \"Muovi\"; F labelled \"Colpo\"; D labelled \"Parata\"; S labelled \"Schivata\"; E labelled \"Zaino\"; R labelled \"Interagisci\"; the left Shift key labelled \"Arretra (tieni)\"; Enter labelled \"Interagisci\"; Esc labelled \"Menu\". Small note under the title: \"Avanti + F: affondo   D + F: spallata   ←/→: gira   Shift + ←/→: arretra\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/tastiera_sinistra.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/tastiera_sinistra.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_pad_ps_scontro",
+  "group": "comandi",
+  "title": "Pad ps, scontro (it)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern twin-stick gamepad with no brand or logo, seen from the front and slightly from above so the shoulder buttons show; its two sticks sit side by side below the face buttons and the d-pad, and its four face buttons on the right are marked with a cross, a circle, a square and a triangle. Title at the top: \"Pad - Combattimento\". Labels: left stick \"Muovi / gira\"; L2 \"Arretra (tieni)\"; R1 \"Colpo\"; L1 \"Parata\"; cross button \"Schivata\"; circle button \"Spallata\"; square button \"Affondo (con R1)\"; the Options button (right of the touchpad) \"Menu\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/pad_ps_scontro.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/pad_ps_scontro.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_pad_ps_mappa",
+  "group": "comandi",
+  "title": "Pad ps, mappa (it)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern twin-stick gamepad with no brand or logo, seen from the front and slightly from above so the shoulder buttons show; its two sticks sit side by side below the face buttons and the d-pad, and its four face buttons on the right are marked with a cross, a circle, a square and a triangle. Title at the top: \"Pad - Mappa e zaino\". Labels: left stick \"Muovi\"; cross button \"Interagisci\"; triangle button \"Zaino\"; square button \"Usa\"; circle button \"Indietro\"; L1 \"Vendi\"; the Share button (left of the touchpad) \"Diario\"; the Options button (right of the touchpad) \"Menu\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/pad_ps_mappa.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/pad_ps_mappa.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_pad_xbox_scontro",
+  "group": "comandi",
+  "title": "Pad xbox, scontro (it)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern gamepad in the Xbox layout with no brand or logo, seen from the front and slightly from above so the bumpers show: offset sticks (the left stick high on the left, the d-pad low on the left, the right stick low on the right), and four round face buttons on the right marked with the letters A (bottom), B (right), X (left) and Y (top), all in plain ink with no colours. Title at the top: \"Pad - Combattimento\". Labels: left stick \"Muovi / gira\"; LT \"Arretra (tieni)\"; RB \"Colpo\"; LB \"Parata\"; A button \"Schivata\"; B button \"Spallata\"; X button \"Affondo (con RB)\"; the Menu button (three lines, right of centre) \"Menu\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/pad_xbox_scontro.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/pad_xbox_scontro.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_pad_xbox_mappa",
+  "group": "comandi",
+  "title": "Pad xbox, mappa (it)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, Italian, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern gamepad in the Xbox layout with no brand or logo, seen from the front and slightly from above so the bumpers show: offset sticks (the left stick high on the left, the d-pad low on the left, the right stick low on the right), and four round face buttons on the right marked with the letters A (bottom), B (right), X (left) and Y (top), all in plain ink with no colours. Title at the top: \"Pad - Mappa e zaino\". Labels: left stick \"Muovi\"; A button \"Interagisci\"; Y button \"Zaino\"; X button \"Usa\"; B button \"Indietro\"; LB \"Vendi\"; the View button (two squares, left of centre) \"Diario\"; the Menu button (three lines, right of centre) \"Menu\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/pad_xbox_mappa.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/pad_xbox_mappa.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_tastiera_destra_en",
+  "group": "comandi",
+  "title": "Tastiera, destra (en)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA full computer keyboard drawn from above. Title at the top: \"Right-handed\". Highlighted in warm gold: W, A, S, D with one label \"Move\"; E labelled \"Interact\"; J labelled \"Strike\"; K labelled \"Block\"; L labelled \"Dodge\"; I labelled \"Backpack\"; the left Shift key labelled \"Back off (hold)\"; the space bar labelled \"Dodge\"; Esc labelled \"Menu\". Small note under the title: \"Forward + J: thrust   K + J: shoulder bash   A/D: turn   Shift + A/D: back off\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/tastiera_destra_en.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/tastiera_destra_en.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_tastiera_sinistra_en",
+  "group": "comandi",
+  "title": "Tastiera, sinistra (en)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA full computer keyboard drawn from above. Title at the top: \"Left-handed\". Highlighted in warm gold: the four arrow keys with one label \"Move\"; F labelled \"Strike\"; D labelled \"Block\"; S labelled \"Dodge\"; E labelled \"Backpack\"; R labelled \"Interact\"; the left Shift key labelled \"Back off (hold)\"; Enter labelled \"Interact\"; Esc labelled \"Menu\". Small note under the title: \"Forward + F: thrust   D + F: shoulder bash   ←/→: turn   Shift + ←/→: back off\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/tastiera_sinistra_en.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/tastiera_sinistra_en.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_pad_ps_scontro_en",
+  "group": "comandi",
+  "title": "Pad ps, scontro (en)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern twin-stick gamepad with no brand or logo, seen from the front and slightly from above so the shoulder buttons show; its two sticks sit side by side below the face buttons and the d-pad, and its four face buttons on the right are marked with a cross, a circle, a square and a triangle. Title at the top: \"Pad - Combat\". Labels: left stick \"Move / turn\"; L2 \"Back off (hold)\"; R1 \"Strike\"; L1 \"Block\"; cross button \"Dodge\"; circle button \"Shoulder bash\"; square button \"Thrust (with R1)\"; the Options button (right of the touchpad) \"Menu\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/pad_ps_scontro_en.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/pad_ps_scontro_en.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_pad_ps_mappa_en",
+  "group": "comandi",
+  "title": "Pad ps, mappa (en)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern twin-stick gamepad with no brand or logo, seen from the front and slightly from above so the shoulder buttons show; its two sticks sit side by side below the face buttons and the d-pad, and its four face buttons on the right are marked with a cross, a circle, a square and a triangle. Title at the top: \"Pad - Map and backpack\". Labels: left stick \"Move\"; cross button \"Interact\"; triangle button \"Backpack\"; square button \"Use\"; circle button \"Back\"; L1 \"Sell\"; the Share button (left of the touchpad) \"Diary\"; the Options button (right of the touchpad) \"Menu\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/pad_ps_mappa_en.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/pad_ps_mappa_en.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_pad_xbox_scontro_en",
+  "group": "comandi",
+  "title": "Pad xbox, scontro (en)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern gamepad in the Xbox layout with no brand or logo, seen from the front and slightly from above so the bumpers show: offset sticks (the left stick high on the left, the d-pad low on the left, the right stick low on the right), and four round face buttons on the right marked with the letters A (bottom), B (right), X (left) and Y (top), all in plain ink with no colours. Title at the top: \"Pad - Combat\". Labels: left stick \"Move / turn\"; LT \"Back off (hold)\"; RB \"Strike\"; LB \"Block\"; A button \"Dodge\"; B button \"Shoulder bash\"; X button \"Thrust (with RB)\"; the Menu button (three lines, right of centre) \"Menu\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/pad_xbox_scontro_en.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/pad_xbox_scontro_en.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "comandi_pad_xbox_mappa_en",
+  "group": "comandi",
+  "title": "Pad xbox, mappa (en)",
+  "prompt": "Game controls reference chart, dark medieval fantasy, drawn in brown and black ink on a sheet of aged cream parchment with stains, worn edges and a thin hand-inked border, like a page of a knight's manual. Clean, very legible, flat front view, everything centered with generous margins. Every label is short, written in a clear serif book hand in dark brown ink, spelled EXACTLY as given in quotes, English, no other words anywhere. Thin ink leader lines go from each highlighted key or button to its label. Keys or buttons not mentioned are drawn faint and unlabelled.\nA generic modern gamepad in the Xbox layout with no brand or logo, seen from the front and slightly from above so the bumpers show: offset sticks (the left stick high on the left, the d-pad low on the left, the right stick low on the right), and four round face buttons on the right marked with the letters A (bottom), B (right), X (left) and Y (top), all in plain ink with no colours. Title at the top: \"Pad - Map and backpack\". Labels: left stick \"Move\"; A button \"Interact\"; Y button \"Backpack\"; X button \"Use\"; B button \"Back\"; LB \"Sell\"; the View button (two squares, left of centre) \"Diary\"; the Menu button (three lines, right of centre) \"Menu\".",
+  "size": "1536x1024",
+  "out": "art_src/ui/comandi/pad_xbox_mappa_en.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1536,
+    1024
+   ],
+   "to": "assets/ui/comandi/pad_xbox_mappa_en.png"
   },
   "ref": null
  }

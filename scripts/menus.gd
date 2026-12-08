@@ -866,6 +866,12 @@ func show_controls_map(back: Callable, page: String = "tastiera") -> void:
 		r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		r.custom_minimum_size = Vector2(660, 440) if names.size() == 1 else Vector2(560, 373)
 		pics.add_child(r)
+	# The fight's turn / step back rule, under the charts (they do not show it yet).
+	var turn_keys := "A/D" if Controls.hand == "destra" else tr("frecce")
+	var rule := {"tastiera": tr("In combattimento: %s gira il cavaliere, Shift + %s arretra senza girarsi.") % [turn_keys, turn_keys],
+		"ps": "In combattimento: levetta a sinistra o a destra gira il cavaliere, L2 + levetta arretra senza girarsi.",
+		"xbox": "In combattimento: levetta a sinistra o a destra gira il cavaliere, LT + levetta arretra senza girarsi."}
+	_box.add_child(_label(rule[page], 17, Color(TEXT, 0.85)))
 	_button("Indietro", back)
 	_focus_first()
 

@@ -319,6 +319,11 @@ var exec_target: int = 0          # victim while EXECUTING
 var exec_done: bool = false       # the execution blow has landed
 
 var in_move: Vector2 = Vector2.ZERO   # x = horizontal, y = depth
+## A player's knight turns where he is told: left or right turns him (ArenaSim._update_facing), held
+## with "retreat" (Shift, L2 on the pad) he steps back without turning. Bots and monsters (steer
+## false) keep turning by themselves to the nearest foe.
+var steer: bool = false
+var in_retreat: bool = false
 var in_block: bool = false
 var _block_fresh: bool = false     # the guard was raised (pressed) since the last tick
 var in_attack_held: bool = false
