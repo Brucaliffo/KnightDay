@@ -146,9 +146,9 @@ func _ready() -> void:
 	_steam.lobby_entered.connect(_on_steam_lobby_entered)
 	_steam.lobby_failed.connect(func() -> void: _fail("Non riesco a entrare nella partita dell'amico."))
 	_steam.join_asked.connect(menu_join_steam)
-	if OS.get_environment("TRAILER") == "1" or OS.get_environment("GIRO") == "1":
+	if OS.get_environment("TRAILER") == "1" or OS.get_environment("GIRO") in ["1", "2"]:
 		# The trailer (scripts/trailer.gd) or the tour of the game (scripts/giro.gd) plays itself.
-		var director: Node = (preload("res://scripts/giro.gd") if OS.get_environment("GIRO") == "1" \
+		var director: Node = (preload("res://scripts/giro.gd") if OS.get_environment("GIRO") in ["1", "2"] \
 			else preload("res://scripts/trailer.gd")).new()
 		director.main = self
 		director.world = _world
@@ -160,6 +160,17 @@ func _ready() -> void:
 		get_tree().create_timer(float(_opts["quit_after"]) * 0.7).timeout.connect(func() -> void:
 			get_viewport().get_texture().get_image().save_png(_opts["screenshot"])
 			print("screenshot saved"))
+
+	# Test (shots for the store pages): SCATTI=<prefix> saves <prefix>_<n>.png every SCATTI_OGNI s
+	# (default 1), SCATTI_N of them (default 10), the first after SCATTI_DA s (default 3).
+	var burst := OS.get_environment("SCATTI")
+	if not burst.is_empty():
+		var every := float(OS.get_environment("SCATTI_OGNI")) if OS.get_environment("SCATTI_OGNI") != "" else 1.0
+		var count := int(OS.get_environment("SCATTI_N")) if OS.get_environment("SCATTI_N") != "" else 10
+		var first := float(OS.get_environment("SCATTI_DA")) if OS.get_environment("SCATTI_DA") != "" else 3.0
+		for n in count:
+			get_tree().create_timer(first + every * n).timeout.connect(func() -> void:
+				get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [burst, n]))
 
 	if _opts["quit_after"] > 0.0:
 		get_tree().create_timer(_opts["quit_after"]).timeout.connect(_quit_gracefully)

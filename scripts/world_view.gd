@@ -2445,6 +2445,11 @@ func _update_loot_panel() -> void:
 				inv.merge({"armour": "piastre_foresta", "weapon": "spadone_monti", "shield": "",
 					"ring": "anello_vigore", "ring2": "anello_brace"}, true)
 				inv["pack"] = [{"item": "scudo_monti", "x": 0, "y": 0}, {"item": "cura", "x": 3, "y": 0}]
+			if Demo.on():   # the demo's shots: only what the Ruins hold
+				inv.merge({"stones": ["rovine"], "armour": "piastre_rovine", "weapon": "spada_rovine", "shield": "scudo_rovine",
+					"ring": "anello_brace", "ring2": "anello_lupo", "gold": 85}, true)
+				inv["pack"] = [{"item": "spadone_rovine", "x": 0, "y": 0}, {"item": "cura", "x": 1, "y": 0},
+					{"item": "cuoio", "x": 2, "y": 0}, {"item": "ascia_rovine", "x": 1, "y": 1}, {"item": "forza", "x": 3, "y": 0}]
 			WorldPack.sync(inv)
 			if test == "zaino":
 				loot_screen.open_pack(inv)

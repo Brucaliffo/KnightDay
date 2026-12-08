@@ -6,6 +6,11 @@ extends Node
 ## fighting bot), the loot, a few seconds of map, then it quits.
 ## Like scripts/trailer.gd it drives the game only through what a player does: key presses (the
 ## actions pressed and released here, before anything else reads them) and the map walk.
+##
+## GIRO=2 (tools/giro.sh <name> 1 2): the long gameplay take, one new game without cuts: the house
+## screen (a look at each house, then the Roccabruna), the castle courtyard as above, the map on
+## horseback, the first lair, then a ride to the nearest outpost of the next land (into its square
+## and one of its merchants), the weather breaking over that land, and a second lair fought in it.
 
 const WorldSim = preload("res://scripts/world_sim.gd")
 const HOME := 3                  # the Monti castle (south-east)
@@ -25,6 +30,11 @@ var _step_t := 0.0
 var _release: Array = []         # actions pressed this frame, released on the next
 var _lair := -1
 var _fought := false
+var _long := OS.get_environment("GIRO") == "2"
+var _fights := 0                 # lairs fought so far (the long take fights two)
+var _town := -1                  # the long take's outpost (world.sim.towns index)
+var _lair2 := -1                 # and the lair fought in the weather
+var _target := Vector2.ZERO      # where the map walk goes
 
 
 func _ready() -> void:
@@ -39,8 +49,19 @@ func _process(delta: float) -> void:
 	match _phase:
 		"menu":
 			if _t >= MENU_TIME:
-				_go("start")
+				_go("house" if _long else "start")
 				main.menu_new_game("solo", KNIGHT)
+		"house":   # the long take: a look at each house in turn, then the Roccabruna chosen
+			if main._house_screen != null:
+				var beat := 3.0
+				for i in HOME + 1:
+					if _t >= 1.5 + beat * i and _t - delta < 1.5 + beat * i:
+						_event("ui_right")
+				var pick := 1.5 + beat * (HOME + 1)
+				if _t >= pick and _t - delta < pick:
+					_event("ui_accept")
+			elif _t > 1.0:
+				_go("start")
 		"start":
 			if world.sim != null and world.sim.players.has(1) and not world.my_row().is_empty():
 				_setup()
@@ -61,8 +82,15 @@ func _process(delta: float) -> void:
 				_go("walk")
 		"walk", "fight", "loot":
 			_follow_state()
+		"ride":   # the long take: to the outpost, then into its square
+			if world.me.has("shop") and _t > 0.5 and not world.view.village.is_open():
+				world.view.open_shop()
+				_steps = _square()
+				_go("square")
+		"square":
+			_run_steps(delta)
 		"after":
-			if _t >= 4.0:
+			if _t >= (12.0 if _long else 4.0):
 				_go("end")
 				main._quit_gracefully()
 
@@ -84,6 +112,9 @@ func _setup() -> void:
 	inv["armour"] = "maglia"     # dressed so the orc goes down every time
 	inv["shield"] = "scudo_ferro"
 	inv["gold"] = 600
+	if _long:
+		inv["horse"] = true
+		_plan_long()
 	# The three potions already drunk (they last one fight), so the bot wins the take every time.
 	p["buffs"] = {"forza": true, "vigore": true, "cura": true}
 	var castle: Vector2 = WorldSim.CASTLES[HOME]
@@ -95,10 +126,57 @@ func _setup() -> void:
 	l["level"] = 1
 	l["monster"] = WorldSim.MONSTERS["monti"][0]
 	l["raided"] = false
-	l["together"] = 1
-	l["waves"] = 1
+	if _long:   # as in any game: a level 1 lair sends a swarm (no count of its own), seen from farther
+		l.erase("together")
+		l.erase("waves")
+	else:
+		l["together"] = 1
+		l["waves"] = 1
 	_lair = int(l["id"])
 	world.receive_lairs.rpc(sim.public_lairs())
+
+
+## The long take's second half: the outpost of another land nearest to the castle, and the lair of
+## that land nearest to the outpost (level 1, its land's first monster, sent as a swarm).
+func _plan_long() -> void:
+	var sim: WorldSim = world.sim
+	var castle: Vector2 = WorldSim.CASTLES[HOME]
+	var home_zone: String = WorldSim.ZONES[HOME]
+	var best := INF
+	for i in sim.towns.size():
+		var t: Dictionary = sim.towns[i]
+		if str(t["zone"]) != home_zone and castle.distance_to(t["pos"]) < best:
+			best = castle.distance_to(t["pos"])
+			_town = i
+	var town: Dictionary = sim.towns[_town]
+	var there: Array = sim.lairs.filter(func(l: Dictionary) -> bool:
+		return l["zone"] == town["zone"] and not bool(l.get("gone", false)) and int(l["id"]) != _lair)
+	there.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (town["pos"] as Vector2).distance_to(a["pos"]) < (town["pos"] as Vector2).distance_to(b["pos"]))
+	var l: Dictionary = there[0]
+	l["level"] = 1
+	l["monster"] = WorldSim.MONSTERS[str(town["zone"])][0]
+	l["raided"] = false
+	l.erase("together")   # a swarm, as in any game
+	l.erase("waves")
+	_lair2 = int(l["id"])
+	print("[giro] outpost %s (%s), %d away; then lair %d" % [town["name"], town["zone"], int(best), _lair2])
+
+
+## Into the outpost's square: a few steps, one merchant's shop (a look, then out), out of the gate.
+func _square() -> Array:
+	var v = world.view.village
+	var doors: Dictionary = v._layout["doors"]
+	var merchants: Array = (world.sim.towns[_town]["merchants"] as Array).filter(func(m: String) -> bool: return doors.has(m))
+	var m: String = merchants[0] if not merchants.is_empty() else str(doors.keys()[0])
+	return [
+		["wait", 1.5],
+		["door", m], ["tap", "interact"], ["wait", LOOK + 1.5],
+		["tap", "move_right"], ["wait", BEAT], ["tap", "move_right"], ["wait", BEAT * 2.0],
+		["tap", "ui_cancel"], ["wait", 1.0],
+		["walk", Vector2(doors[m][0], doors[m][1]) + Vector2(0, 90)],
+		["walk", Vector2(v._layout["gate"][0], v._layout["gate"][1]) + Vector2(0, -60)], ["out", null],
+	]
 
 
 # --- The courtyard ---------------------------------------------------------------------------
@@ -177,7 +255,11 @@ func _run_steps(delta: float) -> void:
 			_move(Vector2(0, 1))
 			if not v.is_open() or _step_t > 6.0:
 				_move(Vector2.ZERO)
-				_go("map")
+				if _phase == "square":   # out of the outpost: the weather breaks over its land, to the lair
+					_storm()
+					_go("walk")
+				else:
+					_go("map")
 				done = true
 	if done:
 		print("[giro]   %s %s: %.1f s (%s %s)" % [s[0], s[1], _step_t, v.mode, v.merchant])
@@ -188,6 +270,15 @@ func _run_steps(delta: float) -> void:
 func _tap(action: String) -> void:
 	Input.action_press(action)
 	_release.append(action)
+
+
+## A press as an input event, for the screens that read events (the house screen), not the actions.
+func _event(action: String) -> void:
+	for pressed in [true, false]:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = pressed
+		Input.parse_input_event(e)
 
 
 func _move(dir: Vector2) -> void:
@@ -211,6 +302,7 @@ func _follow_state() -> void:
 		WorldSim.PState.FIGHT:
 			if _phase != "fight":
 				_fought = true
+				_fights += 1
 				_go("fight")
 		WorldSim.PState.LOOT:
 			if _phase != "loot":
@@ -219,7 +311,10 @@ func _follow_state() -> void:
 			print("[giro] the knight fell")
 			_go("after")
 		WorldSim.PState.FREE:
-			if _fought:
+			if _fought and _long and _fights == 1:   # the first lair done: to the outpost
+				_fought = false
+				_go("ride")
+			elif _fought:
 				_go("after")
 			elif _phase != "walk":
 				_go("walk")
@@ -228,13 +323,16 @@ func _follow_state() -> void:
 ## world.gd asks for the map input here: straight to the lair, a beat on its doorstep, then E
 ## with the fighting bot on.
 func map_move() -> Vector2:
-	if _phase != "walk" or _fought:
-		return Vector2.ZERO
 	var row: Array = world.my_row()
 	if row.is_empty():
 		return Vector2.ZERO
 	var pos := Vector2(float(row[1]), float(row[2]))
-	var target: Vector2 = world.sim.lairs[_lair]["pos"]
+	if _phase == "ride":   # to the outpost's middle
+		var town: Vector2 = world.sim.towns[_town]["pos"]
+		return Vector2.ZERO if world.me.has("shop") else pos.direction_to(town)
+	if _phase != "walk" or _fought:
+		return Vector2.ZERO
+	var target: Vector2 = world.sim.lairs[_lair2 if _fights >= 1 else _lair]["pos"]
 	if pos.distance_to(target) < WorldSim.LAIR_RADIUS * 0.6:
 		if _t > 0.6 and _t < 1000.0:
 			game.use_bot = true
@@ -246,3 +344,12 @@ func map_move() -> Vector2:
 
 func loot_ok() -> bool:
 	return _phase == "loot" and _t >= LOOT_TIME
+
+
+## The long take: the weather of the outpost's land foretold now (it breaks a few seconds later, on
+## the way to the lair), and the potions drunk again so the bot wins the second fight too.
+func _storm() -> void:
+	var sim: WorldSim = world.sim
+	sim.force_weather(str(sim.towns[_town]["zone"]), 4.0)
+	sim.players[1]["buffs"] = {"forza": true, "vigore": true, "cura": true}
+	_t = 0.0
