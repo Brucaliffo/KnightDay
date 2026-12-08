@@ -129,6 +129,10 @@ func _ready() -> void:
 	_setup_input_map()
 	if not _started:
 		_parse_args()
+		if Demo.on():   # the demo is played alone: no server, no joining (--host plays it alone)
+			_opts["server"] = false
+			_opts["join"] = ""
+			_opts["mode"] = "solo"
 	_started = true
 	# Steam (who the player is, invites), not for command-line runs (tests, servers).
 	if not _opts["server"] and not _opts["host"] and str(_opts["join"]).is_empty():
@@ -417,6 +421,8 @@ func _on_steam_lobby_ready(lobby_id: int) -> void:
 
 ## Joins a friend's game from a Steam invite (accepted now, or the one the game was started from).
 func menu_join_steam(lobby_id: int) -> void:
+	if Demo.on():
+		return   # the demo is played alone: invites and the friends list lead nowhere
 	if _in_game or _lobby_open:
 		return   # already playing or hosting: the invite waits for the friends list
 	_join_to = {"via": "steam", "to": lobby_id}
@@ -619,6 +625,9 @@ func menu_resume(id: String) -> void:
 	if saved.is_empty():
 		_menus.show_title("Questa partita non si può aprire.")
 		return
+	if Demo.on() and str(saved["meta"]["mode"]) == "amici":   # the demo is played alone
+		_menus.show_title("Questa partita non si può aprire.")
+		return
 	_opts["load"] = id
 	_opts["mode"] = str(saved["meta"]["mode"])
 	if _opts["mode"] == "amici":
@@ -628,6 +637,8 @@ func menu_resume(id: String) -> void:
 
 
 func menu_join(address: String, p_name: String) -> void:
+	if Demo.on():
+		return   # the demo is played alone
 	_join_to = {"via": "ip", "to": address, "name": p_name}
 	_menu_name = p_name
 	_refused = ""

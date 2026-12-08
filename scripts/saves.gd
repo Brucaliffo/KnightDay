@@ -8,6 +8,7 @@ extends RefCounted
 const DIR := "user://partite/"
 const Profile = preload("res://scripts/profile.gd")
 const WorldSim = preload("res://scripts/world_sim.gd")
+const Demo = preload("res://scripts/demo.gd")
 
 
 static func new_id() -> String:
@@ -42,6 +43,8 @@ static func remove(id: String) -> void:
 ## knight with a player is the host's; with friends it cannot be told, so everybody's.
 static func is_mine(data: Dictionary) -> bool:
 	var meta: Dictionary = data["meta"]
+	if Demo.on() and str(meta.get("mode", "")) == "amici":
+		return false   # the demo is played alone: games with friends wait for the full game
 	var host := str(meta.get("host", ""))
 	if host.is_empty() and str(meta.get("mode", "")) != "amici":
 		for p: Dictionary in data["world"].get("players", []):

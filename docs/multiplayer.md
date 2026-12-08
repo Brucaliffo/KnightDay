@@ -10,6 +10,9 @@ Il matchmaking con sconosciuti resta per dopo.
 - **Con amici**: da 2 a 4 giocatori. Nella sala d'attesa l'host sceglie quanti bot far entrare nei posti
   vuoti (anche nessuno: si parte in 2 o in 3). Non si avvia finché non c'è almeno un amico.
 
+**Demo**: niente multiplayer. Si gioca solo in Solo; non si entra da Partecipa, dagli inviti o dalla lista
+amici di Steam, né con `--join` o `--server`; Continua e Carica non mostrano le partite con amici.
+
 ## Posti e bot
 
 - Contro bot ci sono sempre **4 cavalieri**. Con amici ci sono i giocatori più i bot scelti dall'host
