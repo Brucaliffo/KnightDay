@@ -44,6 +44,7 @@ const SHAKE_MAX := Vector2(14, 9)
 
 var dedicated: bool = false
 var fixed_difficulty := ""        # a game with friends: its own (world.gd), else the host's options
+var friends := false              # a game with friends: the rival bot knights fight weak (Difficulty.FRIENDS_BOT_KNIGHT)
 var lag_ms: int = 0              # simulated round-trip latency (client side)
 var use_bot: bool = false
 
@@ -568,6 +569,8 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 	if bool(e["bot"]):
 		# The difficulty is the host's (the fight runs here) and touches only bots.
 		var level := Difficulty.of(_difficulty())
+		if friends and f.kind.is_empty():   # a rival bot knight with friends: weak, the monsters are not
+			level = Difficulty.of(Difficulty.FRIENDS_BOT_KNIGHT)
 		if not f.kind.is_empty():
 			f.power *= float(level["power"])
 			f.max_hp *= float(level["hp"])
@@ -819,6 +822,17 @@ func _step_matches(delta: float) -> void:
 			matches.erase(mid)
 			_log("fight %d over, winner %d" % [mid, winner])
 			match_finished.emit(mid, winner, potions_left)
+
+
+## The game is won (world.gd _victory): every fight still going stops where it is, nobody wins it,
+## and its players leave the arena (the finale starts for everyone).
+func server_stop_all() -> void:
+	for mid: int in matches.keys():
+		for h: int in (matches[mid] as Dictionary)["humans"]:
+			_peer_match.erase(h)
+			match_end.rpc_id(h, mid)
+		_log("fight %d stopped: the game is over" % mid)
+	matches.clear()
 
 
 # --- RPCs ------------------------------------------------------------------

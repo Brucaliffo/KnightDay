@@ -27,6 +27,9 @@ const NEED := {1: 0.85, 2: 1.3, 3: 1.75, 4: 2.2}   # 4: the guardian of the Obse
 const SLOPE := 1.2
 const CURE_HELP := 0.16           # a healing potion drunk before the fight (more life)
 const BUFF_HELP := 0.1            # strength or vigour drunk before it
+## With friends (weak = true) a bot knight's chance against a lair or the guardian, times this: it
+## takes the Seals slowly and is not the one who wins the game.
+const WEAK_CHANCE := 0.55
 const HUNT_RADIUS := 3000.0       # medium and hard: how far it rides after a player carrying Seals
 const SIGHT := 800.0              # hard: a player this close is attacked, Seals or not
 
@@ -348,7 +351,7 @@ static func _loot(sim: WorldSim, p: Dictionary) -> void:
 ## A lair: the knight's chance grows with his strength over the lair's level, the healing
 ## potions he drinks and the strength / vigour he drank before. A duel between two bots:
 ## the stronger one is more likely to win.
-static func auto_fight(sim: WorldSim, fid: int, rng: RandomNumberGenerator) -> Dictionary:
+static func auto_fight(sim: WorldSim, fid: int, rng: RandomNumberGenerator, weak := false) -> Dictionary:
 	var entries := sim.fight_entries(fid)
 	var knights: Array = entries.filter(func(e: Dictionary) -> bool: return str(e.get("kind", "")).is_empty())
 	var monsters: Array = entries.filter(func(e: Dictionary) -> bool: return not str(e.get("kind", "")).is_empty())
@@ -365,7 +368,9 @@ static func auto_fight(sim: WorldSim, fid: int, rng: RandomNumberGenerator) -> D
 	var lv := 4 if guardian else int(sim.lairs[int(sim._fights[fid]["lair"])]["level"])
 	var chance := 0.5 + (strength(p["inv"]) - float(NEED[lv])) * SLOPE + BUFF_HELP * _buffs(p) \
 		+ (CURE_HELP if bool(p["buffs"].get("cura", false)) else 0.0)
-	var won := rng.randf() < clampf(chance, 0.08, 0.93)
+	if weak:
+		chance *= WEAK_CHANCE
+	var won := rng.randf() < clampf(chance, 0.05 if weak else 0.08, 0.93)
 	if not won and not guardian:
 		(memory(p)["lost"] as Dictionary)[str(sim._fights[fid]["lair"])] = sim.time
 	return {"winner": int(p["id"]) if won else int(monsters[0]["id"]), "potions_left": potions_left,

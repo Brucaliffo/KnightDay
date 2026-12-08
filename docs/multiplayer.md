@@ -35,8 +35,26 @@ tana, più le pozioni bevute. In un duello con un giocatore il bot combatte davv
 Motivo: nell'arena il cervello del bot regge un mostro alla volta, ma accerchiato da due perde quasi
 sempre (`tests/bot_arena.gd` lo misura).
 
+**Con amici i cavalieri bot sono scarsi**, qualunque sia la difficoltà (i mostri invece la seguono):
+nell'arena combattono come in Facile (`Difficulty.FRIENDS_BOT_KNIGHT`), sulla mappa non danno la caccia
+ai giocatori, e negli scontri tra soli bot vincono una tana con probabilità ridotta (`MapBot.WEAK_CHANCE`).
+Misura (server di soli bot, 60 minuti di gioco con `KNIGHT_TIME_SCALE=20`, due mappe): tane di livello 3
+vinte l'87% delle volte dai bot normali, il 57% da quelli scarsi; livello 2, 90% contro 67%.
+
 Regolazione: `NEED` in `map_bot.gd` è la forza che vince metà delle volte a ogni livello. Con i valori
 di oggi un bot da solo prende i quattro Sigilli e vince in circa 15 minuti di gioco.
+
+## Il finale
+
+Quando un cavaliere (giocatore o bot) porta i quattro Sigilli all'Osservatorio la partita è finita:
+l'host ferma tutti gli scontri in corso e su ogni schermo si chiude tutto (arena, città, bottega,
+zaino, menu) e parte subito il finale. Lo comanda chi ha vinto: quando va avanti o salta un pezzo,
+il finale di tutti fa lo stesso (`finale_step`). Gli altri non saltano nulla: guardano, oppure
+premono Esc e sopra il video, che continua, scelgono Continua a guardare, Esci al menu o Esci dal
+gioco. Se ha vinto un bot nessuno salta. I primi 3 secondi ignorano i tasti (si stava giocando).
+Alla scelta del Sigillo sceglie solo chi ha vinto; se è un bot, sceglie a caso dopo un po'.
+Prove: `VITTORIA=host:12` (o `ospite`, `bot`) fa vincere quel cavaliere dopo 12 s; `FINALE_AVANTI=<s>`
+fa saltare un pezzo al vincitore ogni s secondi; `FINALE_MENU=<png>` apre il menu di Esc di chi guarda.
 
 ## Salvataggio
 

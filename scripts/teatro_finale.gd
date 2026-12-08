@@ -100,6 +100,17 @@ var chooser_pad := -1
 ## finale_seal say where the winner is in the choice; this screen only follows it. null: I choose.
 var watch: Node = null
 var chooser_name := ""
+## true: this screen leads the finale (alone; with friends, the winner): its keys go on and skip, and
+## each press is told (stepped) so the others' finales follow it (follow()). false: it only follows;
+## Esc opens a menu to leave (left). Either way the first KEYS_AFTER seconds ignore keys: the
+## finale may start while a player is still pressing them.
+var controls := true
+signal stepped(skip: bool)
+signal left(where: String)   # "menu" or "quit"
+const KEYS_AFTER := 3.0
+var _leave_top: CanvasLayer
+var menu_theme: Theme   # the menus' look (menus.gd), for the leave menu
+var _born := Time.get_ticks_msec() / 1000.0   # made the moment the finale is
 ## The chooser's screen, for the others: where he is and how long he has held; then the Seal.
 signal picking(sel: int, held: float)
 signal picked(seal: String)
@@ -835,12 +846,65 @@ func _input(e: InputEvent) -> void:
 	if _choosing:
 		_choice_input(e)
 		return
+	if not controls or Time.get_ticks_msec() / 1000.0 - _born < KEYS_AFTER:
+		return
 	if not e.is_pressed() or e.is_echo():
 		return
 	if e is InputEventKey and (e as InputEventKey).keycode == KEY_ESCAPE:
 		_skip = true
+		stepped.emit(true)
 	elif e is InputEventKey or e is InputEventJoypadButton or e is InputEventMouseButton:
 		_next = true
+		stepped.emit(false)
+
+
+## The leader's press, on a screen that follows him.
+func follow(skip: bool) -> void:
+	if skip:
+		_skip = true
+	else:
+		_next = true
+
+
+## A screen that follows: Esc opens a small menu over the finale, which goes on under it: watch on,
+## back to the title screen, or quit the game (left "menu" / "quit").
+func _unhandled_key_input(e: InputEvent) -> void:
+	if controls or not e.is_pressed() or e.is_echo() or (e as InputEventKey).keycode != KEY_ESCAPE:
+		return
+	if Time.get_ticks_msec() / 1000.0 - _born < KEYS_AFTER:
+		return
+	get_viewport().set_input_as_handled()
+	_leave_menu(_leave_top == null or not _leave_top.visible)
+
+
+func _leave_menu(show: bool) -> void:
+	if _leave_top == null:
+		_leave_top = CanvasLayer.new()
+		_leave_top.layer = 26   # over the films, the subtitles and the choice
+		add_child(_leave_top)
+		var dim := ColorRect.new()
+		dim.color = Color(0, 0, 0, 0.45)
+		dim.size = SIZE
+		_leave_top.add_child(dim)
+		var box := VBoxContainer.new()
+		box.theme = menu_theme
+		box.add_theme_constant_override("separation", 10)
+		box.size = Vector2(360, 0)
+		box.position = Vector2((SIZE.x - 360.0) * 0.5, SIZE.y * 0.5 - 70.0)
+		_leave_top.add_child(box)
+		for item: Array in [[tr("Continua a guardare"), ""], [tr("Esci al menu"), "menu"], [tr("Esci dal gioco"), "quit"]]:
+			var b := Button.new()
+			b.text = item[0]
+			var where: String = item[1]
+			b.pressed.connect(func() -> void:
+				if where == "":
+					_leave_menu(false)
+				else:
+					left.emit(where))
+			box.add_child(b)
+	_leave_top.visible = show
+	if show:
+		((_leave_top.get_child(1) as Control).get_child(0) as Button).grab_focus()
 
 
 ## While choosing: one step left or right per press (keys, the pad's cross, a push of its stick).

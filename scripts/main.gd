@@ -17,6 +17,7 @@ const Watchdog = preload("res://scripts/watchdog.gd")
 ##   --load <id>          with --host: carry on this saved game (user://partite/<id>.save)
 ##   --seed <n>           map seed (server; default random)
 ##   --screenshot <path>  save a PNG at 70% of --quit-after (needs a window, not --headless)
+## Env KNIGHT_TIME_SCALE=<k> (tests): the game's time runs k times faster (and --quit-after with it).
 ##   --fight <a,b*2,...>  with --host: fight these monsters (scripts/monsters.gd ids) in turn;
 ##                        b*2 = two of them at once (up to 3), b*1 = just one; no count = as the lair sends them
 
@@ -138,6 +139,11 @@ func _ready() -> void:
 	if not _opts["server"] and not _opts["host"] and str(_opts["join"]).is_empty():
 		SteamLink.start()
 	Settings.apply()
+	if OS.get_environment("KNIGHT_TIME_SCALE") != "":   # tests: the game's time runs this many times faster
+		var k := clampf(float(OS.get_environment("KNIGHT_TIME_SCALE")), 0.1, 50.0)
+		Engine.time_scale = k
+		Engine.physics_ticks_per_second = int(60 * k)   # the same steps as at normal speed, more of them
+		Engine.max_physics_steps_per_frame = int(8 * k)
 	if not str(_opts["lingua"]).is_empty():   # --lingua en: this run only, the saved setting stays as it is
 		Lingua.apply(str(_opts["lingua"]))
 	process_mode = Node.PROCESS_MODE_ALWAYS

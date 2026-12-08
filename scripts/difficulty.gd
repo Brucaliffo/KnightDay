@@ -25,6 +25,9 @@ extends RefCounted
 ##           seconds with no kill (game.gd _next_swarm). A clear floor fills at once.
 
 const DEFAULT := "medio"
+## With friends the rival bot knights are weak whatever the difficulty (the monsters keep it): they
+## fight as on this level, in the arena and in the choices they make on the map.
+const FRIENDS_BOT_KNIGHT := "facile"
 const NAMES := {"facile": "Facile", "medio": "Medio", "difficile": "Difficile", "hardcore": "Hardcore"}   # options order
 const LEVELS := {
 	"facile": {"power": 0.7, "hp": 0.8, "none": 0.5, "learn": 5, "skill": -0.25, "pace": 1.5, "combo": 0.0, "ranged_cd": [9.0, 12.0], "gold": 0.1, "horse": true, "boss_hp": 0.5, "boss_power": 0.6, "swarm": {1: [3, 5, 2, 3, 10.0, 12.0], 2: [2, 3, 1, 2, 14.0, 16.0], 3: [1, 1, 1, 1, 0.0, 0.0]}},

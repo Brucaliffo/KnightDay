@@ -133,6 +133,7 @@ func start_server(p_dedicated: bool, p_name: String, p_seed: int = 0, p_mode: St
 		if mode == "amici" and sim.difficulty.is_empty():   # saved before it was fixed: fixed from now on
 			sim.difficulty = str(Settings.get_value("difficolta"))
 	game.fixed_difficulty = sim.difficulty
+	game.friends = mode == "amici"
 	sim.demo = Demo.on() and not dedicated
 	if sim.demo:
 		mode = "solo"   # the demo is played alone
@@ -396,7 +397,7 @@ func _server_step(delta: float) -> void:
 				continue
 			Watchdog.step = "bot sulla mappa"
 			Watchdog.who = int(p["id"])
-			MapBot.think(sim, p, delta, difficulty())
+			MapBot.think(sim, p, delta, Difficulty.FRIENDS_BOT_KNIGHT if mode == "amici" else difficulty())
 			Watchdog.who = 0
 	if not _waiting.is_empty() and _free_bot() != 0:
 		var w: Array = _waiting.pop_front()
@@ -411,6 +412,7 @@ func _server_step(delta: float) -> void:
 		receive_dragon.rpc(sim.public_dragon())
 	Watchdog.step = "mondo (passo)"
 	var events := sim.step(delta)
+	_test_victory(events)
 	_server_finale_step()
 	var crosses := sim.public_graves()   # a cross raised or emptied (by anyone, bots too): everyone sees it
 	if crosses != _graves_sent:
@@ -462,7 +464,7 @@ func _server_step(delta: float) -> void:
 				var entries := sim.fight_entries(int(e["fight"]))
 				if (e["players"] as Array).all(func(pid: int) -> bool: return WorldSim.is_bot_id(pid)):
 					Watchdog.step = "scontro tra bot (calcolo)"
-					var r := MapBot.auto_fight(sim, int(e["fight"]), _rng)
+					var r := MapBot.auto_fight(sim, int(e["fight"]), _rng, mode == "amici")
 					r["fight"] = int(e["fight"])
 					r["at"] = sim.time + float(r["duration"])
 					_auto.append(r)
@@ -602,11 +604,29 @@ func _demo_step(events: Array) -> void:
 
 
 ## Knight pid fell for good (hardcore).
+## Test (VITTORIA=<who>:<s>, who = "host", "ospite" or "bot"): that knight wins the game after
+## s seconds, as if he had opened the Observatory's door.
+func _test_victory(events: Array) -> void:
+	var want := OS.get_environment("VITTORIA")
+	if want == "" or sim.winner != 0 or sim.time < want.get_slice(":", 1).to_float():
+		return
+	var who := want.get_slice(":", 0)
+	for pid: int in sim.players:
+		var is_bot := WorldSim.is_bot_id(pid)
+		if (who == "bot" and is_bot) or (who == "host" and pid == 1) or (who == "ospite" and not is_bot and pid != 1):
+			sim.winner = pid
+			sim.players[pid]["state"] = WorldSim.PState.WON
+			events.append({"type": "victory", "player": pid, "name": sim.players[pid]["name"]})
+			return
+
+
 func _fallen(pid: int) -> bool:
 	return int(sim.players.get(pid, {}).get("state", 0)) == WorldSim.PState.OUT
 
 
 func _victory(e: Dictionary) -> void:
+	game.server_stop_all()   # the game is over: every fight stops, everyone goes to the finale
+	_log("victory: %s (%d) at %.0f s" % [e["name"], int(e["player"]), sim.time])
 	_tell(names.keys(), ["%s ha portato i quattro Sigilli all'Osservatorio e vince la partita!", e["name"]])
 	receive_victory.rpc(int(e["player"]), str(e["name"]))
 	_finale_seal = ""
@@ -1020,9 +1040,22 @@ func receive_victory(pid: int, p_name: String) -> void:
 		finale_winner_name = p_name
 		if view != null:
 			view.show_victory(pid == multiplayer.get_unique_id(), p_name)
-			# Every screen plays the finale, once back from any arena (the winner from the guardian's).
+			# Every screen plays the finale at once, whatever it was doing: a fight (the host stopped
+			# them all), a town or shop, the backpack, the menu.
+			_interrupt_for_finale()
 			if DisplayServer.get_name() != "headless" and OS.get_environment("FINALE") != "0":
 				_finale_wanted = true)
+
+
+## Everything this screen has open closes for the finale.
+func _interrupt_for_finale() -> void:
+	if game.in_match():
+		game.match_end(game.current_match)
+	if view.village != null and str(view.village.mode) != "":
+		view.village.close()
+	if view.loot_screen != null and view.loot_screen.visible:
+		view.loot_screen.close()
+	get_parent().menu_close_pause()   # the pause / options menu, if open (and the pause lifted)
 
 
 ## The finale (scripts/teatro_finale.gd) over the hidden map, then the title screen: the game is over.
@@ -1035,14 +1068,38 @@ func _start_finale() -> void:
 	layer.layer = 3
 	add_child(layer)
 	_finale = preload("res://scripts/teatro_finale.gd").new()
+	# Alone my keys lead it. With friends the winner leads it: when he goes on or skips, every
+	# finale does (finale_step); the others only watch, or hold Esc to leave. A bot winner: nobody.
+	# (mode is the host's: a guest's world never sets it, but a guest is always in a shared game.)
+	var shared := mode == "amici" or not multiplayer.is_server()
+	_finale.controls = not shared or finale_winner == multiplayer.get_unique_id()
+	if shared and _finale.controls:
+		_finale.stepped.connect(func(skip: bool) -> void: finale_step.rpc_id(1, skip))
+	if not _finale.controls:
+		_finale.left.connect(_leave_finale)
+		var shot := OS.get_environment("FINALE_MENU")   # test: Esc's menu after 8 s, saved, then "menu"
+		if shot != "":
+			get_tree().create_timer(8.0).timeout.connect(func() -> void:
+				_finale._leave_menu(true)
+				await get_tree().create_timer(0.5).timeout
+				get_viewport().get_texture().get_image().save_png(shot)
+				_finale.left.emit("menu"))
+		var menus: Variant = get_parent().get("_menus")
+		if menus != null:
+			_finale.menu_theme = menus.get("_theme")
 	if finale_winner == multiplayer.get_unique_id():
 		_finale.picking.connect(_on_finale_picking)
 		_finale.picked.connect(_on_finale_picked)
 	else:   # he watches the winner choose
 		_finale.watch = self
 		_finale.chooser_name = finale_winner_name
+	_finale.finished.connect(func() -> void: _finale_over.emit())
+	var press := OS.get_environment("FINALE_AVANTI").to_float()   # test: the leader skips a part every <s>
+	if press > 0.0 and _finale.controls:
+		var t := get_tree().create_timer(press)
+		t.timeout.connect(_test_press.bind(press))
 	layer.add_child(_finale)
-	await _finale.finished
+	await _finale_over
 	# The host's screen keeps the game open (black) until the others' finales are over too: closing it
 	# would cut theirs. They leave by themselves; at most FINALE_WAIT seconds.
 	var until := _now() + FINALE_WAIT
@@ -1064,6 +1121,52 @@ func _start_finale() -> void:
 
 
 const FINALE_WAIT := 600.0
+signal _finale_over
+
+
+## A watcher left from the finale's Esc menu: his finale stops. "quit": the game closes. "menu": a
+## guest goes to the title screen; the host's screen goes to the wait below, the game kept open for
+## the others' finales.
+func _leave_finale(where: String) -> void:
+	if where == "quit":
+		get_parent()._close_peer()
+		get_tree().quit()
+		return
+	if not is_instance_valid(_finale) or _finale.is_queued_for_deletion():
+		return
+	_log("left the finale (%s)" % where)
+	var f := _finale
+	f.get_parent().queue_free()   # its layer, films and sounds with it
+	_finale_over.emit()
+
+
+func _test_press(every: float) -> void:
+	if is_instance_valid(_finale) and not _finale.is_queued_for_deletion():
+		_finale.follow(true)
+		_finale.stepped.emit(true)
+		get_tree().create_timer(every).timeout.connect(_test_press.bind(every))
+
+
+## The winner went on (skip false) or skipped a part (true): every other finale does the same.
+@rpc("any_peer", "call_local", "reliable")
+func finale_step(skip: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	var pid := multiplayer.get_remote_sender_id()
+	if pid == 0:
+		pid = 1
+	if pid != _winner_peer():
+		return
+	for peer: int in [1] + Array(multiplayer.get_peers()):
+		if peer != pid:
+			receive_finale_step.rpc_id(peer, skip)
+
+
+@rpc("authority", "call_local", "reliable")
+func receive_finale_step(skip: bool) -> void:
+	_log("finale: the winner %s" % ("skips a part" if skip else "goes on"))
+	if is_instance_valid(_finale) and not _finale.controls:
+		_finale.follow(skip)
 
 
 ## Still linked to the game (the finale's watchers follow the winner's choice through it)?
