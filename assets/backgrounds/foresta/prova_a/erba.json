@@ -1,0 +1,24 @@
+{
+ "ciuffi": [
+  {"pezzo": "ciuffo_erba", "x": 63, "y": 482, "h": 52, "flip": false},
+  {"pezzo": "ciuffo_fiori", "x": 520, "y": 505, "h": 38, "flip": true},
+  {"pezzo": "ciuffo_erba", "x": 215, "y": 512, "h": 40, "flip": false},
+  {"pezzo": "ciuffo_trifoglio", "x": 860, "y": 518, "h": 30, "flip": false},
+  {"pezzo": "ciuffo_alta", "x": 1120, "y": 530, "h": 46, "flip": true},
+  {"pezzo": "ciuffo_felce", "x": 360, "y": 566, "h": 48, "flip": false},
+  {"pezzo": "ciuffo_erba", "x": 700, "y": 580, "h": 40, "flip": true},
+  {"pezzo": "ciuffo_fiori", "x": 990, "y": 600, "h": 46, "flip": false},
+  {"pezzo": "ciuffo_trifoglio", "x": 120, "y": 615, "h": 30, "flip": true},
+  {"pezzo": "ciuffo_alta", "x": 560, "y": 632, "h": 50, "flip": false},
+  {"pezzo": "ciuffo_erba", "x": 1220, "y": 640, "h": 42, "flip": true},
+  {"pezzo": "ciuffo_trifoglio", "x": 140, "y": 670, "h": 25, "flip": false},
+  {"pezzo": "ciuffo_erba", "x": 1040, "y": 670, "h": 23, "flip": false},
+  {"pezzo": "ciuffo_trifoglio", "x": 1160, "y": 680, "h": 24, "flip": true},
+  {"pezzo": "ciuffo_erba", "x": 920, "y": 690, "h": 30, "flip": true},
+  {"pezzo": "ciuffo_erba", "x": 30, "y": 690, "h": 25, "flip": false},
+  {"pezzo": "ciuffo_erba", "x": 450, "y": 690, "h": 26, "flip": false},
+  {"pezzo": "ciuffo_trifoglio", "x": 630, "y": 690, "h": 26, "flip": true},
+  {"pezzo": "ciuffo_felce", "x": 31, "y": 696, "h": 50, "flip": false},
+  {"pezzo": "ciuffo_felce", "x": 1254, "y": 700, "h": 48, "flip": true}
+ ]
+}
