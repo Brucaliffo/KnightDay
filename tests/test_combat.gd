@@ -156,7 +156,7 @@ func _test_depth_miss() -> void:
 	print("depth")
 	var sim := _duel(80.0)
 	var b: FighterSim = sim.fighters[2]
-	b.z = 80.0 + FighterSim.DEPTH_REACH + 30.0  # same x distance, different depth lane
+	b.z = 80.0 + FighterSim.depth_band() * 2.0 + 10.0  # same x distance, another depth lane (past the aim too)
 	_in(sim.fighters[1], 0.0, false, false, 1, 0)
 	_run(sim, 1.0)
 	_check(b.hp == FighterSim.MAX_HP, "no hit when not aligned in depth")
@@ -173,7 +173,9 @@ func _test_depth_miss() -> void:
 func _test_body_depth() -> void:
 	print("body depth")
 	var band := FighterSim.depth_band()
-	for case: Array in [[32.0, true], [band + 8.0, false]]:
+	# A knight drawing a blow follows the other's line in depth (ArenaSim._aim_knights): a little off
+	# it still lands, another lane does not.
+	for case: Array in [[32.0, true], [band + 15.0, true], [band * 2.0 + 10.0, false]]:
 		var sim := _duel(100.0)
 		var b: FighterSim = sim.fighters[2]
 		b.z = 80.0 + float(case[0])
@@ -562,6 +564,23 @@ func _test_thrust_reach() -> void:
 	var ev := _run(sim, 1.0)
 	_check(b.hp == FighterSim.MAX_HP - _dmg("affondo"), "thrust lands at long range")
 	_check(ev.any(func(e: Dictionary) -> bool: return e.get("attack", "") == "affondo"), "event names the attack")
+	_check(a.state != FighterSim.State.STAGGER, "a thrust that lands does not throw him off balance")
+	# A thrust into thin air: he stumbles forward, and cannot raise his guard while he does.
+	var far := _duel(700.0)
+	var c: FighterSim = far.fighters[1]
+	_in(c, 1.0, false, false, 1, 0)
+	_run(far, 0.05)
+	_in(c, 0.0, false, false, 1, 0)
+	var t := 0.0
+	while c.state != FighterSim.State.STAGGER and t < 1.0:
+		_run(far, 0.02)
+		t += 0.02
+	_check(c.state == FighterSim.State.STAGGER, "a missed thrust: off balance")
+	_in(c, 0.0, true, false, 1, 0)
+	_run(far, 0.3)
+	_check(c.state == FighterSim.State.STAGGER, "off balance, no guard")
+	_run(far, FighterSim.LUNGE_MISS_TIME)
+	_check(c.state == FighterSim.State.BLOCK, "then the guard comes up")
 
 
 func _test_combo_chain() -> void:

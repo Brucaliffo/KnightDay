@@ -2,6 +2,7 @@ extends Node2D
 const ResFile = preload("res://scripts/res_file.gd")
 const Watchdog = preload("res://scripts/watchdog.gd")
 const Controls = preload("res://scripts/controls.gd")
+const CastellanoTesti = preload("res://scripts/castellano_testi.gd")
 ## Client view of the shared map: painted ground, castles, towns, the Observatory, lairs,
 ## the knights, a minimap, the inventory and the loot panel. Reads everything from world.gd.
 ##
@@ -433,6 +434,31 @@ var _home_at_start := false
 
 func start_at_home() -> void:
 	_home_at_start = true
+
+
+## The Castellano (village.gd): after his lesson or a trial with the white knight, the courtyard
+## opens again in his alley once the knight is back from the arena. "lezione" or "prova", "" for none;
+## "menu" when he walked out with Esc (main.gd).
+var castellano_after := ""
+var _cast_test_done := false
+var _castellano_fought := false
+
+
+func _castellano_back() -> void:
+	if castellano_after.is_empty():
+		return
+	var st := int(world.me.get("state", WorldSim.PState.FREE))
+	var in_arena: bool = world.game != null and world.game.in_match()
+	if st == WorldSim.PState.FIGHT or in_arena:
+		_castellano_fought = true
+	elif _castellano_fought and st == WorldSim.PState.FREE and world.me.has("shop"):
+		var after := castellano_after
+		castellano_after = ""
+		_castellano_fought = false
+		if not shop_open():
+			open_shop()
+		if shop_open():
+			village.open_castellano({"lezione": CastellanoTesti.AFTER_LESSON[0], "prova": "dopo_prova"}.get(after, "menu"))
 
 
 func set_active(on: bool) -> void:
@@ -1192,10 +1218,24 @@ func _process(delta: float) -> void:
 	_update_ambience(delta)
 	_update_loot_panel()
 	_near_view = _view_area()
+	_castellano_back()
 	if _home_at_start and world.me.has("shop"):
 		_home_at_start = false
 		if not shop_open():
 			open_shop()
+		if shop_open():   # the Castellano comes to meet him: shall he teach him to fight?
+			village.open_castellano("offerta")
+	# Test: UI_CASTELLANO=<line> opens the castle's Castellano saying it (offerta, menu, pozioni...);
+	# UI_CASTELLANO=lezione|prova goes straight to his arena (with --bot the lesson plays itself).
+	var cast := OS.get_environment("UI_CASTELLANO")
+	if cast != "" and not _cast_test_done and world.me.has("shop"):
+		_cast_test_done = true
+		open_shop()
+		if cast in WorldSim.TRAINING:
+			castellano_after = cast
+			world.request_training.rpc_id(1, cast)
+		elif shop_open():
+			village.open_castellano(cast)
 	if OS.get_environment("UI_TEST") in ["shop", "castello"] and not _ui_test_done and world.me.has("shop"):
 		_ui_test_done = true
 		open_shop()

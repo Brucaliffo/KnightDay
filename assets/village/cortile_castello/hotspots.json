@@ -322,5 +322,9 @@
    "base": 440
   }
  ],
- "gate_half": 42
+ "gate_half": 42,
+ "castellano": [
+  640,
+  212
+ ]
 }

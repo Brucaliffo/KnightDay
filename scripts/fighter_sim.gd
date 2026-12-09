@@ -40,6 +40,9 @@ const DRINK_SPEED := 50.0
 const DODGE_COST := 20.0          # less than a blocked blow costs, and no pinning
 const STAMINA_REGEN := 32.0
 const BLOCK_REGEN := 0.0           # behind a raised guard stamina does not come back
+## A knight's lunge that finds nobody (missed, or rolled away from) throws him off balance forward:
+## he reels this long, unable to guard or roll, open to a free blow. Monsters do not.
+const LUNGE_MISS_TIME := 0.9
 const GUARD_MIN := 15.0            # stamina needed to raise the guard: out of breath you cannot block
 const BODY_RADIUS := 36.0
 const INPUT_BUFFER := 0.2
@@ -100,7 +103,7 @@ const ATTACKS := {
 		"damage": 16.0, "knock": 240.0, "cost": 14.0, "lunge": 60.0, "guard_dmg": 24.0,
 		"parryable": true, "breaks_guard": false},
 	"affondo": {"windup": 0.30, "active": 0.14, "recover": 0.45, "reach": 150.0, "depth": 16.0,
-		"damage": 22.0, "knock": 420.0, "cost": 24.0, "lunge": 480.0, "guard_dmg": 34.0,
+		"damage": 16.0, "knock": 420.0, "cost": 24.0, "lunge": 480.0, "guard_dmg": 34.0,
 		"parryable": true, "breaks_guard": false},
 	"pesante": {"windup": 0.30, "active": 0.14, "recover": 0.6, "reach": 118.0, "depth": 30.0,
 		"damage": 45.0, "knock": 600.0, "cost": 0.0, "lunge": 140.0, "guard_dmg": 100.0,
@@ -298,6 +301,7 @@ var wins: int = 0
 var dodge_vec: Vector2 = Vector2.RIGHT
 var knock_v: float = 0.0
 var hit_this_swing: Array[int] = []
+var lunge_landed := false          # this swing found someone (a hit, a guard, a parry), not air or a roll
 var attack: String = ""           # current attack while WINDUP / CHARGE / ACTIVE / RECOVER
 var combo: int = 0                # hits so far in the current chain
 var can_execute: bool = true       # false for first-level monsters (Monsters.finishes)
@@ -584,6 +588,7 @@ func _start_attack(kind: String) -> bool:
 	stamina -= cost
 	_attack_buffer = 0.0
 	hit_this_swing.clear()
+	lunge_landed = false
 	rumbled = false
 	mud_at = Vector2(NAN, NAN)
 	step_at = Vector2(NAN, NAN)
@@ -723,8 +728,12 @@ func tick(delta: float, bounds: Rect2) -> void:
 				state_t = 0.0
 		State.ACTIVE:
 			if state_t >= float(a["active"]):
-				state = State.RECOVER
-				state_t = 0.0
+				if attack == "affondo" and kind.is_empty() and not lunge_landed:
+					enter(State.STAGGER)
+					stagger_for = LUNGE_MISS_TIME
+				else:
+					state = State.RECOVER
+					state_t = 0.0
 		State.RECOVER:
 			# Chain: another press during recovery flows into the next hit.
 			if _attack_buffer > 0.0 and state_t >= COMBO_CANCEL and combo < COMBO_MAX \

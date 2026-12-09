@@ -88,6 +88,29 @@ static func key(action: String) -> String:
 	return OS.get_keycode_string(keys[0]) if not keys.is_empty() else ""
 
 
+## Each action's name on the pad, for help lines written as text (the lesson's hints):
+## PlayStation symbols as the loot screen writes them, Xbox letters.
+const PAD_NAMES := {
+	"ps": {"attack": "R1", "block": "L1", "dodge": "✕", "thrust": "■", "bash": "●", "retreat": "L2",
+		"move": "Levetta sinistra", "interact": "✕", "inventory": "▲"},
+	"xbox": {"attack": "RB", "block": "LB", "dodge": "A", "thrust": "X", "bash": "B", "retreat": "LT",
+		"move": "Levetta sinistra", "interact": "A", "inventory": "Y"},
+}
+
+
+## A help line with {attack}, {block}, {dodge}, {move}, {retreat}, {thrust}, {bash}... filled in for
+## what the player plays with now: the pad's buttons if the pad was used last, else the keys.
+static func prompt(text: String) -> String:
+	var out := text
+	for a: String in ["move", "attack", "block", "dodge", "retreat", "thrust", "bash", "interact", "inventory"]:
+		var name := String(TranslationServer.translate(PAD_NAMES[pad_kind].get(a, ""))) if pad else key(a)
+		out = out.replace("{%s}" % a, name)
+	# {sides}: only left / right (stepping back without turning): A / D, the side arrows, the stick.
+	var sides := "A / D" if hand == "destra" else "← / →"
+	out = out.replace("{sides}", String(TranslationServer.translate(PAD_NAMES[pad_kind]["move"])) if pad else sides)
+	return out
+
+
 ## A help line with {move}, {attack}, {block}, {dodge}, {interact}, {inventory} filled in.
 static func fill(text: String) -> String:
 	var out := text

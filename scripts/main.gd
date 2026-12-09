@@ -811,6 +811,14 @@ func menu_close_pause() -> void:
 	get_tree().paused = false
 
 
+## "Abbandona tutorial" / "Abbandona la prova" in the menu: out of the Castellano's arena, back to him.
+func menu_leave_training() -> void:
+	menu_close_pause()
+	if _world != null and _world.view != null and _world.game != null and _world.game.in_match():
+		_world.view.castellano_after = "menu"
+		_world.game.leave_training.rpc_id(1)
+
+
 ## The demo is over (scripts/demo.gd, world.gd _demo_step): the game stops under its end screen.
 func demo_over() -> void:
 	get_tree().paused = true
@@ -838,16 +846,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		menu_close_pause()
 		get_viewport().set_input_as_handled()
 		return
-	# The squares and the loot / backpack screen use Esc themselves.
 	var view = _world.view
-	if view != null and ((view.village != null and str(view.village.mode) != "") \
+	# In the Castellano's alley (his lesson, a weapon trial) the menu offers to walk out of it.
+	var training := ""
+	if view != null and _world.game != null and _world.game.in_match():
+		training = str(view.castellano_after)
+	# The squares and the loot / backpack screen use Esc themselves.
+	if training.is_empty() and view != null and ((view.village != null and str(view.village.mode) != "") \
 			or (view.loot_screen != null and view.loot_screen.visible)):
 		return
 	var host := multiplayer.is_server()
 	var pause := host and _world.mode == "solo"
 	get_tree().paused = pause
 	var friends := host and _world.mode == "amici"
-	_menus.show_pause(host, pause, friends, [] if SteamLink.on() or not friends else _addresses())
+	_menus.show_pause(host, pause, friends, [] if SteamLink.on() or not friends else _addresses(), training)
 	get_viewport().set_input_as_handled()
 
 

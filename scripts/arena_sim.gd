@@ -261,13 +261,14 @@ func _land_executions(events: Array) -> void:
 ## A knight drawing a blow keeps on the monster in front of him, as a monster drawing its own keeps
 ## on him (FighterSim MONSTER_AIM, MONSTER_STEP): one that drifts off his line in depth, or a step
 ## back out of reach, while he winds up is followed, so the same blow from the same place lands.
+## On another knight only the line in depth is followed (being a little off it is no miss).
 func _aim_knights(list: Array, delta: float) -> void:
 	for a: FighterSim in list:
 		if not a.kind.is_empty() or not (a.state == FighterSim.State.WINDUP or a.state == FighterSim.State.CHARGE):
 			continue
 		var best: FighterSim = null
 		for b: FighterSim in list:
-			if b == a or b.kind.is_empty() or b.fixed or not b.can_be_hit():
+			if b == a or b.fixed or not b.can_be_hit() or a.ally(b):
 				continue
 			var dx := b.x - a.x
 			if dx * a.facing <= 0.0 or absf(dx) > a.reach_on(a.attack, b) + AIM_PAST \
@@ -278,6 +279,8 @@ func _aim_knights(list: Array, delta: float) -> void:
 		if best == null:
 			continue
 		a.z = clampf(move_toward(a.z, best.z, AIM_Z * delta), Z_MIN, Z_MAX)
+		if best.kind.is_empty():
+			continue   # another knight: only his line in depth is followed, a step back still saves him
 		var short := absf(best.x - a.x) - (a.reach_on(a.attack, best) - 15.0)
 		if short > 0.0:
 			a.x = clampf(a.x + a.facing * minf(short, AIM_X * delta), bounds.position.x, bounds.end.x)
@@ -360,6 +363,7 @@ func _resolve_swing(a: FighterSim, list: Array, events: Array) -> void:
 		if b.state == FighterSim.State.DODGE and b.state_t < FighterSim.DODGE_IFRAMES:
 			events.append(_event("dodge", a, b))
 			continue
+		a.lunge_landed = true   # it found him (hit, guard or parry): no stumble (FighterSim.LUNGE_MISS_TIME)
 
 		var b_faces_a := (a.x - b.x) * b.facing >= 0.0
 		if b.state == FighterSim.State.BLOCK and b_faces_a:

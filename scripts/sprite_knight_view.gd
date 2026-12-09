@@ -20,7 +20,8 @@ const Monsters = preload("res://scripts/monsters.gd")
 const MonsterVoice = preload("res://scripts/monster_voice.gd")
 const BurningBody = preload("res://scripts/burning_body.gd")
 
-const PALETTE := [Color("3b6ea8"), Color("b8443f"), Color("4f8a4b"), Color("7b5ea7"), Color("3d3a36")]   # 4 = monsters (placeholder)
+const PALETTE := [Color("3b6ea8"), Color("b8443f"), Color("4f8a4b"), Color("7b5ea7"), Color("3d3a36"), Color("efebe2")]   # 4 = monsters (placeholder), 5 = the Castellano's white knight
+const WHITE_KNIGHT := 5
 const SPRITE_DIR := "res://assets/characters/knight_sprites/"   # the knight with the two-handed sword
 const WorldSim = preload("res://scripts/world_sim.gd")
 var weapon_name: String = ""     # set_weapon: which one-handed set (game.gd names the mace's bash)
@@ -656,9 +657,10 @@ func apply(f: Dictionary, delta: float) -> void:
 		color_index = int(f["color"])
 		var c: Color = PALETTE[color_index % PALETTE.size()]
 		(_sprite.material as ShaderMaterial).set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
+		(_sprite.material as ShaderMaterial).set_shader_parameter("white", 1.0 if color_index == WHITE_KNIGHT else 0.0)
 		if monster.is_empty():
 			# A monster without art is a dark knight (colour 4).
-			(_sprite.material as ShaderMaterial).set_shader_parameter("gain", PLACEHOLDER_DARK if color_index >= 4 else 1.0)
+			(_sprite.material as ShaderMaterial).set_shader_parameter("gain", PLACEHOLDER_DARK if color_index == 4 else 1.0)
 
 	var nz: float = f["z"]
 	var pos := Vector2(float(f["x"]), ArenaSim.floor_y(nz))
@@ -1017,6 +1019,11 @@ func _show_frame() -> void:
 	_sprite.texture = frames[_idx]
 	_sprite.offset = -_anchor() + Vector2(_crop_at())
 	(_sprite.material as ShaderMaterial).set_shader_parameter("crop", crop_of(_anim, _idx))
+	# A knight's finisher film: where the victim begins in this frame (tools/vittima_esecuzioni.py), so
+	# the Castellano's white knight is white on his own side only (devour.gd sets white_victim).
+	var split: Array = _anim["meta"].get("victim_x", [])
+	(_sprite.material as ShaderMaterial).set_shader_parameter("victim_split",
+		Vector2(float(split[mini(_idx, split.size() - 1)]), 1.0) if not split.is_empty() else Vector2.ZERO)
 	# A finisher film lays earth and blood round the feet: that ground is not lit as a body.
 	var on_ground: bool = _anim["meta"].has("prey") or str(_anim["meta"].get("name", "")).begins_with("esecuzione")
 	(_sprite.material as ShaderMaterial).set_shader_parameter("ground",

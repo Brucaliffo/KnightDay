@@ -31,6 +31,9 @@ const ArenaStep = preload("res://scripts/arena_step.gd")
 const ArenaZap = preload("res://scripts/arena_zap.gd")
 const Hud = preload("res://scripts/hud.gd")
 const BotBrain = preload("res://scripts/bot_brain.gd")
+const Lezione = preload("res://scripts/lezione.gd")
+const UiSound = preload("res://scripts/ui_sound.gd")
+const CastellanoTesti = preload("res://scripts/castellano_testi.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Music = preload("res://scripts/music.gd")
@@ -111,6 +114,25 @@ var _camera: Camera2D = null
 func _exit_tree() -> void:
 	Music.want("scontro", "")
 	Music.duck(false)
+
+
+## Esc in the Castellano's alley (lesson or weapon trial): the player walks out. Nothing is lost
+## there (WorldSim.end_fight for training), so the match just ends with him as the winner.
+@rpc("any_peer", "call_local", "reliable")
+func leave_training() -> void:
+	if not multiplayer.is_server():
+		return
+	var who := multiplayer.get_remote_sender_id()
+	if who == 0:
+		who = 1
+	for mid: int in matches:
+		var m: Dictionary = matches[mid]
+		if bool(m.get("training", false)) and (m["humans"] as Array).has(who):
+			var sim: ArenaSim = m["sim"]
+			if not sim.finished:
+				print("[server] fight %d: %d leaves the Castellano's alley" % [mid, who])
+				sim.finished = true
+				sim.winner_id = who
 
 
 func in_match() -> bool:
@@ -422,6 +444,8 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 		elif not first.is_empty():
 			f.x = LAIR_KNIGHT.x
 			f.z = LAIR_KNIGHT.y
+	if m.has("lesson") and not (m["humans"] as Array).is_empty():
+		(m["lesson"] as Lezione).pupil = int(m["humans"][0])
 	if swarm and (m["reserve"] as Array).size() > int(m["swarm_total"]):
 		(m["reserve"] as Array).resize(int(m["swarm_total"]))   # all alike: the easier levels send fewer
 	_plant_fixed(sim)
@@ -441,6 +465,9 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	for h: int in m["humans"]:
 		match_begin.rpc_id(h, mid, location, names, sim.hold_until, ready, go, music_for(entries), intro,
 			_difficulty(), SWARM_ZOOM if wide else 1.0)   # the host's: on "difficile" nobody sees the bars
+	if entries.any(func(x: Dictionary) -> bool: return bool(x.get("white", false)) and not bool(x.get("tutor", false))):
+		for h: int in m["humans"]:   # a weapon trial in the Castellano's alley: he says a word first
+			lesson_line.rpc_id(h, mid, "prova")
 
 
 ## A monster too big for the stage (monsters.gd "fixed": the dragon) stands where its "at" says,
@@ -569,7 +596,7 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 	if bool(e["bot"]):
 		# The difficulty is the host's (the fight runs here) and touches only bots.
 		var level := Difficulty.of(_difficulty())
-		if friends and f.kind.is_empty():   # a rival bot knight with friends: weak, the monsters are not
+		if friends and f.kind.is_empty() and not bool(e.get("white", false)):   # a rival bot knight with friends: weak, the monsters are not (the Castellano's white knight keeps the game's)
 			level = Difficulty.of(Difficulty.FRIENDS_BOT_KNIGHT)
 		if not f.kind.is_empty():
 			f.power *= float(level["power"])
@@ -581,7 +608,12 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 			if OS.get_environment("MOSTRO_VITA") != "":   # test: the monsters start with this share of their life
 				f.hp = f.max_hp * clampf(OS.get_environment("MOSTRO_VITA").to_float(), 0.01, 1.0)
 		f.parry_ok = false   # a bot parries only when it means to (BotBrain "parry", per difficulty)
-		var brain := BotBrain.new()
+		var brain: BotBrain = Lezione.new() if bool(e.get("tutor", false)) else BotBrain.new()
+		if bool(e.get("white", false)):
+			m["training"] = true   # the Castellano's alley: the pupil may walk out (leave_training)
+		if brain is Lezione:   # the Castellano's lesson: the white knight follows its steps
+			brain.arena = sim
+			m["lesson"] = brain
 		brain.profile = profile
 		brain.level = level
 		m["bots"][f.id] = {"brain": brain, "a": 0, "d": 0, "s": 0}
@@ -800,6 +832,14 @@ func _step_matches(delta: float) -> void:
 		if not events.is_empty():
 			for h: int in humans:
 				receive_events.rpc_id(h, mid, events)
+		if m.has("lesson"):   # the Castellano speaks: each line he has to say goes to his pupil
+			var lesson: Lezione = m["lesson"]
+			lesson.hear(events)
+			for line: String in lesson.said:
+				_log("fight %d: the Castellano says %s" % [mid, line])
+				for h: int in humans:
+					lesson_line.rpc_id(h, mid, line)
+			lesson.said.clear()
 		m["snap"] = float(m["snap"]) + delta
 		if float(m["snap"]) >= SNAPSHOT_INTERVAL:
 			m["snap"] = float(m["snap"]) - SNAPSHOT_INTERVAL
@@ -908,6 +948,26 @@ func _end_intro() -> void:
 		_server_skip_intro(multiplayer.get_unique_id(), current_match)
 	else:
 		skip_intro.rpc_id(1, current_match)
+
+
+## A line of the Castellano's lesson (lezione.gd): written at the bottom of the arena with what to
+## press, and said aloud (castellano_testi.gd VOICE) over the last one.
+@rpc("authority", "call_local", "reliable")
+func lesson_line(mid: int, id: String) -> void:
+	if mid != current_match or _hud == null or not CastellanoTesti.LINES.has(id):
+		return
+	_hud.lesson_text = tr(str(CastellanoTesti.LINES[id]))
+	# A step's line comes with what to press; the praise after it, with nothing.
+	_hud.lesson_hint = id if CastellanoTesti.HINTS.has(id) else ""   # filled in as it is drawn: the pad or the keys, whichever is in hand
+	_hud.lesson_since = _now()
+	if _lesson_voice != null and is_instance_valid(_lesson_voice):
+		_lesson_voice.queue_free()
+	var path := CastellanoTesti.VOICE % id
+	if ResourceLoader.exists(path):
+		_lesson_voice = UiSound.play(self, path, 2.0)
+
+
+var _lesson_voice: AudioStreamPlayer = null
 
 
 @rpc("authority", "call_local", "reliable")

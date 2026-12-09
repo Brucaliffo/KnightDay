@@ -32,6 +32,7 @@ const TINT_SHADER := preload("res://scripts/knight_tint.gdshader")
 const SceneLight = preload("res://scripts/scene_light.gd")
 const Music = preload("res://scripts/music.gd")
 const DadiTavolo = preload("res://scripts/dadi_tavolo.gd")
+const CastellanoTesti = preload("res://scripts/castellano_testi.gd")
 const RIM_PX := 8.0   # the square's rim light on the knight, in picture pixels
 
 const SCREEN := Vector2(1280, 720)
@@ -125,7 +126,7 @@ const ZONE_GROUND := {"palude": Color("4a5446"), "rovine": Color("8a8070"), "for
 var world: Node = null          # world.gd
 var view: Node = null           # world_view.gd (for its glyphs and icons)
 var _pack_was_up := false       # the backpack (I) was open last frame
-var mode := ""                  # "", "square", "shop"
+var mode := ""                  # "", "square", "shop", "castellano" (his alley, behind the courtyard's arch)
 var merchant := ""
 var _shop: Dictionary = {}      # the server's shop info (name, merchants, goods...)
 var _place := ""                # piazza_<zone> or cortile_castello
@@ -285,7 +286,7 @@ func _ready() -> void:
 		var wk := load_walk("camminata_fronte" if f == "front" else "camminata_schiena")
 		if not wk.is_empty():
 			_walks[f] = wk
-	for m: String in MERCHANT_FACE.values():
+	for m: String in MERCHANT_FACE.values() + ["castellano"]:
 		var t := _tex("res://assets/merchants/%s.png" % m)
 		if t != null:
 			_faces[m] = t
@@ -460,6 +461,8 @@ func _process(delta: float) -> void:
 		_pack_was_up = true
 	elif mode == "square":
 		_square_input(delta)
+	elif mode == "castellano":
+		_castellano_input()
 	else:
 		_shop_input()
 		_take_answer()
@@ -660,6 +663,8 @@ func _square_input(delta: float) -> void:
 		var m := _door_here()
 		if not m.is_empty() and (_shop["merchants"] as Array).has(m):
 			_enter_shop(m)
+		elif _at_castellano():
+			open_castellano("menu")
 
 
 ## Where the feet may go: the "floor" polygon of the painting, or the "walk" rectangle.
@@ -714,6 +719,140 @@ func _door_here() -> String:
 		if _pos.distance_to(Vector2(d[0], d[1])) <= DOOR_RADIUS:
 			return m
 	return ""
+
+
+# --- The Castellano ------------------------------------------------------------------
+
+## The arch at the back of a castle courtyard (hotspots.json "castellano"): his alley.
+func _at_castellano() -> bool:
+	if _place != "cortile_castello" or not _layout.has("castellano"):
+		return false
+	var c: Array = _layout["castellano"]
+	return _pos.distance_to(Vector2(float(c[0]), float(c[1]))) <= DOOR_RADIUS
+
+
+var _cast_line := ""            # what he is saying (castellano_testi.gd id)
+var _cast_opts: Array = []      # [label, action] under his words
+
+
+## Into his alley, with him saying `line` (castellano_testi.gd): "offerta" at a new game, "menu"
+## when the knight walks in, the first of AFTER_LESSON (the pages) back from the lesson, "dopo_prova" from a trial.
+func open_castellano(line: String) -> void:
+	if mode == "" or not CastellanoTesti.LINES.has(line):
+		return
+	mode = "castellano"
+	merchant = ""
+	_knight.visible = false
+	_dice = {}
+	_rules = false
+	_since = world._now()
+	UiSound.play(self, DOOR, -8.0)
+	_cast_say(line)
+
+
+func _cast_say(line: String) -> void:
+	_cast_line = line
+	_bubble = str(CastellanoTesti.LINES[line])
+	_sel = 0
+	var pages: Array = CastellanoTesti.AFTER_LESSON
+	if line == "offerta":
+		_cast_opts = [["Mostrami", "lezione"], ["Un'altra volta", "rifiuto"]]
+	elif line == "rifiuto":
+		_cast_opts = [["Congedati", "esci"]]
+	elif line == pages[pages.size() - 1]:
+		_cast_opts = [["Prova un'arma", "prova"], ["Congedati", "esci"]]
+	elif pages.has(line):
+		_cast_opts = [["Continua", "avanti"], ["Basta così", "menu"]]
+	else:
+		_cast_opts = [["Insegnami a combattere", "lezione"], ["Prova un'arma", "prova"], ["Congedati", "esci"]]
+	if _voice != null and is_instance_valid(_voice):
+		_voice.queue_free()
+	var path := CastellanoTesti.VOICE % line
+	if ResourceLoader.exists(path):
+		get_tree().create_timer(0.25).timeout.connect(func() -> void:
+			if is_inside_tree() and mode == "castellano" and _cast_line == line:
+				_voice = UiSound.play(self, path, 0.0))
+
+
+func _castellano_input() -> void:
+	if Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("ui_left") \
+			or Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("ui_up"):
+		_sel = posmod(_sel - 1, _cast_opts.size())
+	if Input.is_action_just_pressed("move_right") or Input.is_action_just_pressed("ui_right") \
+			or Input.is_action_just_pressed("move_down") or Input.is_action_just_pressed("ui_down"):
+		_sel = posmod(_sel + 1, _cast_opts.size())
+	var act := ""
+	if Input.is_action_just_pressed("ui_cancel"):
+		act = "rifiuto" if _cast_line == "offerta" else "esci"
+	elif Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("ui_accept"):
+		act = str(_cast_opts[clampi(_sel, 0, _cast_opts.size() - 1)][1])
+	match act:
+		"lezione", "prova":
+			UiSound.play(self, "conferma")
+			if view != null:
+				view.castellano_after = act
+			world.request_training.rpc_id(1, act)   # the arena opens; the courtyard comes back after
+		"rifiuto":
+			_cast_say("rifiuto")
+		"menu":
+			_cast_say("menu")
+		"avanti":
+			var pages: Array = CastellanoTesti.AFTER_LESSON
+			_cast_say(pages[mini(pages.find(_cast_line) + 1, pages.size() - 1)])
+		"esci":
+			_leave_castellano()
+
+
+func _leave_castellano() -> void:
+	mode = "square"
+	if _voice != null and is_instance_valid(_voice):
+		_voice.queue_free()
+	UiSound.play(self, DOOR, -8.0)
+	_knight.visible = true
+	var c: Array = _layout.get("castellano", _layout["start"])
+	_pos = _onto_floor(Vector2(float(c[0]), float(c[1])) + Vector2(0, 40))
+	_facing = "front"
+
+
+func _draw_castellano() -> void:
+	var c := _canvas
+	var font := ThemeDB.fallback_font
+	if _faces.has("castellano"):
+		var t: Texture2D = _faces["castellano"]
+		var k := maxf(SCREEN.x / t.get_width(), SCREEN.y / t.get_height())
+		var sz := t.get_size() * k
+		c.draw_texture_rect(t, Rect2((SCREEN - sz) * 0.5, sz), false)
+	else:
+		c.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color("2a2420"))
+	_draw_bubble(c, font)
+	Ink.shade_bottom(c, 520.0, 690.0, 0.88)
+	c.draw_rect(Rect2(0, 690, SCREEN.x, 30), Color(0, 0, 0, 0.88))
+	# His choices in a row, the chosen one framed in gold.
+	var tf := Ink.text_font(700)
+	var gap := 40.0
+	var widths: Array = []
+	var total := 0.0
+	for o: Array in _cast_opts:
+		var w := tf.get_string_size(tr(str(o[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 56.0
+		widths.append(w)
+		total += w
+	total += gap * (_cast_opts.size() - 1)
+	var x := (SCREEN.x - total) * 0.5
+	for i in _cast_opts.size():
+		var r := Rect2(x, 610, float(widths[i]), 52)
+		var chosen := i == _sel
+		c.draw_rect(r, Color(0, 0, 0, 0.55))
+		c.draw_rect(r, GOLD if chosen else Color(GOLD, 0.35), false, 3.0 if chosen else 2.0)
+		if chosen:
+			c.draw_rect(r, Color(GOLD, 0.14))
+		var label := tr(str(_cast_opts[i][0]))
+		c.draw_string_outline(tf, Vector2(r.position.x, r.position.y + 35), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, 6, Color(0, 0, 0, 0.85))
+		c.draw_string(tf, Vector2(r.position.x, r.position.y + 35), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, GOLD if chosen else PALE)
+		x += float(widths[i]) + gap
+	c.draw_string(font, Vector2(0, 704), Lingua.t("← → scegli    E / A conferma    Esc / B esci"), HORIZONTAL_ALIGNMENT_RIGHT, SCREEN.x - 30, 14, Color(PALE, 0.6))
+	c.draw_rect(Rect2(Vector2(4, 4), SCREEN - Vector2(8, 8)), GOLD.darkened(0.4), false, 6.0)
+	c.draw_rect(Rect2(Vector2(12, 12), SCREEN - Vector2(24, 24)), Color("1c140e"), false, 3.0)
+	_text_outline(c, font, Vector2(30, 46), "%s - %s" % [tr("Il Castellano"), tr(str(_shop.get("name", "")))], 22, GOLD, 500, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _enter_shop(m: String) -> void:
@@ -1014,6 +1153,8 @@ func _draw_screen() -> void:
 		_draw_square()
 	elif mode == "shop":
 		_draw_shop()
+	elif mode == "castellano":
+		_draw_castellano()
 
 
 func _draw_square() -> void:
@@ -1100,6 +1241,8 @@ func _draw_labels() -> void:
 	if not m.is_empty():
 		prompt = {"title": tr("Entra nella bottega"), "sub": tr(WorldSim.MERCHANT_NAMES[m])} if (_shop["merchants"] as Array).has(m) \
 			else {"title": tr("%s: chiusa, qui non c'è") % tr(SHOP_NAMES[m]), "sub": "", "nokey": true}
+	if m.is_empty() and _at_castellano():
+		prompt = {"title": tr("Vai dal Castellano"), "sub": tr("Il vicolo dietro l'arco")}
 	var key := str(prompt.get("title", "")) + str(prompt.get("sub", ""))
 	if key != _prompt_key:
 		_prompt_key = key

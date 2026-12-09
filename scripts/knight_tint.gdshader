@@ -66,6 +66,13 @@ uniform float hue = 0.0;
 // back to the same armour (sprite_knight_view.gd SET_GRADE). (1, 1, 1): as stored.
 uniform vec3 set_grade = vec3(1.0);
 uniform float paint_radius = 4.5;
+// The Castellano's white knight (sprite_knight_view.gd colour 5): armour and cloth washed to a pale,
+// cold white, the shading kept. 0: as painted.
+uniform float white = 0.0;
+// A knight-on-knight finisher film (one sprite, both knights): right of victim_split.x (stored-frame
+// pixels; 0: none) is the victim, who is white or not by white_victim, not by the executor's white.
+uniform vec2 victim_split = vec2(0.0);
+uniform float white_victim = 0.0;
 // In fragment() COLOR starts as texture * modulate: multiplying the texture by it squares the
 // picture. The modulate alone is the vertex colour.
 varying vec4 modulated;
@@ -165,6 +172,7 @@ vec3 dab(sampler2D tex, vec2 uv, vec3 fallback, float screen_h) {
 
 void fragment() {
 	vec4 c = picture(TEXTURE, UV);
+	vec3 painted = c.rgb;   // as drawn, before any recolouring: the blood is told by this
 	if (set_grade != vec3(1.0)) {
 		c.rgb = pow(c.rgb, vec3(set_grade.y)) * set_grade.x;
 		c.rgb = mix(vec3(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722))), c.rgb, set_grade.z);
@@ -207,6 +215,19 @@ void fragment() {
 		tinted = mix(tinted, folds, cloth_shade);
 	}
 	c.rgb = mix(c.rgb, tinted, cloth * mix(cloth_amount, 0.9, as_knight) * (1.0 - blue));
+	float victim = victim_split.x > 0.0 ? smoothstep(victim_split.x - 6.0, victim_split.x + 6.0, fpx.x) : 0.0;
+	float whiten = mix(white, white_victim, victim);
+	if (whiten > 0.0) {
+		float wl = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+		vec3 bone = clamp(vec3(0.30 + wl * 1.05) * vec3(0.97, 0.98, 1.0), 0.0, 1.0);
+		// The blood stays red. Told on the painted colour: the capes are painted red too, but lighter
+		// and less saturated; blood is deep, dark crimson (a cape's darkest folds may keep a hint of it).
+		float pv = max(painted.r, max(painted.g, painted.b));
+		float ps = pv > 0.0 ? (pv - min(painted.r, min(painted.g, painted.b))) / pv : 0.0;
+		float blood = smoothstep(0.80, 0.90, ps) * smoothstep(0.46, 0.38, pv)
+			* smoothstep(0.08, 0.18, painted.r - max(painted.g, painted.b));
+		c.rgb = mix(c.rgb, bone, whiten * (1.0 - blood));
+	}
 	if (paint > 0.0) {
 		// The same tone as the painted backgrounds: no burning highlights, calmer colours, deeper darks.
 		vec3 p = c.rgb;

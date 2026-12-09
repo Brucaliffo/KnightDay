@@ -9,6 +9,11 @@ const Pack = preload("res://scripts/pack.gd")
 const Monsters = preload("res://scripts/monsters.gd")
 const MapBot = preload("res://scripts/map_bot.gd")
 const Saves = preload("res://scripts/saves.gd")
+const ArenaSim = preload("res://scripts/arena_sim.gd")
+const FighterSim = preload("res://scripts/fighter_sim.gd")
+const Controls = preload("res://scripts/controls.gd")
+const Lezione = preload("res://scripts/lezione.gd")
+const CastellanoTesti = preload("res://scripts/castellano_testi.gd")
 
 var _fails := 0
 
@@ -43,6 +48,7 @@ func _init() -> void:
 	_rooms()
 	_bot_plays()
 	_save_and_resume()
+	_castellano()
 	print("ALL TESTS PASSED" if _fails == 0 else "%d FAILED" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -1320,3 +1326,91 @@ func _hardcore() -> void:
 	n.add_player(10, "A")
 	n.end_fight(-1, 0)
 	_check(n.lives_max == 0, "without hardcore lives are not counted")
+
+
+## The Castellano's alley: a lesson and a weapon trial against the white knight, from a castle only,
+## nothing won or lost; the lesson's steps follow what the pupil does in the arena.
+func _castellano() -> void:
+	print("castellano")
+	var w := WorldSim.new(5)
+	var a := w.add_player(10, "A")
+	a["buffs"]["forza"] = true
+	var gold := int(a["inv"]["gold"])
+	var ev := w.start_training(10, "lezione")
+	_check(not ev.is_empty() and ev["kind"] == "lezione", "at his castle he can ask for the lesson")
+	_check(int(a["state"]) == WorldSim.PState.FIGHT, "he is in the arena")
+	_check(w.start_training(10, "prova").is_empty(), "not twice at once")
+	var es := w.fight_entries(int(ev["fight"]))
+	var white: Dictionary = es.filter(func(e: Dictionary) -> bool: return int(e["id"]) == WorldSim.TRAINER_ID)[0]
+	var mine: Dictionary = es.filter(func(e: Dictionary) -> bool: return int(e["id"]) == 10)[0]
+	_check(es.size() == 2 and int(white["color"]) == WorldSim.TRAINER_COLOR and bool(white["tutor"]), "a white knight who teaches")
+	_check(float(white["power"]) == 0.0 and float(white["max_hp"]) >= 10000.0, "his blows do not hurt, he does not fall")
+	_check(absf(float(mine["power"]) - WorldSim.knight_stats(a["inv"], {}, false, {})["power"]) < 0.001, "the potions drunk do not count in the alley")
+	w.end_fight(int(ev["fight"]), WorldSim.TRAINER_ID)
+	_check(int(a["state"]) == WorldSim.PState.FREE and int(a["inv"]["gold"]) == gold, "losing to him costs nothing")
+	_check(bool(a["buffs"]["forza"]), "the potions wait for the next real fight")
+	var ev2 := w.start_training(10, "prova")
+	var foe: Dictionary = w.fight_entries(int(ev2["fight"])).filter(func(e: Dictionary) -> bool: return int(e["id"]) == WorldSim.TRAINER_ID)[0]
+	_check(not bool(foe.get("tutor", false)) and float(foe["power"]) > 0.0 and bool(foe["bot"]), "in a trial he fights for real")
+	w.end_fight(int(ev2["fight"]), 10)
+	_check(int(a["state"]) == WorldSim.PState.FREE and w.loot_offer(10).is_empty(), "beating him: no loot, back in the courtyard")
+	a["pos"] = w.lairs[0]["pos"]
+	_check(w.start_training(10, "lezione").is_empty(), "away from a castle, no Castellano")
+	# The lesson: each step waits for the pupil to do it.
+	var arena := ArenaSim.new()
+	arena.add_fighter(10, "A")
+	arena.add_fighter(WorldSim.TRAINER_ID, "B")
+	var l := Lezione.new()
+	l.arena = arena
+	l.pupil = 10
+	var frame := {}
+	l.think(WorldSim.TRAINER_ID, frame, 0.1)
+	_check(l.said == ["inizio"], "he starts with the first step")
+	l.said.clear()
+	l.think(WorldSim.TRAINER_ID, frame, 1.5)
+	var hit := {"type": "hit", "attacker": 10, "target": WorldSim.TRAINER_ID, "attack": "fendente"}
+	l.hear([hit])
+	_check(l.current() == "inizio" and l.said.is_empty(), "one blow is not enough")
+	l.hear([hit])
+	_check(l.said.size() == 1 and str(l.said[0]).begins_with("bene"), "two blows: he praises")
+	l.said.clear()
+	arena.time += Lezione.NEXT_AFTER + 0.1
+	l.think(WorldSim.TRAINER_ID, frame, 0.1)
+	_check(l.current() == "combo" and l.said == ["combo"], "then the next step")
+	l.think(WorldSim.TRAINER_ID, frame, 1.5)
+	l.hear([hit])
+	_check(l.current() == "combo" and l.said.size() == 1, "a plain blow is no combo")
+	l.hear([{"type": "hit", "attacker": 10, "target": WorldSim.TRAINER_ID, "attack": "rovescio"}])
+	_check(l.said.size() == 2, "the second blow of a chain is")
+	# The dodge: a roll while his blow is in the air counts, even out of reach (no "dodge" event).
+	l._go(Lezione.STEPS.find("schivata"))
+	l.said.clear()
+	var me: FighterSim = arena.fighters[WorldSim.TRAINER_ID]
+	var him: FighterSim = arena.fighters[10]
+	l.think(WorldSim.TRAINER_ID, frame, 1.5)
+	me.state = FighterSim.State.WINDUP
+	him.state = FighterSim.State.DODGE
+	l.think(WorldSim.TRAINER_ID, frame, 0.05)
+	me.state = FighterSim.State.RECOVER
+	him.state = FighterSim.State.IDLE
+	l.think(WorldSim.TRAINER_ID, frame, 0.05)
+	_check(l.said.size() == 1 and str(l.said[0]).begins_with("bene"), "a roll under his blow: the dodge is done")
+	for id: String in Lezione.STEPS + Lezione.PRAISE + CastellanoTesti.AFTER_LESSON + ["offerta", "menu", "rifiuto", "dopo_prova"]:
+		_check(CastellanoTesti.LINES.has(id) and ResourceLoader.exists(CastellanoTesti.VOICE % id), "line %s is written and said (in English)" % id)
+	var en: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/lingue/en.json"))
+	for id: String in CastellanoTesti.LINES:
+		_check(en.has(CastellanoTesti.LINES[id]), "line %s has its English subtitle" % id)
+	for id: String in CastellanoTesti.HINTS:
+		_check(en.has(CastellanoTesti.HINTS[id]), "hint %s has its English" % id)
+	for id: String in CastellanoTesti.PAD_HINTS:
+		_check(en.has(CastellanoTesti.PAD_HINTS[id]), "pad hint %s has its English" % id)
+	var was_pad := Controls.pad
+	Controls.pad = false
+	_check(CastellanoTesti.hint("spalle").contains("Shift + A / D"), "stepping back: Shift and only left / right")
+	_check(CastellanoTesti.hint("affondo").contains(Controls.key("attack")), "on the keyboard the hint names the key")
+	Controls.pad = true
+	Controls.pad_kind = "ps"
+	_check(CastellanoTesti.hint("affondo") == "■: affondo" and CastellanoTesti.hint("schivata").begins_with("✕"), "on a PlayStation pad, its symbols")
+	Controls.pad_kind = "xbox"
+	_check(CastellanoTesti.hint("spallata").begins_with("B:") and not CastellanoTesti.hint("spalle").contains("{"), "on an Xbox pad, its letters, nothing left unfilled")
+	Controls.pad = was_pad

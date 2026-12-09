@@ -65,6 +65,8 @@ static func ogg(path: String) -> AudioStreamOggVorbis:
 ## "x.gd.remap": those count as "x.png" and "x.gd"), sorted.
 static func list(dir_path: String) -> PackedStringArray:
 	var seen := {}
+	if not DirAccess.dir_exists_absolute(dir_path):   # a place without that folder (the alley): nothing, no error
+		return PackedStringArray()
 	for f: String in DirAccess.get_files_at(dir_path):
 		if f.ends_with(".import"):
 			f = f.trim_suffix(".import")

@@ -1040,18 +1040,25 @@ func show_lobby(is_host: bool, rows: Array, addresses: Array, host_name: String,
 
 ## friends: the host of a game with friends (he can call them in); addresses: where they reach him
 ## without Steam.
-func show_pause(is_host: bool, paused_game: bool, friends := false, addresses: Array = []) -> void:
+## training: "lezione" or "prova" in the Castellano's arena (main.gd), which adds a way out of it.
+func show_pause(is_host: bool, paused_game: bool, friends := false, addresses: Array = [], training := "") -> void:
 	_in_game = true
 	visible = true
 	_screen("Pausa" if paused_game else "Menu", 420)
 	_button("Riprendi", func() -> void: main.menu_close_pause())
-	_button("Opzioni", show_options.bind(func() -> void: show_pause(is_host, paused_game, friends, addresses)))
+	if training == "lezione":
+		_button("Abbandona tutorial", func() -> void: main.menu_leave_training())
+	elif training == "prova":
+		_button("Abbandona la prova", func() -> void: main.menu_leave_training())
+	_button("Opzioni", show_options.bind(func() -> void: show_pause(is_host, paused_game, friends, addresses, training)))
 	if friends and SteamLink.on():
 		_button("Invita amici", SteamLink.invite)
 	elif friends and not addresses.is_empty():
 		_box.add_child(_label(tr("Gli amici entrano con Partecipa e il tuo indirizzo: %s") % ", ".join(addresses), 16, Color(TEXT, 0.7)))
 	if is_host:
-		_box.add_child(_label("La partita si salva da sola.", 16, Color(TEXT, 0.7)))
+		var saved := _label("La partita si salva da sola.", 16, Color(TEXT, 0.7))
+		saved.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_box.add_child(saved)
 		_button("Salva ed esci al menu", func() -> void: main.menu_exit_to_title())
 	else:
 		_button("Esci al menu", func() -> void: main.menu_exit_to_title())

@@ -94,6 +94,14 @@ const GUARDIAN_HP := 3.2
 const GUARDIAN_POWER := 1.4
 const GUARDIAN_STAMINA := 1.8
 const GUARDIAN_ID := -999         # its id in the arena (lair monsters are -1000 and below)
+## The Castellano's white knight, in the alley behind every castle courtyard (start_training).
+const TRAINER_ID := -997
+const TRAINER_NAME := "Il Cavaliere Bianco"
+const TRAINER_COLOR := 5           # sprite_knight_view.gd WHITE_KNIGHT
+const TRAINER_HP := 100000.0       # the lesson: he cannot fall (lezione.gd heals both anyway)
+## What he wears in a weapon trial: the kit every knight starts with.
+const TRAINER_KIT := {"armour": "", "weapon": "spada", "shield": "scudo", "ring": "", "ring2": ""}
+const TRAINING := ["lezione", "prova"]
 const CURE_HP := 40.0             # a healing potion drunk on the map: this much more life, next fight
 const PROTECT_TIME := 5.0         # untouchable after a fight / respawn
 const RESPAWN_TIME := 4.0
@@ -1696,6 +1704,23 @@ func _start_duel(a: Dictionary, b: Dictionary) -> Dictionary:
 		"zone": zone_at(a["pos"])}
 
 
+## The Castellano's alley (village.gd): "lezione", his lesson against a white knight who does not
+## hurt (lezione.gd), or "prova", a real fight with him at the game's difficulty. Only a free knight
+## standing in a castle; nothing is won or lost, and the potions drunk stay for the next real fight.
+func start_training(pid: int, what: String) -> Dictionary:
+	var p: Dictionary = players.get(pid, {})
+	if p.is_empty() or int(p["state"]) != PState.FREE or not what in TRAINING \
+			or shop_at(p["pos"]) < CASTLE_SHOP:
+		return {}
+	var fid := _next_fight
+	_next_fight += 1
+	p["state"] = PState.FIGHT
+	p["fight"] = fid
+	p["move"] = Vector2.ZERO
+	_fights[fid] = {"kind": what, "players": [pid]}
+	return {"type": "fight_start", "fight": fid, "kind": what, "players": [pid], "zone": "vicolo"}
+
+
 ## Test switch (--fight): sends a free player straight into a lair fight against `count`
 ## monsters `kind` (scripts/monsters.gd id; 0: as many as the lair would send). A lair of the right zone is turned into one of the right
 ## level, restocked if raided. Returns the fight_start event, or {} if the player is busy.
@@ -1865,10 +1890,20 @@ func fight_entries(fid: int) -> Array:
 		var e := {"id": pid, "name": p["name"], "color": p["color"],
 			"potions": 0, "bot": bool(p.get("bot", false))}   # no drinking in the arena: potions are drunk before
 		# The blood bond and the weather are fixed when the fight starts (no weather at the Observatory).
-		var w := weather_hits(p) if not f.get("kind", "") in ["guardian", "drago"] else {}
-		e.merge(knight_stats(p["inv"], p["buffs"], on_home_land(p), w))
+		var w := weather_hits(p) if not f.get("kind", "") in ["guardian", "drago"] + TRAINING else {}
+		# In the alley no potion counts (they wait for the next real fight), nor the blood bond.
+		var training: bool = f.get("kind", "") in TRAINING
+		e.merge(knight_stats(p["inv"], {} if training else p["buffs"], on_home_land(p) and not training, w))
 		if not w.is_empty():
 			e["weather"] = weather_zone()
+		out.append(e)
+	if f.get("kind", "") in TRAINING:
+		var e := {"id": TRAINER_ID, "name": TRAINER_NAME, "color": TRAINER_COLOR, "potions": 0, "bot": true, "white": true}
+		e.merge(knight_stats(TRAINER_KIT, {}, false, {}))
+		if f["kind"] == "lezione":   # he teaches: he cannot fall and his blows do not hurt
+			e["max_hp"] = TRAINER_HP
+			e["power"] = 0.0
+			e["tutor"] = true
 		out.append(e)
 	if f.get("kind", "") == "guardian":
 		var g := Monsters.GUARDIAN
@@ -1923,6 +1958,14 @@ func end_fight(fid: int, winner_id: int, potions_left: Dictionary = {}, level: D
 	if f.is_empty():
 		return events
 	_fights.erase(fid)
+	if f["kind"] in TRAINING:   # the alley: back in the courtyard as he was, nothing won or lost
+		for pid: int in f["players"]:
+			var p: Dictionary = players.get(pid, {})
+			if not p.is_empty():
+				p["state"] = PState.FREE
+				p["fight"] = 0
+				events.append({"type": "training_over", "player": pid, "kind": f["kind"], "won": winner_id == pid})
+		return events
 	for pid: int in f["players"]:
 		var p: Dictionary = players.get(pid, {})
 		if p.is_empty():

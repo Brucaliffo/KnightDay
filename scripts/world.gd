@@ -81,6 +81,7 @@ var _debug_next := 0
 ## bots in the empty seats (a friend who joins takes a bot's place, one who leaves becomes a bot).
 var mode: String = "solo"
 var _drawing: Array = []           # fight_start events of players, held while the knights draw their swords
+var _queued: Array = []            # fight_start events asked for by an RPC (request_training), for the next step
 var _auto: Array = []              # fights between bots only: {"fight", "at", "winner", "potions_left"}
 var _rng := RandomNumberGenerator.new()
 var _waiting: Array = []           # [peer id, name, owner] of friends waiting for a bot to leave a fight
@@ -412,6 +413,8 @@ func _server_step(delta: float) -> void:
 		receive_dragon.rpc(sim.public_dragon())
 	Watchdog.step = "mondo (passo)"
 	var events := sim.step(delta)
+	events.append_array(_queued)
+	_queued.clear()
 	_test_victory(events)
 	_server_finale_step()
 	var crosses := sim.public_graves()   # a cross raised or emptied (by anyone, bots too): everyone sees it
@@ -452,7 +455,9 @@ func _server_step(delta: float) -> void:
 				lairs_changed = true
 			"fight_start":
 				lairs_changed = true
-				if not e.has("_open_at") and not (e["players"] as Array).all(func(pid: int) -> bool: return WorldSim.is_bot_id(pid)):
+				# In the castle's alley (the Castellano) nobody is on the map to draw: straight in.
+				if not e.has("_open_at") and not e["kind"] in WorldSim.TRAINING \
+						and not (e["players"] as Array).all(func(pid: int) -> bool: return WorldSim.is_bot_id(pid)):
 					# On the map they stop and draw their swords first (world_view.gd DRAW_TIME).
 					e["_open_at"] = sim.time + WorldView.DRAW_TIME + 0.1
 					_drawing.append(e)
@@ -530,6 +535,9 @@ func _server_step(delta: float) -> void:
 func _fight_location(e: Dictionary) -> String:
 	if e["kind"] == "guardian":
 		return guardian_location()
+	if e["kind"] in WorldSim.TRAINING:   # the alley behind the castle courtyard
+		var v := arena_variants("vicolo")
+		return v[0] if not v.is_empty() else arena_location("rovine", false, 0)
 	var zone := str(e["zone"])
 	var all := zone_paintings(zone)
 	if OS.get_environment("UI_ARENA") != "" or all.is_empty():
@@ -838,6 +846,16 @@ func choose_loot(want: Dictionary) -> void:
 func buy_item(item: String) -> void:
 	if multiplayer.is_server():
 		_answer(sim.buy(_sender(), item))
+
+
+## The Castellano (village.gd, the castle's alley): "lezione" his lesson, "prova" a fight with the
+## white knight. The server checks the knight is free and in a castle (WorldSim.start_training).
+@rpc("any_peer", "call_local", "reliable")
+func request_training(what: String) -> void:
+	if multiplayer.is_server():
+		var ev := sim.start_training(_sender(), what)
+		if not ev.is_empty():
+			_queued.append(ev)
 
 
 @rpc("any_peer", "call_local", "reliable")

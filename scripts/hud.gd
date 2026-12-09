@@ -5,6 +5,7 @@ const ResFile = preload("res://scripts/res_file.gd")
 
 const Lingua = preload("res://scripts/lingua.gd")
 const Controls = preload("res://scripts/controls.gd")
+const CastellanoTesti = preload("res://scripts/castellano_testi.gd")
 const FighterSim = preload("res://scripts/fighter_sim.gd")
 const KnightView = preload("res://scripts/knight_view.gd")
 const Ink = preload("res://scripts/ink.gd")
@@ -14,6 +15,11 @@ var frame: Dictionary = {}    # id -> fields Dictionary
 var roster: Dictionary = {}   # id -> name
 var my_id: int = 0
 var banner: String = ""
+## The Castellano's lesson (game.gd lesson_line): his line, what to press, when it came.
+var lesson_text := ""
+var lesson_hint := ""   # the step id (castellano_testi.gd HINTS); "" none
+var lesson_since := 0.0
+const LESSON_SHOWN := 9.0
 var lag_ms: int = 0
 var pad := false                   # the help line shows the pad's buttons (game.gd sets it)
 ## Seconds left of the "get ready" countdown; below zero it shows go_text for a moment,
@@ -222,11 +228,37 @@ func _draw() -> void:
 		_ribbon(font, str(_result["title"]).to_upper(), str(_result["sub"]),
 			CLOTH_WIN if bool(_result["win"]) else CLOTH_LOSS, open, 1.0)
 
+	# A line with nothing to press goes after a while (the praise, the trial's warning).
+	if not lesson_text.is_empty() and (not lesson_hint.is_empty() or Time.get_ticks_msec() / 1000.0 - lesson_since < LESSON_SHOWN):
+		_draw_lesson(font)
 	# No key hints in the arena (the controls are in Options); only a simulated lag is told.
 	if lag_ms > 0:
 		var lag := tr("Lag simulato: %d ms") % lag_ms
 		draw_string_outline(font, Vector2(0, 706), lag, HORIZONTAL_ALIGNMENT_CENTER, 1280, 15, 5, Color(0, 0, 0, 0.6))
 		draw_string(font, Vector2(0, 706), lag, HORIZONTAL_ALIGNMENT_CENTER, 1280, 15, Color(Ink.PARCHMENT, 0.92))
+
+
+## The Castellano's line at the bottom of the arena, over a soft dark shade, with what to press in gold.
+func _draw_lesson(font: Font) -> void:
+	var a := clampf((Time.get_ticks_msec() / 1000.0 - lesson_since) / 0.3, 0.0, 1.0)
+	var tf := Ink.text_font(600)
+	var w := 900.0
+	var fs := 22
+	var tall := tf.get_multiline_string_size(lesson_text, HORIZONTAL_ALIGNMENT_CENTER, w, fs).y
+	var top := 600.0 - tall
+	for i in 6:
+		var k := 1.0 - i / 6.0
+		var e := Vector2(w * 0.5 + 60.0 * k + 20.0, (tall + 50.0) * 0.5 + 18.0 * k)
+		draw_set_transform(Vector2(640, top + (tall + 40.0) * 0.5), 0.0, e / e.y)
+		draw_circle(Vector2.ZERO, e.y, Color(0, 0, 0, 0.12 * a))
+	draw_set_transform(Vector2.ZERO)
+	var x := 640.0 - w * 0.5
+	draw_multiline_string_outline(tf, Vector2(x, top + tf.get_ascent(fs)), lesson_text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, -1, 6, Color(0, 0, 0, 0.85 * a))
+	draw_multiline_string(tf, Vector2(x, top + tf.get_ascent(fs)), lesson_text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, -1, Color(Ink.PARCHMENT, a))
+	var hint := CastellanoTesti.hint(lesson_hint) if not lesson_hint.is_empty() else ""
+	if not hint.is_empty():
+		draw_string_outline(font, Vector2(0, 640), hint, HORIZONTAL_ALIGNMENT_CENTER, 1280, 24, 6, Color(0, 0, 0, 0.85 * a))
+		draw_string(font, Vector2(0, 640), hint, HORIZONTAL_ALIGNMENT_CENTER, 1280, 24, Color("f2d27a", a))
 
 
 static func _hp_ratio(f: Dictionary) -> float:

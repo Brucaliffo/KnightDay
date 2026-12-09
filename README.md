@@ -39,6 +39,17 @@ piena di tane con mostri e tesori, e **duelli d'azione** in un'arena 2.5D disegn
     Dove l'oste è uno dei due mercanti del villaggio (e in tutti i castelli) gioca anche a dadi (il Giudizio del Custode,
     10, 25 o 50 monete) e vende voci sui Sigilli che non hai, sempre più precise: la metà della zona, poi il
     livello della tana, poi la tana, segnata sulla mappa.
+  - **Il Castellano**: in ogni castello, nel vicolo dietro l'arco in fondo al cortile (`hotspots.json` "castellano").
+    A una partita nuova ti viene incontro e ti offre una lezione; puoi rifiutare. La lezione (`scripts/lezione.gd`)
+    è in arena (`assets/backgrounds/vicolo`) contro un cavaliere bianco che non fa male: colpo, combo, affondo,
+    caricato, spallata, parata, parata perfetta, fiato, schivata, colpo alle spalle; ogni passo aspetta che tu lo
+    faccia (dopo 40 s va avanti lo stesso). Poi spiega pozioni, bottino, vendita, cavallo e ferri, stanza e Sigilli.
+    "Prova le armi" è un combattimento vero col cavaliere bianco alla difficoltà della partita. Nel vicolo non si
+    vince né si perde niente e le pozioni bevute restano per il prossimo scontro (`WorldSim.start_training`).
+    Battute in `scripts/castellano_testi.gd` (bozza), voci ElevenLabs solo in inglese in `assets/audio/castellano/en/` (in italiano restano i sottotitoli)
+    (prese in `art_src/castellano/voci`, convertite con `tools/voci_prologo.py`).
+    Nei finali tra cavalieri (un solo filmato con tutti e due) il bianco resta sul suo lato: dove comincia la vittima
+    in ogni fotogramma è `victim_x` negli `anim.json` di `esecuzione_cavaliere_*`, scritto da `tools/vittima_esecuzioni.py`.
 
 - **Clima** ([docs/design/clima.md](docs/design/clima.md)): ogni tanto una terra si guasta (pioggia sulla Palude,
   tempesta di sabbia sulle Rovine, nebbia nella Foresta, neve sui Monti), con un presagio 20 s prima e un annuncio per
@@ -71,7 +82,7 @@ la campana in testa tre volte e il corpo resta a terra senza testa. Note in `doc
 Interfaccia dipinta in `assets/ui/` (pannello, pulsante, cornice della minimappa, icone `icona_0..7`:
 oro, pozione, scrigno, borsa, Sigilli di Palude/Rovine/Foresta/Monti); minimappa su
 `assets/map/pergamena.png`. `UI_TEST=loot` apre una schermata del bottino d'esempio (con `UI_LOOT_PICK=0,3` alcuni pezzi già presi), `UI_TEST=zaino` lo zaino; `UI_TEST=shop` (con `UI_SHOP=<0..7>`) parte nella piazza di un avamposto,
-`UI_TEST=castello` nel cortile del castello; `UI_MERCHANT=taverna` (o armaiolo, maniscalco, pozionista) entra subito in bottega; `UI_TEST=cavallo` parte a cavallo vicino a un avamposto, con un cavallo sellato accanto. `UI_LAIR=open` (o `eyes`, `busy`) mostra le tane della mappa aperte, con gli occhi accesi o con uno scontro dentro (con `MAP_CAM=x,y` per guardarne una). `UI_LIGHT_TEST=1` accende una luce verde forte a sinistra in arena (per vedere che le luci colpiscono i personaggi e non il dipinto). `UI_TEST=tana` parte dietro una tana (per vedere che la copre); nelle piazze `UI_VILLAGE_POS=x,y` mette il cavaliere in un punto e `UI_VILLAGE_PLACE=piazza_monti` (o un'altra) cambia dipinto. Nei `hotspots.json` delle piazze, `floor` è il poligono dove si cammina e `front` i pezzi del dipinto che stanno davanti al cavaliere (mura, palizzate, pozzo).
+`UI_TEST=castello` nel cortile del castello; `UI_CASTELLANO=offerta` (o `menu`, `pozioni`, `dopo_prova`...) apre il Castellano con quella battuta, `UI_CASTELLANO=lezione` (o `prova`) va subito nella sua arena (con `--bot` la lezione si gioca da sola); `UI_MERCHANT=taverna` (o armaiolo, maniscalco, pozionista) entra subito in bottega; `UI_TEST=cavallo` parte a cavallo vicino a un avamposto, con un cavallo sellato accanto. `UI_LAIR=open` (o `eyes`, `busy`) mostra le tane della mappa aperte, con gli occhi accesi o con uno scontro dentro (con `MAP_CAM=x,y` per guardarne una). `UI_LIGHT_TEST=1` accende una luce verde forte a sinistra in arena (per vedere che le luci colpiscono i personaggi e non il dipinto). `UI_TEST=tana` parte dietro una tana (per vedere che la copre); nelle piazze `UI_VILLAGE_POS=x,y` mette il cavaliere in un punto e `UI_VILLAGE_PLACE=piazza_monti` (o un'altra) cambia dipinto. Nei `hotspots.json` delle piazze, `floor` è il poligono dove si cammina e `front` i pezzi del dipinto che stanno davanti al cavaliere (mura, palizzate, pozzo).
 
 Fogli di decorazioni 4x2 su verde: `python3 -P tools/cut_sheet.py foglio.webp assets/map/decor/foresta`.
 
@@ -134,7 +145,7 @@ Pozionista, e valgono per il combattimento successivo.
   |---|---|---|
   | Fendente | J | dall'alto, medio |
   | Rovescio | J di nuovo mentre il fendente finisce | combo fino a 3 colpi alternati |
-  | Affondo | avanti + J (pad: R1 + ■) | portata lunga con scatto, ma lascia scoperti |
+  | Affondo | avanti + J (pad: R1 + ■) | portata lunga con scatto, danno basso; a vuoto (o schivato) sbilancia per 0,9 s, senza parata né schivata |
   | Colpo caricato | tieni premuto J, poi rilascia | spada sopra la testa e bagliore rosso; 45 danni, **non si para** (rompe la guardia), si schiva |
   | Spallata | K tenuto + J | quasi niente danni ma **rompe la guardia** di chi para |
 

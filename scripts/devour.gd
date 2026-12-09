@@ -55,6 +55,9 @@ func _process(delta: float) -> void:
 			# brighter, so it matches the tabard of his sprite (measured: 0.45 vs 0.65 luminance).
 			pale = Color(c.r * 1.3, c.g * 1.3, c.b * 1.3)
 		_param("plume", Vector4(pale.r, pale.g, pale.b, 1.0))
+		# The Castellano's white knight as the victim of a knight's film: white on his side of it.
+		var ci: Variant = _victim.get("color_index")
+		_param("white_victim", 1.0 if ci != null and int(ci) == SpriteKnightView.WHITE_KNIGHT else 0.0)
 		if not _by.monster.is_empty():
 			# The knight's side of a monster's film. (A knight's film keeps the executor's own
 			# colour on his cloth: the victim's is all in the blue.)
@@ -86,6 +89,7 @@ func _exit_tree() -> void:
 	if not _left and is_instance_valid(_by) and _by.is_inside_tree():
 		_param("plume", Vector4.ZERO)
 		_param("prey", Vector3.ZERO)
+		_param("white_victim", 0.0)
 
 
 ## The monster moves on: what is left of the knight stays, and the monster's own frames lose the
@@ -101,6 +105,7 @@ func _leave() -> void:
 	var mat := ((_by.body_sprite() as Sprite2D).material as ShaderMaterial).duplicate() as ShaderMaterial
 	mat.set_shader_parameter("ghost", Vector2.ONE)   # the corpse is not see-through
 	mat.set_shader_parameter("crop", _by.crop_of(film, n - 1))
+	mat.set_shader_parameter("victim_split", Vector2(1.0, 1.0))   # what is left is all the victim
 	for r: Array in _meta.get("remains", []):
 		var piece := Sprite2D.new()
 		piece.texture = last
@@ -113,6 +118,7 @@ func _leave() -> void:
 		piece.global_transform = _film_at.translated_local(Vector2(r[0], r[1]))
 	_param("plume", Vector4.ZERO)
 	_param("prey", Vector3.ZERO)
+	_param("white_victim", 0.0)
 
 
 func _param(key: String, v: Variant) -> void:

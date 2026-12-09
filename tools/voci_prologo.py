@@ -13,7 +13,9 @@ import tempfile
 PAIRS = [(pathlib.Path("art_src/prologo2/voci"), pathlib.Path("assets/audio/prologo2/voci")),
          (pathlib.Path("art_src/prologo/voci"), pathlib.Path("assets/audio/prologo/voci")),
          # the house mottos said on the house-selection screen (scripts/house_select.gd)
-         (pathlib.Path("art_src/casate/voci"), pathlib.Path("assets/audio/casate"))]
+         (pathlib.Path("art_src/casate/voci"), pathlib.Path("assets/audio/casate")),
+         # the Castellano in the castle alley (scripts/castellano_testi.gd); takes listed in prese.txt
+         (pathlib.Path("art_src/castellano/voci"), pathlib.Path("assets/audio/castellano"))]
 # Silence: a short lead-in and the tail go, nothing inside the line (pauses are part of the take).
 TRIM = ("silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.08,"
         "areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.25,areverse")

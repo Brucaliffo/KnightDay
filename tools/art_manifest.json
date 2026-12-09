@@ -2987,5 +2987,39 @@
    "to": "assets/ui/comandi/pad_xbox_mappa_en.png"
   },
   "ref": null
+ },
+ {
+  "id": "castellano",
+  "group": "castellano",
+  "title": "Il Castellano nel suo vicolo",
+  "prompt": "Dark medieval fantasy, hand-painted digital painting, muted desaturated colors, moody warm lighting, painterly brush strokes, consistent with a grim knightly game, in the spirit of 1980s adventure game screens. Wide 16:9 scene. The character stands in the left half of the image, from the knees up, three-quarter view, looking at the viewer. The bottom third of the image is quiet, plain cobbled ground with nothing on it. Quieter background in the upper right. No text, no frame.\nThe castellan of a knight's castle: a tall, lean old warrior in his sixties, short grey beard, a long scar across one cheek, weathered stern but kind face, wearing a worn chainmail shirt under a dark grey surcoat without any emblem, a heavy ring of iron keys at his belt, one hand resting on the pommel of a sheathed longsword. He stands in a narrow torch-lit alley behind the castle keep that opens into a small training yard: high stone walls, a wooden weapon rack with practice swords, axes and maces, a straw training dummy, a wooden pell post scarred by blows, evening light.",
+  "size": "1920x1088",
+  "out": "art_src/castellano/castellano.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    1280,
+    720
+   ],
+   "to": "assets/merchants/castellano.png"
+  },
+  "ref": null
+ },
+ {
+  "id": "arena_vicolo",
+  "group": "castellano",
+  "title": "Arena: il vicolo del Castellano",
+  "prompt": "Hand-painted 2D video game background, side view, painterly gouache and oil illustration with\nvisible brush strokes, dark medieval fantasy, gritty and moody, rich atmospheric perspective with\nhaze between planes, warm golden key light from the upper left, cool blue-violet shadows, muted\nearthy palette with a few saturated accents, crisp detail in the midground, soft simplified shapes\nin the far distance. Camera at human eye level looking straight ahead, horizon at about 55% of the\nimage height. The bottom third of the image is flat, open, walkable ground seen in gentle\nperspective, completely empty: no rocks, plants, objects, characters or animals on it.\nWide panoramic composition, aspect ratio 32:15.\nNo people, no characters, no creatures, no text, no letters, no logo, no UI, no frame, no border,\nno signature, no watermark.\nSCENE: a narrow training yard in an alley behind a castle keep, high grey stone walls on both sides receding into the back, wooden weapon racks with practice swords and shields, straw training dummies and a wooden pell post against the walls, torches in iron brackets, a long banner without any emblem, an archway at the far end, the ground is flat packed earth and worn cobbles.",
+  "size": "2560x1200",
+  "out": "art_src/castellano/arena_vicolo.png",
+  "place": {
+   "kind": "cover",
+   "size": [
+    2560,
+    1200
+   ],
+   "to": "assets/backgrounds/vicolo/full.png"
+  },
+  "ref": null
  }
 ]
