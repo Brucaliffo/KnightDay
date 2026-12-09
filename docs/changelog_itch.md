@@ -4,7 +4,7 @@ Da incollare nel devlog o nella pagina della demo (erbrucaliffo.itch.io/knightda
 
 ## 0.4.1 (bozza da rivedere e riscrivere con parole tue)
 
-Dalla 0.4.0: Castellano (2dbfc82), colpo caricato con la brace (b7ed12a), cavaliere che si gira (4dbe36f), partita nuova nel cortile (c4690c7), demo senza multiplayer (f4fe7fd).
+Dalla 0.4.0: Castellano (2dbfc82), colpo caricato con la brace (b7ed12a), vita e stamina a pennellate (a4d4846), suoni d'ambiente (f0f6edc), sciami secondo la difficoltà (dc7b17d), cavaliere che si gira (4dbe36f), partita nuova nel cortile (c4690c7), demo senza multiplayer (f4fe7fd).
 
 ```
 KnightDay demo update v0.4.1
@@ -22,6 +22,12 @@ COMBAT
 - The charged blow has a new look: while you charge, an aura of embers grows around the knight, and the blow raises dust when it lands.
 - The lunge deals less damage, and if it misses or is dodged you are left open for almost a second.
 - Blows between knights land even if you are not perfectly on the same line.
+- Some lairs send their monsters in swarms according to the difficulty: how many in all, how many on the field at once, and how fast the next one comes in.
+
+LOOK AND SOUND
+- Health and stamina are now two painted brush strokes beside your house's wax seal, red and ochre. Above monsters and enemy knights only a small red stroke of health, no more names and levels.
+- Every arena and lair has its own ambient sounds under the battle music.
+- Birds take fright at heavy blows.
 
 ALSO
 - A new game starts directly in the courtyard of your castle.
