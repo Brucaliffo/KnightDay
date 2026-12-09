@@ -2,7 +2,34 @@
 
 Da incollare nel devlog o nella pagina della demo (erbrucaliffo.itch.io/knightday). In inglese come la pagina.
 
-## 0.4.0 (bozza da rivedere)
+## 0.4.1 (bozza da rivedere e riscrivere con parole tue)
+
+Dalla 0.4.0: Castellano (2dbfc82), colpo caricato con la brace (b7ed12a), cavaliere che si gira (4dbe36f), partita nuova nel cortile (c4690c7), demo senza multiplayer (f4fe7fd).
+
+```
+KnightDay demo update v0.4.1
+
+NEW: THE CASTELLAN
+- In the alley behind the arch of your castle the Castellan is waiting. He teaches you to fight against the white knight: combos, lunge, charged blow, shield bash, parry, perfect parry, stamina, dodge and blows from behind.
+- Under each lesson the keys to press, keyboard or gamepad.
+- After the lesson he tells you what you need to know before leaving: the Seals, the innkeepers, potions, loot, selling, the horse, the tavern room.
+- Whenever you want, you can go back and try any weapon against the white knight, at your difficulty. Nothing is lost there.
+- He speaks English; with the game in Italian there are subtitles.
+
+COMBAT
+- You turn your knight yourself now: left and right turn him, with Shift (L2 / LT) you step back without turning. He no longer turns on his own.
+- Blows to the back deal 50% more damage.
+- The charged blow has a new look: while you charge, an aura of embers grows around the knight, and the blow raises dust when it lands.
+- The lunge deals less damage, and if it misses or is dodged you are left open for almost a second.
+- Blows between knights land even if you are not perfectly on the same line.
+
+ALSO
+- A new game starts directly in the courtyard of your castle.
+- Finishers between knights: the colours of the two knights no longer mix.
+- Online play is no longer in the demo (it stays in the full game).
+```
+
+## 0.4.0 (pubblicata)
 
 La 0.3.0 non è mai uscita su itch (dalla 0.2.1 si passa alla 0.4.0): questo post comprende anche le sue novità.
 
