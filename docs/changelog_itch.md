@@ -2,7 +2,7 @@
 
 Da incollare nel devlog o nella pagina della demo (erbrucaliffo.itch.io/knightday). In inglese come la pagina.
 
-## 0.4.1 (bozza da rivedere e riscrivere con parole tue)
+## 0.4.1 (pubblicata il 9 dicembre 2026)
 
 Dalla 0.4.0: Castellano (2dbfc82), colpo caricato con la brace (b7ed12a), vita e stamina a pennellate (a4d4846), suoni d'ambiente (f0f6edc), sciami secondo la difficoltà (dc7b17d), cavaliere che si gira (4dbe36f), partita nuova nel cortile (c4690c7), demo senza multiplayer (f4fe7fd).
 
