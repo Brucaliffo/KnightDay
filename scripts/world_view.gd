@@ -282,11 +282,12 @@ var _labels: Dictionary = {}       # the CanvasItem a label belongs to -> [[worl
 var _tilt := 0.0
 var _air_bits: Dictionary = {}     # zone -> CPUParticles2D around the camera
 var _weather_bits: Dictionary = {} # zone -> CPUParticles2D of its foul weather (WEATHER_BITS)
-## Trial (MAP_PROVA=ab): props repainted into the map's light (A, from assets/map/decor_prova/,
+## The painted map (once the trial MAP_PROVA=ab, now the game's own; env MAP_PROVA=0 shows the old
+## one, to compare): props repainted into the map's light (A, from assets/map/decor_prova/,
 ## tools/decor_prova.py), a second sheet of props per land (8..15), and all of them gathered in
 ## masses (B: two kinds of mass per land, a few lone things, empty clearings); everywhere, high clouds
 ## casting their shadows and no paint pass on the screen (its dabs made a mosaic of the ground).
-var _prova_ab := OS.get_environment("MAP_PROVA") == "ab"
+var _prova_ab := OS.get_environment("MAP_PROVA") != "0"
 var _ab_mass: FastNoiseLite = null
 var _ab_kind: FastNoiseLite = null
 var _high_clouds: ShaderMaterial = null
