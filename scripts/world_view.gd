@@ -67,9 +67,10 @@ const VIEW_SHADER := preload("res://scripts/map_view.gdshader")
 const GLASS_SHADER := preload("res://scripts/screen_weather.gdshader")
 ## Props that sway in the wind: zone -> {prop index: sway at the top, texture pixels}.
 const DECOR_WIND := {
-	"foresta": {0: 9.0, 1: 6.0, 2: 12.0, 3: 7.0},
-	"palude": {0: 3.0, 1: 16.0, 4: 13.0},
-	"monti": {2: 6.0, 7: 3.0},
+	"foresta": {0: 9.0, 1: 6.0, 2: 12.0, 3: 7.0, 8: 8.0, 9: 9.0, 10: 3.0, 12: 10.0, 13: 5.0},   # 8.. only in
+	"palude": {0: 3.0, 1: 16.0, 4: 13.0, 8: 12.0, 9: 2.0, 10: 12.0, 13: 4.0},                  # the MAP_PROVA=ab
+	"rovine": {13: 4.0},                                                                     # trial
+	"monti": {2: 6.0, 7: 3.0, 8: 6.0, 9: 7.0, 11: 2.0},
 }
 ## Atmosphere (env MAP_FX=0 turns it all off, to compare): the tilted view, cloud shadows and
 ## mist over the map, and what floats in the air of each zone.
@@ -281,6 +282,74 @@ var _labels: Dictionary = {}       # the CanvasItem a label belongs to -> [[worl
 var _tilt := 0.0
 var _air_bits: Dictionary = {}     # zone -> CPUParticles2D around the camera
 var _weather_bits: Dictionary = {} # zone -> CPUParticles2D of its foul weather (WEATHER_BITS)
+## Trial (MAP_PROVA=ab): props repainted into the map's light (A, from assets/map/decor_prova/,
+## tools/decor_prova.py), a second sheet of props per land (8..15), and all of them gathered in
+## masses (B: two kinds of mass per land, a few lone things, empty clearings); everywhere, high clouds
+## casting their shadows and no paint pass on the screen (its dabs made a mosaic of the ground).
+var _prova_ab := OS.get_environment("MAP_PROVA") == "ab"
+var _ab_mass: FastNoiseLite = null
+var _ab_kind: FastNoiseLite = null
+var _high_clouds: ShaderMaterial = null
+## Measuring the trial: env AB_SENZA=nuvole,ombre,extra,pennelli turns those pieces off.
+var _ab_senza := OS.get_environment("AB_SENZA").split(",")
+const HIGH_CLOUDS_SHADER := preload("res://scripts/map_nuvole_alte.gdshader")
+## B: minimum spacing per kind of place.
+const AB_SPACING := {"massa1": 115.0, "massa2": 140.0, "sparso": 340.0}
+## How much of each land is mass (the noise above this): thick forest, open ruins.
+const AB_MASS_AT := {"foresta": 0.0, "palude": 0.12, "monti": 0.2, "rovine": 0.22}
+## The props of each kind of place (index: weight). 8..15 are the second sheet of each land.
+##   monti:   massa1 pinewood, massa2 rock field (8 two spruces, 9 young spruce, 10 fallen trunk,
+##            11 juniper, 12 rock slabs, 13 scattered stones, 14 snow drift, 15 stump)
+##   foresta: massa1 wood, massa2 undergrowth (8 two oaks, 9 young oak, 10 ferns, 11 stump with
+##            mushrooms, 12 two birches, 13 two spruces, 14 brambles, 15 mossy rocks)
+##   palude:  massa1 reed bed, massa2 dead wood (8 reeds, 9 two dead trees, 10 young willow,
+##            11 sunken log, 12 pool, 13 bog grass, 14 mushrooms on a root, 15 leaning dead trunk)
+##   rovine:  massa1 ruined walls, massa2 rubble and graves (8 fallen column, 9 wall stub, 10 paving,
+##            11 carved block, 12 gravestones, 13 olive tree, 14 rubble, 15 pillar base)
+const AB_PROPS := {
+	"monti": {
+		"massa1": {2: 6.0, 8: 4.0, 9: 3.0, 10: 1.0, 11: 1.5, 7: 0.5, 15: 0.7},
+		"massa2": {1: 5.0, 0: 2.5, 12: 3.0, 13: 3.0, 6: 1.0},
+		"sparso": {0: 2.0, 1: 2.0, 2: 1.0, 3: 1.0, 5: 1.0, 9: 1.5, 10: 1.0, 11: 1.5, 12: 1.0, 13: 1.0, 14: 2.0, 15: 1.0}},
+	"foresta": {
+		"massa1": {0: 4.0, 1: 3.0, 2: 2.0, 8: 3.0, 12: 2.0, 13: 3.0, 9: 1.5},
+		"massa2": {3: 3.0, 4: 1.5, 5: 1.5, 10: 3.0, 11: 1.5, 14: 3.0, 15: 2.0},
+		"sparso": {0: 1.0, 1: 1.0, 2: 1.0, 3: 1.0, 9: 2.0, 10: 1.5, 15: 1.0, 6: 0.3, 7: 0.3}},
+	"palude": {
+		"massa1": {1: 4.0, 3: 1.5, 8: 4.0, 12: 2.0, 13: 3.0},
+		"massa2": {0: 3.0, 4: 3.0, 9: 2.0, 10: 2.0, 15: 2.0, 2: 1.0, 11: 1.5, 14: 1.0},
+		"sparso": {0: 1.0, 1: 1.0, 2: 1.0, 11: 1.0, 12: 1.0, 13: 1.5, 14: 1.0, 5: 0.4, 6: 0.4, 7: 0.3}},
+	"rovine": {
+		"massa1": {0: 3.0, 1: 1.5, 2: 3.0, 5: 1.5, 4: 2.0, 8: 2.0, 9: 3.0, 10: 2.0, 15: 2.0},
+		"massa2": {3: 1.0, 4: 2.0, 11: 2.0, 12: 3.0, 13: 1.5, 14: 3.0},
+		"sparso": {0: 1.0, 6: 1.0, 8: 1.0, 10: 1.0, 11: 1.0, 13: 2.0, 14: 1.5, 7: 0.3}},
+}
+const AB_FLAT := {"monti": [13, 14], "palude": [12], "rovine": [10], "foresta": []}   # lie on the ground
+const AB_SHEET2_SCALE := 0.87   # the second sheets were drawn larger (2048 px wide against 1774)
+const AB_EXTRA_TRIES := 26000
+## How the props' feet melt into each land (map_prop.gdshader): the Ruins' pale sand wants a higher,
+## lighter melt (a dark ring round a grassy foot read as a sticker) and the foot turned to its hue.
+## Trial: the props' cast shadow, softer (texture pixels) and cut above the flat grass patch at
+## the foot (UV.y), and the flat pieces (paving, slabs) of a land sunk into its sand.
+## Trial: every prop's shadow is a soft pool at its foot (map_prop_ombra.gdshader), squashed to
+## this much of the picture's height (taller pieces a little longer, AB_SHADOW_TALL per unit of
+## height/width), pushed away from the sun by AB_SHADOW_SIDE, blurred AB_SHADOW_SOFT texture pixels.
+const AB_NO_SHADOW := ["rovine"]   # lands whose props cast none (their pieces carry their own ground)
+const PROP_SHADOW_SHADER := preload("res://scripts/map_prop_ombra.gdshader")
+const AB_SHADOW_FLAT := 0.07
+const AB_SHADOW_TALL := 0.05
+const AB_SHADOW_MAX := 0.18
+const AB_SHADOW_SIDE := 0.25
+const AB_SHADOW_SOFT := Vector2(18.0, 120.0)
+const AB_SHADOW_DARK := 0.75
+const AB_MELT_FLAT := {"rovine": {"land_tint": 0.55, "grade": 0.8, "desat": 0.2, "reach": 60.0, "ground_mix": 0.7}}
+const AB_MELT := {
+	"rovine": {"ground_from": 0.4, "reach": 40.0, "darken": 0.15, "ground_mix": 0.55, "base_tint": 0.6,
+		"land_tint": 0.3, "grade": 1.0, "desat": 0.05},
+	"palude": {"base_tint": 0.25},
+	"monti": {"base_tint": 0.25},
+	"foresta": {"base_tint": 0.15},
+}   # more tries, for the masses to fill up
 var _mist_mat: ShaderMaterial = null   # map_mist: its "storm" grows over the land under the weather
 var _storm := Vector4.ZERO         # how foul each land looks now (palude, rovine, foresta, monti)
 var _weather_sound: Node = null   # WeatherSound: the storm heard
@@ -341,6 +410,8 @@ func _ready() -> void:
 		.map(func(m: String) -> String: return m + "_stendardo")   # each castle's banners, a grey mask
 	for m: String in MARKERS.keys() + banners + ["cavaliere_a_cavallo"]:
 		var mp := "res://assets/map/markers/%s.png" % m
+		if _prova_ab and ResFile.exists("res://assets/map/markers_prova/%s.png" % m):
+			mp = "res://assets/map/markers_prova/%s.png" % m   # trial: brushed like the props
 		if ResFile.exists(mp):
 			_marker_tex[m] = ImageTexture.create_from_image(ResFile.image(mp))
 	# On the map he travels like in town, sword sheathed (fighting walk and guard if those are missing).
@@ -531,6 +602,8 @@ func _terrain(zone: String) -> Texture2D:
 	var p := "res://assets/map/terreno_%s.png" % zone
 	if not ResFile.exists(p):
 		return null
+	if _prova_ab and ResFile.exists("res://assets/map/terreno_prova/%s.png" % zone):
+		p = "res://assets/map/terreno_prova/%s.png" % zone   # trial: brushed, lightly
 	var img := ResFile.image(p)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
@@ -655,7 +728,13 @@ func _load_decor() -> void:
 		var list: Array = []
 		var i := 0
 		while ResFile.exists("res://assets/map/decor/%s_%d.png" % [z, i]):
-			list.append(ImageTexture.create_from_image(ResFile.image("res://assets/map/decor/%s_%d.png" % [z, i])))
+			var path := "res://assets/map/decor/%s_%d.png" % [z, i]
+			if _prova_ab and ResFile.exists("res://assets/map/decor_prova/%s_%d.png" % [z, i]):
+				path = "res://assets/map/decor_prova/%s_%d.png" % [z, i]
+			list.append(ImageTexture.create_from_image(ResFile.image(path)))
+			i += 1
+		while _prova_ab and ResFile.exists("res://assets/map/decor_prova/%s_%d.png" % [z, i]):   # new props
+			list.append(ImageTexture.create_from_image(ResFile.image("res://assets/map/decor_prova/%s_%d.png" % [z, i])))
 			i += 1
 		_decor_tex[z] = list
 
@@ -822,7 +901,7 @@ func _draw_wards(c: Node2D) -> void:
 		var r0 := WARD_R * (0.4 + 0.6 * open)
 		c.draw_set_transform(pos + Vector2(0, 6), 0.0, Vector2(1.0, 0.45))   # flat on the ground
 		for i in 5:
-			c.draw_circle(Vector2.ZERO, r0 * (1.15 - i * 0.18), Color(WARD_COL, 0.10 * fade * pulse))
+			_disc(c, Vector2.ZERO, r0 * (1.15 - i * 0.18), Color(WARD_COL, 0.10 * fade * pulse))
 		if age < 0.8:   # the burst: a ring running out and fading
 			var k := age / 0.8
 			c.draw_arc(Vector2.ZERO, r0 * (1.0 + k * 0.9), 0.0, TAU, 64, Color(1, 1, 1, 0.8 * (1.0 - k)), 10.0 * (1.0 - k) + 2.0, true)
@@ -833,7 +912,7 @@ func _draw_wards(c: Node2D) -> void:
 		c.draw_arc(Vector2.ZERO, r0 * 0.72, 0.0, TAU, 48, Color(WARD_COL, 0.35 * fade), 3.0, true)   # an inner line
 		for k in 8:   # motes circling along what is left of it
 			var ang := start + TAU * frac * fposmod(float(k) / 8.0 + _time * 0.06, 1.0)
-			c.draw_circle(Vector2(cos(ang), sin(ang)) * r0, 9.0, Color(1, 1, 1, fade))
+			_disc(c, Vector2(cos(ang), sin(ang)) * r0, 9.0, Color(1, 1, 1, fade))
 		c.draw_set_transform(Vector2.ZERO)
 
 
@@ -1091,7 +1170,14 @@ func _build_decor() -> void:
 	var placed: Array = []
 	var cell := DECOR_SPACING
 	var buckets := {}
-	for i in DECOR_TRIES:
+	if _prova_ab:
+		_ab_mass = FastNoiseLite.new()
+		_ab_mass.seed = 31
+		_ab_mass.frequency = 0.0011
+		_ab_kind = FastNoiseLite.new()
+		_ab_kind.seed = 32
+		_ab_kind.frequency = 0.0007
+	for i in DECOR_TRIES + (AB_EXTRA_TRIES if _prova_ab and not "extra" in _ab_senza else 0):
 		var p := Vector2(rng.randf_range(80, WorldSim.MAP_SIZE.x - 80), rng.randf_range(160, WorldSim.MAP_SIZE.y - 40))
 		var pick := rng.randf()
 		var keep := rng.randf()
@@ -1099,28 +1185,36 @@ func _build_decor() -> void:
 		var sc := rng.randf_range(0.85, 1.15)
 		if _blocked(p, keep_out, roads):
 			continue
+		var zone := _visual_zone(p)
+		var kind := _ab_place(p, zone) if _prova_ab else ""
+		if kind == "radura" or (kind.is_empty() and i >= DECOR_TRIES):
+			continue
+		var spacing: float = AB_SPACING.get(kind, DECOR_SPACING)
 		var b := Vector2i(int(p.x / cell), int(p.y / cell))
 		var near := false
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
 				for q: Vector2 in buckets.get(b + Vector2i(dx, dy), []):
-					if q.distance_to(p) < DECOR_SPACING:
+					if q.distance_to(p) < spacing:
 						near = true
 		if near:
 			continue
-		var zone := _visual_zone(p)
 		var list: Array = _decor_tex.get(zone, [])
 		if not buckets.has(b):
 			buckets[b] = []
 		(buckets[b] as Array).append(p)   # a skipped spot stays empty: no refill next to it
-		if list.is_empty() or keep > float(DECOR_DENSITY.get(zone, 1.0)):
+		if list.is_empty() or keep > (0.85 if kind in ["massa1", "massa2"] else 0.45 if kind == "sparso" \
+				else float(DECOR_DENSITY.get(zone, 1.0))):
 			continue
-		var idx := _pick_decor(zone, list.size(), pick)
+		var idx := _pick_decor(zone, list.size(), pick) if kind.is_empty() else _ab_pick(zone, kind, pick)
+		if not kind.is_empty():   # B: sizes vary, the masses' edges thin out
+			sc = lerpf(0.7, 1.2, fposmod(keep * 7.31, 1.0)) * (0.75 if kind == "massa2" and zone in ["monti", "rovine"] else 1.0) \
+				* (AB_SHEET2_SCALE if idx >= 8 else 1.0)
 		var tex: Texture2D = list[idx]
 		var s := Sprite2D.new()
 		s.texture = tex
 		s.position = p
-		var flat: bool = (DECOR_FLAT.get(zone, []) as Array).has(idx)
+		var flat: bool = (DECOR_FLAT.get(zone, []) as Array).has(idx) or (not kind.is_empty() and (AB_FLAT[zone] as Array).has(idx))
 		var small: bool = (DECOR_SMALL.get(zone, []) as Array).has(idx)
 		var k := DECOR_SCALE * sc * (0.7 if small else 1.0)
 		s.scale = Vector2(-k if flip else k, k * (1.0 if flat else _upright()))
@@ -1129,11 +1223,35 @@ func _build_decor() -> void:
 		if flat:
 			s.z_index = -1   # under everything standing
 		var sway := 0.0 if flat else float((DECOR_WIND.get(zone, {}) as Dictionary).get(idx, 0.0))
-		s.material = _prop_mat(sway if _fx_on else 0.0, flat)
+		s.material = _prop_mat(sway if _fx_on else 0.0, flat, zone if _prova_ab else "")
 		_ysort.add_child(s)
-		if not flat:
+		if not flat and not (_prova_ab and (zone in AB_NO_SHADOW or "ombre" in _ab_senza)):
 			_cast_shadow(s)
 		placed.append(p)
+
+
+## B: what kind of place p is: one of its land's two masses, a clearing (empty) or open land with a
+## few lone things.
+func _ab_place(p: Vector2, zone: String) -> String:
+	var m := _ab_mass.get_noise_2dv(p)
+	if m > float(AB_MASS_AT.get(zone, 0.2)):
+		return "massa1" if _ab_kind.get_noise_2dv(p) > -0.05 else "massa2"
+	if m < -0.12:
+		return "radura"
+	return "sparso"
+
+
+func _ab_pick(zone: String, kind: String, r: float) -> int:
+	var w: Dictionary = AB_PROPS[zone][kind]
+	var total := 0.0
+	for k: int in w:
+		total += float(w[k])
+	var t := r * total
+	for k: int in w:
+		t -= float(w[k])
+		if t <= 0.0:
+			return k
+	return int(w.keys()[0])
 
 
 func _pick_decor(zone: String, count: int, r: float) -> int:
@@ -1172,6 +1290,8 @@ func _process(delta: float) -> void:
 		_sync_horses()
 		_sync_graves()
 	_preload_near_lair()
+	if _high_clouds != null:
+		_high_clouds.set_shader_parameter("cam", _camera.get_screen_center_position())
 	if _debug_cam == Vector2(-1, -1):
 		for l: Dictionary in world.lairs:
 			if bool(l["busy"]) or bool(l["raided"]):
@@ -1392,21 +1512,69 @@ func _zone_ground(zone: String) -> Color:
 
 ## A prop or building casts its shadow on the ground, with the same sun as the knights.
 func _cast_shadow(s: Sprite2D) -> void:
+	if _prova_ab:
+		_cast_pool(s)
+		return
 	var sh := SceneLight.make_shadow(_light_at(s.position))
 	sh.show_behind_parent = true
 	s.add_child(sh)
 	SceneLight.lay_child_shadow(sh, s, _light_at(s.position))
 
 
+## Trial: the soft pool of shadow at a prop's foot (see AB_SHADOW_FLAT).
+func _cast_pool(s: Sprite2D) -> void:
+	var light := _light_at(s.position)
+	var key := "pozza/%.3f" % float(light["shadow"])
+	if not _wind_mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = PROP_SHADOW_SHADER
+		m.set_shader_parameter("strength", float(light["shadow"]) * AB_SHADOW_DARK / MAP_SHADOW)
+		m.set_shader_parameter("soft", AB_SHADOW_SOFT)
+		m.set_shader_parameter("foot_v", 0.5 - s.offset.y / float(s.texture.get_height()))
+		_wind_mats[key] = m
+	var used := _used_rect(s.texture)
+	var tall := float(used.size.y) / maxf(1.0, float(used.size.x))
+	var dy := minf(AB_SHADOW_MAX, AB_SHADOW_FLAT + AB_SHADOW_TALL * tall)
+	var d: Vector2 = light["dir"]
+	var dx := -d.x * AB_SHADOW_SIDE * dy / AB_SHADOW_MAX
+	var sh := Sprite2D.new()
+	sh.texture = s.texture
+	sh.centered = s.centered
+	sh.offset = s.offset
+	sh.flip_h = s.flip_h
+	sh.material = _wind_mats[key]
+	sh.show_behind_parent = true
+	var sx := s.scale.x if s.scale.x != 0.0 else 1.0
+	var sy := absf(s.scale.y) if s.scale.y != 0.0 else 1.0
+	sh.transform = Transform2D(Vector2(1, 0), Vector2(-sy * dx / sx, -dy), Vector2.ZERO)
+	s.add_child(sh)
+
+
+## Trial: the part of a picture that is not see-through. Measured once per picture.
+func _used_rect(tex: Texture2D) -> Rect2i:
+	var key := "usato/%s" % tex.get_rid()
+	if not _wind_mats.has(key):
+		_wind_mats[key] = tex.get_image().get_used_rect()
+	return _wind_mats[key]
+
+
 ## Material of a map prop: its grass patch melts into the ground, and it may sway.
-func _prop_mat(amount: float, flat: bool) -> ShaderMaterial:
-	var key := "%s/%s" % [amount, flat]
+func _prop_mat(amount: float, flat: bool, zone: String = "") -> ShaderMaterial:
+	var key := "%s/%s/%s" % [amount, flat, zone]
 	if not _wind_mats.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = PROP_SHADER
+		if flat and AB_MELT_FLAT.has(zone):   # trial: paving and slabs lie in the sand, its colour
+			for k: String in (AB_MELT_FLAT[zone] as Dictionary):
+				m.set_shader_parameter(k, AB_MELT_FLAT[zone][k])
 		m.set_shader_parameter("amount", amount)
 		m.set_shader_parameter("speed", 1.0 + amount * 0.03)
 		m.set_shader_parameter("flat_prop", 1.0 if flat else 0.0)
+		if not zone.is_empty():   # trial: the foot melts into this land's own ground colour
+			m.set_shader_parameter("ground", _zone_ground(zone))
+			for k: String in (AB_MELT.get(zone, {}) as Dictionary):
+				if not (flat and (AB_MELT_FLAT.get(zone, {}) as Dictionary).has(k)):
+					m.set_shader_parameter(k, AB_MELT[zone][k])
 		_wind_mats[key] = m
 	return _wind_mats[key]
 
@@ -1443,6 +1611,20 @@ func _make_atmosphere() -> void:
 			air.draw.connect(func() -> void: air.draw_rect(Rect2(Vector2.ZERO, WorldSim.MAP_SIZE), Color.WHITE))
 			add_child(air)
 		(_ground.material as ShaderMaterial).set_shader_parameter("sun", SceneLight.NEUTRAL["dir"])
+		if _prova_ab:
+			_mist_mat.set_shader_parameter("strength", 0.45)   # the clouds now give the air its depth
+			for want_shadow: bool in ([] if "nuvole" in _ab_senza else [true, false]):
+				var hc := Node2D.new()
+				hc.z_index = 4
+				var hm := ShaderMaterial.new()
+				hm.shader = HIGH_CLOUDS_SHADER
+				hm.set_shader_parameter("shadow", want_shadow)
+				hm.set_shader_parameter("clouds", nt)
+				hc.material = hm
+				if not want_shadow:
+					_high_clouds = hm
+				hc.draw.connect(func() -> void: hc.draw_rect(Rect2(Vector2.ZERO, WorldSim.MAP_SIZE), Color.WHITE))
+				add_child(hc)
 	for z: String in AIR_BITS:
 		_air_bits[z] = _make_bits(AIR_BITS[z])
 	for z: String in WEATHER_BITS:
@@ -1457,7 +1639,8 @@ func _make_atmosphere() -> void:
 	vm.shader = VIEW_SHADER
 	vm.set_shader_parameter("tilt", float(OS.get_environment("MAP_TILT")) if OS.get_environment("MAP_TILT") != "" else MAP_TILT)
 	# Painted over like the arenas (map_view.gdshader "paint"); UI_PAINT=0 shows the map as drawn.
-	vm.set_shader_parameter("paint", float(OS.get_environment("UI_PAINT")) if OS.has_environment("UI_PAINT") else SpriteKnightView.PAINT)
+	vm.set_shader_parameter("paint", float(OS.get_environment("UI_PAINT")) if OS.has_environment("UI_PAINT") \
+		else 0.0 if _prova_ab else SpriteKnightView.PAINT)
 	rect.material = vm
 	_fx_layer.add_child(rect)
 	# The weather on the glass, over the tilted view (env MAP_GLASS=0 leaves it out).
@@ -2014,7 +2197,7 @@ func _lair(l: Dictionary, font: Font, my: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([p + Vector2(-30, 10), p + Vector2(-20, -28), p + Vector2(0, -38),
 		p + Vector2(22, -26), p + Vector2(30, 10)]), Color("0e0b09"))
 	for i in lv:
-		draw_circle(p + Vector2(-16 + i * 16, 26), 6.0, LEVEL_COLORS[lv] if not raided else Color("6b625a"))
+		_disc(self, p + Vector2(-16 + i * 16, 26), 6.0, LEVEL_COLORS[lv] if not raided else Color("6b625a"))
 	if raided:
 		draw_line(p + Vector2(-26, -34), p + Vector2(26, 6), Color("c9b37a", 0.8), 5.0)
 		draw_line(p + Vector2(26, -34), p + Vector2(-26, 6), Color("c9b37a", 0.8), 5.0)
@@ -2032,7 +2215,7 @@ func _lair_glow(l: Dictionary) -> void:
 	var pulse := 0.5 + 0.5 * sin(_time * 2.0 + float(l["id"]))
 	draw_set_transform(p + Vector2(0, -20), 0.0, Vector2(1.0, 0.5))
 	for i in 4:
-		draw_circle(Vector2.ZERO, 300.0 - i * 55.0, Color(col, 0.09 + 0.05 * pulse))
+		_disc(self, Vector2.ZERO, 300.0 - i * 55.0, Color(col, 0.09 + 0.05 * pulse))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -2043,8 +2226,8 @@ func _lair_marks(l: Dictionary, font: Font, my: Vector2) -> void:
 	var raided := bool(l["raided"])
 	for i in lv:
 		var c := p + Vector2(-18 + i * 18, 62)
-		_overlay.draw_circle(c, 8.0, Color(0, 0, 0, 0.6))
-		_overlay.draw_circle(c, 6.0, LEVEL_COLORS[lv] if not raided else Color("6b625a"))
+		_disc(_overlay, c, 8.0, Color(0, 0, 0, 0.6))
+		_disc(_overlay, c, 6.0, LEVEL_COLORS[lv] if not raided else Color("6b625a"))
 	# A raided lair is boarded up, a fight inside shows at its mouth: both drawn over the picture
 	# (_draw_lair_life).
 	if my != Vector2.INF and my.distance_to(p) < 900.0:
@@ -2065,7 +2248,7 @@ func _battle(c: CanvasItem, p: Vector2, u: float, seed: float) -> void:
 	for i in 9:
 		var ph := fposmod(t * 0.9 + i * 0.137, 1.0)
 		var q := p + (Vector2(sin(i * 12.9898) * 0.8, -1.0) * ph * 130.0 + Vector2(0, ph * ph * 70.0)) * u
-		c.draw_circle(q, 4.0 * u * (1.0 - ph * 0.7), Color(1.0, 0.8, 0.4, 1.0 - ph))
+		_disc(c, q, 4.0 * u * (1.0 - ph * 0.7), Color(1.0, 0.8, 0.4, 1.0 - ph))
 
 
 ## A soft round blot of colour (four rings of fading alpha): mist, smoke, glow.
@@ -2095,7 +2278,7 @@ func _draw_place_life(c: Node2D, name: String, seed: int) -> void:
 	for p: Vector2 in info.get("lamps", []):
 		var f := _flicker(t * 1.6, hash(Vector2i(seed, i)))
 		_soft(c, org + p, 26.0 + 4.0 * f, Color(1.0, 0.7, 0.3, 0.22 * f))
-		c.draw_circle(org + p, 5.0, Color(1.0, 0.85, 0.5, 0.8 * f))
+		_disc(c, org + p, 5.0, Color(1.0, 0.85, 0.5, 0.8 * f))
 		i += 1
 	for p: Vector2 in info.get("smoke", []):   # puffs rising, leaning with the wind, swelling and thinning
 		for k in 7:
@@ -2118,9 +2301,47 @@ func _window_glow(c: Node2D, p: Vector2, half: Vector2, a: float) -> void:
 	c.draw_rect(Rect2(p - half * Vector2(0.5, 0.6), half * Vector2(1.0, 1.2)), Color(1.0, 0.86, 0.55, 0.9 * a))
 
 
+## A soft round glow: once four stacked circles, but every circle drawn is a new polygon made and
+## thrown away each frame (most of the map's drawing time on macOS): now one quad of a ready-made
+## picture of those same four rings, softened.
 func _soft(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
-	for i in 4:
-		c.draw_circle(p, r * (1.0 - i * 0.22), Color(col, col.a * 0.4))
+	if _soft_tex == null:
+		_soft_tex = _make_soft_tex()
+	c.draw_texture_rect(_soft_tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+
+static var _soft_tex: Texture2D = null
+static var _disc_tex: Texture2D = null
+
+
+## A filled circle as one quad of a ready-made disc (draw_circle makes and throws away a polygon
+## every frame: slow on macOS), its edge a pixel soft at any size.
+func _disc(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
+	if _disc_tex == null:
+		var n := 128
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length()
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(n * 0.5 - d, 0.0, 1.0)))
+		img.generate_mipmaps()
+		_disc_tex = ImageTexture.create_from_image(img)
+	c.draw_texture_rect(_disc_tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+
+## The four rings of _soft (radius 1, .78, .56, .34, each 40% opaque), alpha only, edges eased.
+static func _make_soft_tex() -> Texture2D:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() / (n * 0.5)
+			var a := 0.0
+			for i in 4:
+				var rr := 1.0 - i * 0.22
+				a = a + (1.0 - a) * 0.4 * (1.0 - smoothstep(rr - 0.06, rr, d))
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return ImageTexture.create_from_image(img)
 
 
 ## Over a lair's picture, in its pixels: breath drifting out of the mouth and, now and then, two
@@ -2178,8 +2399,8 @@ func _draw_lair_life(c: Node2D, id: int, zone: String) -> void:
 			var ep := e + Vector2(sx * w * 0.12, 0)
 			_soft(c, ep, w * 0.16, Color(col, 0.55 * open))
 			c.draw_set_transform(ep, 0.0, Vector2(1.0, 0.6 * blink))
-			c.draw_circle(Vector2.ZERO, w * 0.055, Color(col.lightened(0.3), open))
-			c.draw_circle(Vector2.ZERO, w * 0.028, Color(1.0, 0.95, 0.75, open))
+			_disc(c, Vector2.ZERO, w * 0.055, Color(col.lightened(0.3), open))
+			_disc(c, Vector2.ZERO, w * 0.028, Color(1.0, 0.95, 0.75, open))
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -2375,7 +2596,7 @@ func _notice(title: String, sub: String, y: float, size: int) -> void:
 		var k := 1.0 - i / 6.0
 		var e := Vector2(w * 0.5 + 40.0 * k + 12.0, h * 0.5 + 18.0 * k + 6.0)
 		_hud.draw_set_transform(Vector2(640.0, y), 0.0, e / e.y)
-		_hud.draw_circle(Vector2.ZERO, e.y, Color(0, 0, 0, 0.13))
+		_disc(_hud, Vector2.ZERO, e.y, Color(0, 0, 0, 0.13))
 	_hud.draw_set_transform(Vector2.ZERO)
 	var ty := y - h * 0.5 + size * 0.8
 	_hud.draw_string_outline(tf, Vector2(0, ty), title, HORIZONTAL_ALIGNMENT_CENTER, 1280, size, 6, Color(0, 0, 0, 0.8))
@@ -2410,15 +2631,15 @@ func _draw_minimap(my: Vector2) -> void:
 	else:
 		_hud.draw_rect(r, Ink.INK, false, 2.0)
 	var to := func(p: Vector2) -> Vector2: return r.position + p * k
-	_hud.draw_circle(to.call(WorldSim.OBSERVATORY), 5.0, Color("f2d27a"))
+	_disc(_hud, to.call(WorldSim.OBSERVATORY), 5.0, Color("f2d27a"))
 	for i in WorldSim.CASTLES.size():
 		_hud.draw_rect(Rect2(to.call(WorldSim.CASTLES[i]) - Vector2(4, 4), Vector2(8, 8)), PALETTE[i])
 	for t: Dictionary in world.towns:
-		_hud.draw_circle(to.call(t["pos"]), 3.5, Color("f0e2b8"))
+		_disc(_hud, to.call(t["pos"]), 3.5, Color("f0e2b8"))
 	for l: Dictionary in world.lairs:
-		_hud.draw_circle(to.call(l["pos"]), 2.2, LEVEL_COLORS[int(l["level"])] if not bool(l["raided"]) else Color("8a8070"))
+		_disc(_hud, to.call(l["pos"]), 2.2, LEVEL_COLORS[int(l["level"])] if not bool(l["raided"]) else Color("8a8070"))
 	for h: Dictionary in world.horses:
-		_hud.draw_circle(to.call(h["pos"]), 3.0, Color("6b4423"))
+		_disc(_hud, to.call(h["pos"]), 3.0, Color("6b4423"))
 	# Tavern talk: the half of the zone, then the lair (a gold ring).
 	for zone: String in world.me.get("rumours", {}):
 		var rr: Dictionary = world.me["rumours"][zone]
@@ -2441,7 +2662,7 @@ func _draw_minimap(my: Vector2) -> void:
 	for row: Array in world.others:
 		var p := Vector2(float(row[1]), float(row[2]))
 		var c: Color = PALETTE[int(row[4]) % PALETTE.size()]
-		_hud.draw_circle(to.call(p), 4.5 if int(row[0]) == multiplayer.get_unique_id() else 3.5, c)
+		_disc(_hud, to.call(p), 4.5 if int(row[0]) == multiplayer.get_unique_id() else 3.5, c)
 	if my != Vector2.INF:
 		var view := Vector2(1280, 720) / ZOOM * k
 		_hud.draw_rect(Rect2(to.call(my) - view * 0.5, view), Color(1, 1, 1, 0.5), false, 1.0)
@@ -2540,8 +2761,8 @@ var _ui_test_done := false
 
 ## A merchant's sign drawn on a parchment disc: anvil, horseshoe, mortar, mug.
 func _merchant_glyph(c: CanvasItem, kind: String, p: Vector2, s: float) -> void:
-	c.draw_circle(p, 17.0 * s, Color(0, 0, 0, 0.55))
-	c.draw_circle(p, 15.0 * s, Color("e9dcb8"))
+	_disc(c, p, 17.0 * s, Color(0, 0, 0, 0.55))
+	_disc(c, p, 15.0 * s, Color("e9dcb8"))
 	var ink := Color("2a1c10")
 	match kind:
 		"armaiolo":   # anvil
@@ -2551,7 +2772,7 @@ func _merchant_glyph(c: CanvasItem, kind: String, p: Vector2, s: float) -> void:
 		"maniscalco":   # horseshoe, open side down
 			c.draw_arc(p + Vector2(0, -1) * s, 8.0 * s, PI * 0.85, PI * 2.15, 16, ink, 4.0 * s)
 			for a: float in [PI * 1.15, PI * 1.5, PI * 1.85]:
-				c.draw_circle(p + Vector2(0, -1) * s + Vector2.from_angle(a) * 8.0 * s, 1.0 * s, Color("e9dcb8"))
+				_disc(c, p + Vector2(0, -1) * s + Vector2.from_angle(a) * 8.0 * s, 1.0 * s, Color("e9dcb8"))
 		"pozionista":   # mortar and pestle
 			c.draw_line(p + Vector2(2, -2) * s, p + Vector2(9, -10) * s, ink, 3.0 * s)
 			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-10, -2) * s, p + Vector2(10, -2) * s,
@@ -2559,8 +2780,8 @@ func _merchant_glyph(c: CanvasItem, kind: String, p: Vector2, s: float) -> void:
 		"taverna":   # mug with a handle and foam
 			c.draw_rect(Rect2(p + Vector2(-8, -5) * s, Vector2(12, 13) * s), ink)
 			c.draw_arc(p + Vector2(4, 1.5) * s, 4.5 * s, -PI * 0.5, PI * 0.5, 8, ink, 2.5 * s)
-			c.draw_circle(p + Vector2(-5, -6) * s, 3.0 * s, ink)
-			c.draw_circle(p + Vector2(0, -7) * s, 3.2 * s, ink)
+			_disc(c, p + Vector2(-5, -6) * s, 3.0 * s, ink)
+			_disc(c, p + Vector2(0, -7) * s, 3.2 * s, ink)
 
 
 func _merchant_row(c: CanvasItem, merchants: Array, center: Vector2, s: float) -> void:
@@ -2576,7 +2797,7 @@ func _horse_shape(c: CanvasItem, p: Vector2, s: float) -> void:
 	for x: float in [-26.0, -16.0, 16.0, 26.0]:
 		c.draw_line(p + Vector2(x, -22) * s, p + Vector2(x, 0) * s, coat.darkened(0.3), 5.0 * s)
 	c.draw_set_transform(p + Vector2(0, -30) * s, 0.0, Vector2(1.0, 0.45) * s)
-	c.draw_circle(Vector2.ZERO, 34.0, coat)
+	_disc(c, Vector2.ZERO, 34.0, coat)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	c.draw_colored_polygon(PackedVector2Array([p + Vector2(22, -36) * s, p + Vector2(36, -62) * s,
 		p + Vector2(50, -58) * s, p + Vector2(40, -50) * s, p + Vector2(32, -28) * s]), coat)
@@ -2660,7 +2881,7 @@ func _draw_lives(lives: int, most: int) -> void:
 		if heart != null:
 			_hud.draw_texture_rect(heart, r, false, Color.WHITE if full else Color(0.2, 0.18, 0.16, 0.75))
 		else:
-			_hud.draw_circle(r.get_center(), sz * 0.42, Color("c8343c") if full else Color(0.2, 0.18, 0.16, 0.75))
+			_disc(_hud, r.get_center(), sz * 0.42, Color("c8343c") if full else Color(0.2, 0.18, 0.16, 0.75))
 
 
 var _pics: Dictionary = {}
@@ -2676,13 +2897,13 @@ func _pic(path: String) -> Texture2D:
 func _cross_shape(c: CanvasItem, p: Vector2, s: float, empty: bool) -> void:
 	var earth := Color("4a3826") if not empty else Color("4a4440")
 	c.draw_set_transform(p, 0.0, Vector2(1.0, 0.4) * s)
-	c.draw_circle(Vector2.ZERO, 34.0, earth)
+	_disc(c, Vector2.ZERO, 34.0, earth)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var wood := Color("8a6a44") if not empty else Color("7a7470")
 	c.draw_rect(Rect2(p + Vector2(-5, -78) * s, Vector2(10, 78) * s), wood.darkened(0.15))
 	c.draw_rect(Rect2(p + Vector2(-26, -62) * s, Vector2(52, 10) * s), wood)
 	if not empty:   # his things hung on it
-		c.draw_circle(p + Vector2(0, -56) * s, 7.0 * s, Color("c9a24a"))
+		_disc(c, p + Vector2(0, -56) * s, 7.0 * s, Color("c9a24a"))
 
 
 func horse_here() -> Dictionary:
@@ -2734,8 +2955,8 @@ func _draw_buffs(font: Font, buffs: Dictionary) -> void:
 		var c := Vector2(x, 22.0 + BUFF_R)
 		var r := BUFF_R * (ease(t, 0.4) + 0.18 * sin(t * PI))   # swells in, a little past its size
 		var breathe := 0.5 + 0.5 * sin(now * 2.2 + x)
-		_hud.draw_circle(c, r + 6.0, Color(1.0, 0.8, 0.35, 0.10 + 0.10 * breathe))
-		_hud.draw_circle(c, r, Color(0.09, 0.07, 0.06, 0.88))
+		_disc(_hud, c, r + 6.0, Color(1.0, 0.8, 0.35, 0.10 + 0.10 * breathe))
+		_disc(_hud, c, r, Color(0.09, 0.07, 0.06, 0.88))
 		_hud.draw_arc(c, r, 0.0, TAU, 48, GOLD_EDGE, 3.0, true)
 		_hud.draw_arc(c, maxf(r - 5.0, 0.0), 0.0, TAU, 48, Color(GOLD_EDGE, 0.35), 1.0, true)
 		var icon := r * 1.3

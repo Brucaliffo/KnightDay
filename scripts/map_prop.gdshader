@@ -14,6 +14,10 @@ uniform float darken = 0.5;
 uniform vec3 ground : source_color = vec3(0.20, 0.16, 0.10);
 uniform float grade = 0.88;     // overall light, to sit with the terrain
 uniform float desat = 0.15;
+uniform float ground_mix = 0.3;    // how much the frayed outline takes the ground's colour
+uniform float land_tint = 0.0;     // the whole prop a little towards the ground's hue
+uniform float base_tint = 0.0;     // the whole low part turned to the ground's hue (its own light kept):
+                                   // a grassy foot on sand stops reading as a patch of another land
 
 varying float sway;
 varying vec4 tint;    // modulate (COLOR in fragment() already holds the texture too)
@@ -58,9 +62,18 @@ void fragment() {
 		c.a *= mix(1.0, keep, low);
 		float edge = low * (1.0 - smoothstep(0.6, 1.0, m));
 		c.rgb *= 1.0 - darken * (0.45 * low + 0.55 * edge);
-		c.rgb = mix(c.rgb, ground, 0.3 * edge);
+		c.rgb = mix(c.rgb, ground, ground_mix * edge);
+		if (base_tint > 0.0) {
+			float lg = max(dot(ground, vec3(0.3, 0.55, 0.15)), 0.05);
+			vec3 hue = ground * (dot(c.rgb, vec3(0.3, 0.55, 0.15)) / lg);
+			c.rgb = mix(c.rgb, hue, base_tint * low * (0.5 + 0.5 * edge));
+		}
 	}
 	float l = dot(c.rgb, vec3(0.3, 0.55, 0.15));
 	c.rgb = mix(c.rgb, vec3(l), desat) * grade;
+	if (land_tint > 0.0) {   // the whole prop takes on the land's colour a little: the same air and light
+		float lg = max(dot(ground, vec3(0.3, 0.55, 0.15)), 0.05);
+		c.rgb = mix(c.rgb, ground * (dot(c.rgb, vec3(0.3, 0.55, 0.15)) / lg), land_tint);
+	}
 	COLOR = c * tint;
 }
