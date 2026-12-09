@@ -94,7 +94,7 @@ const GUARDIAN_HP := 3.2
 const GUARDIAN_POWER := 1.4
 const GUARDIAN_STAMINA := 1.8
 const GUARDIAN_ID := -999         # its id in the arena (lair monsters are -1000 and below)
-## The Castellano's white knight, in the alley behind every castle courtyard (start_training).
+## The Castellano's white knight, in the alley behind the courtyard of each knight's own castle (start_training).
 const TRAINER_ID := -997
 const TRAINER_NAME := "Il Cavaliere Bianco"
 const TRAINER_COLOR := 5           # sprite_knight_view.gd WHITE_KNIGHT
@@ -1706,11 +1706,11 @@ func _start_duel(a: Dictionary, b: Dictionary) -> Dictionary:
 
 ## The Castellano's alley (village.gd): "lezione", his lesson against a white knight who does not
 ## hurt (lezione.gd), or "prova", a real fight with him at the game's difficulty. Only a free knight
-## standing in a castle; nothing is won or lost, and the potions drunk stay for the next real fight.
+## standing in his own castle; nothing is won or lost, and the potions drunk stay for the next real fight.
 func start_training(pid: int, what: String) -> Dictionary:
 	var p: Dictionary = players.get(pid, {})
 	if p.is_empty() or int(p["state"]) != PState.FREE or not what in TRAINING \
-			or shop_at(p["pos"]) < CASTLE_SHOP:
+			or shop_at(p["pos"]) != CASTLE_SHOP + int(p.get("home", -1)):
 		return {}
 	var fid := _next_fight
 	_next_fight += 1

@@ -39,7 +39,7 @@ piena di tane con mostri e tesori, e **duelli d'azione** in un'arena 2.5D disegn
     Dove l'oste è uno dei due mercanti del villaggio (e in tutti i castelli) gioca anche a dadi (il Giudizio del Custode,
     10, 25 o 50 monete) e vende voci sui Sigilli che non hai, sempre più precise: la metà della zona, poi il
     livello della tana, poi la tana, segnata sulla mappa.
-  - **Il Castellano**: in ogni castello, nel vicolo dietro l'arco in fondo al cortile (`hotspots.json` "castellano").
+  - **Il Castellano**: solo nel proprio castello, nel vicolo dietro l'arco in fondo al cortile (negli altri castelli l'arco non porta da nessuna parte) (`hotspots.json` "castellano").
     A una partita nuova ti viene incontro e ti offre una lezione; puoi rifiutare. La lezione (`scripts/lezione.gd`)
     è in arena (`assets/backgrounds/vicolo`) contro un cavaliere bianco che non fa male: colpo, combo, affondo,
     caricato, spallata, parata, parata perfetta, fiato, schivata, colpo alle spalle; ogni passo aspetta che tu lo

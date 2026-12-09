@@ -723,9 +723,11 @@ func _door_here() -> String:
 
 # --- The Castellano ------------------------------------------------------------------
 
-## The arch at the back of a castle courtyard (hotspots.json "castellano"): his alley.
+## The arch at the back of a castle courtyard (hotspots.json "castellano"): his alley. Only in
+## the knight's own castle: in the others the arch is just a wall.
 func _at_castellano() -> bool:
-	if _place != "cortile_castello" or not _layout.has("castellano"):
+	if _place != "cortile_castello" or not _layout.has("castellano") \
+			or int(_shop.get("id", -1)) != WorldSim.CASTLE_SHOP + int(world.me.get("home", -1)):
 		return false
 	var c: Array = _layout["castellano"]
 	return _pos.distance_to(Vector2(float(c[0]), float(c[1]))) <= DOOR_RADIUS

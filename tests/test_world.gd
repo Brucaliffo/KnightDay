@@ -1354,6 +1354,9 @@ func _castellano() -> void:
 	_check(not bool(foe.get("tutor", false)) and float(foe["power"]) > 0.0 and bool(foe["bot"]), "in a trial he fights for real")
 	w.end_fight(int(ev2["fight"]), 10)
 	_check(int(a["state"]) == WorldSim.PState.FREE and w.loot_offer(10).is_empty(), "beating him: no loot, back in the courtyard")
+	a["pos"] = WorldSim.CASTLES[(int(a["home"]) + 1) % WorldSim.CASTLES.size()]
+	_check(w.shop_at(a["pos"]) >= WorldSim.CASTLE_SHOP and w.start_training(10, "lezione").is_empty(),
+		"in another house's castle, no Castellano")
 	a["pos"] = w.lairs[0]["pos"]
 	_check(w.start_training(10, "lezione").is_empty(), "away from a castle, no Castellano")
 	# The lesson: each step waits for the pupil to do it.
