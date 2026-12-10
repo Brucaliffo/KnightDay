@@ -2137,6 +2137,8 @@ func _label(_font: Font, p: Vector2, text: String, size: int, col: Color) -> voi
 	_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+const LABEL_MAX := 64.0   # px: the biggest a name on the map is drawn (close to the camera)
+
 ## The labels of this frame, where the tilted view shows their spot (map_view.gdshader maps a screen
 ## point uv to the picture point s; here the other way), at the size the view magnifies them to.
 func _draw_labels() -> void:
@@ -2156,10 +2158,17 @@ func _draw_labels() -> void:
 			var y := s.y if _tilt <= 0.0 else (1.0 - sqrt(maxf(0.0, 1.0 - 2.0 * _tilt * s.y * total))) / _tilt
 			var w := (1.0 - _tilt * y) / total
 			var x := 0.5 + (s.x - 0.5) / (w * total)
+			# Off the screen (past the bottom the tilt magnifies a name up to ~1700 px): not drawn.
+			# Every new font size rasterizes its glyphs anew, and the huge ones froze the map for
+			# hundreds of ms (once 3 s) and broke the text server's 4096 px limit.
+			if w <= 0.05 or y < -0.15 or y > 1.15 or x < -0.4 or x > 1.4:
+				continue
 			if l.size() > 4:
 				_ward_badge(_text_layer, Vector2(x, y) * view, z / (w * total), float(l[4]))
 			else:
-				Ink.label(_text_layer, Vector2(x, y) * view, l[1], float(l[2]) * z / (w * total), l[3])
+				# In 2 px steps, at most LABEL_MAX: fewer sizes for the font to rasterize while the view moves.
+				var px := minf(float(l[2]) * z / (w * total), LABEL_MAX)
+				Ink.label(_text_layer, Vector2(x, y) * view, l[1], roundf(px * 0.5) * 2.0, l[3])
 
 
 func _tower(p: Vector2, s: float, col: Color) -> void:
