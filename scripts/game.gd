@@ -932,6 +932,15 @@ func _play_intro(path: String) -> void:
 	v.stream = stream
 	v.expand = true
 	box.add_child(v)
+	# Painted like the finale's films (pittura.gdshader, a pass over what is under it on the screen).
+	if OS.get_environment("FINALE_PITTURA") != "0":
+		var paint := ColorRect.new()
+		paint.set_anchors_preset(Control.PRESET_FULL_RECT)
+		paint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://scripts/pittura.gdshader")
+		paint.material = m
+		_intro.add_child(paint)
 	v.finished.connect(_end_intro)
 	v.play()
 
