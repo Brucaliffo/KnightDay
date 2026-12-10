@@ -637,6 +637,47 @@ agli stili. **Se il coro canta in inglese o inventa parole:** aggiungi `Latin ly
 
 ---
 
+### Trailer della demo
+
+Per il trailer "come si gioca" della demo su itch.io (`docs/trailer_spiegato.md`). È diversa da *Vigilans*: sotto
+i cartelli bisogna riuscire a leggere, quindi tempo regolare, niente coro con le parole e un crescendo più
+graduale. Il picco arriva solo alla fine, con Ser Tancredi e il gioco completo. Impostazioni uguali per tutti
+(**Instrumental attivo**); circa 1:40, il resto si taglia.
+
+- **Title:** `Demo Trailer`
+- **Styles:**
+  ```
+  dark medieval fantasy instrumental, steady 100 BPM, frame drums and low taiko, hurdy-gurdy and nyckelharpa melody, cello and viola ostinato, low brass, tolling bell, wordless low male choir pads only, starts sparse and builds in clear steps, short pause before the last section, strong final hit then silence
+  ```
+- **Exclude:**
+  ```
+  vocals, lyrics, singing, rap, pop, rock, electric guitar, synthesizer, EDM, dubstep, drum machine, piano ballad, cinematic trailer braams, fade out
+  ```
+- **Lyrics** (solo la struttura, se il campo c'è):
+  ```
+  [Intro: one hard drum hit, then low drone and bell]
+  [Verse 1: sparse, frame drum pulse, hurdy-gurdy melody]
+  [Verse 2: add cello ostinato, same tempo]
+  [Build: full drums, low brass, driving strings]
+  [Chorus: full ensemble, steady and heavy]
+  [Break: drums drop out, hurdy-gurdy and strings only]
+  [Build: drums return, rising]
+  [Pause: one bar of silence]
+  [Final Chorus: everything, loudest part]
+  [Outro: one big hit, bell ringing out]
+  [End]
+  ```
+
+**Come usarla nel video** (sezioni di `docs/trailer_spiegato.md`): un colpo secco sull'apertura (0), l'Intro sotto
+lo scopo e la mappa (1–2), i due Verse sotto le tane (3), Build e Chorus sotto combattimento, difficoltà e finisher
+(4–6), il Break sotto villaggio, zaino e tempesta (7–9), il secondo Build sotto Ser Tancredi (10), la pausa subito
+prima del gioco completo e il Final Chorus sotto di esso (11), l'Outro sotto il logo e l'indirizzo della demo (12).
+
+Suno non rispetta i secondi: si sceglie la versione con le parti più chiare e i tagli del trailer si spostano sui
+suoi colpi.
+
+---
+
 ## Dopo la generazione
 
 Quando i file sono in `art_src/suoni/suno/`, li taglio in loop, li converto in `.ogg` e li collego:

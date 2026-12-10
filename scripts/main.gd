@@ -16,6 +16,8 @@ const Watchdog = preload("res://scripts/watchdog.gd")
 ##   --continue           with --host: carry on the most recent saved game
 ##   --load <id>          with --host: carry on this saved game (user://partite/<id>.save)
 ##   --seed <n>           map seed (server; default random)
+##   --difficolta <d>     with --host, a new game: facile|medio|difficile|hardcore, the options left as they are
+##   --una                with --fight: only the first fight, then free on the map (trailer shots)
 ##   --screenshot <path>  save a PNG at 70% of --quit-after (needs a window, not --headless)
 ## Env KNIGHT_TIME_SCALE=<k> (tests): the game's time runs k times faster (and --quit-after with it).
 ##   --fight <a,b*2,...>  with --host: fight these monsters (scripts/monsters.gd ids) in turn;
@@ -73,7 +75,7 @@ static var _join_to: Dictionary = {}
 static var _join_password := ""
 static var _ask_password := 0     # 0: no; 1: the game wants one; 2: the one typed was wrong
 var _opts := {"server": false, "host": false, "join": "", "name": "", "port": DEFAULT_PORT,
-	"lag": 0, "bot": false, "quit_after": 0.0, "screenshot": "", "seed": 0, "fight": "", "mode": "solo", "load": "", "riprese": -1, "oro": -1, "lingua": "", "arma": "spada", "sigillo": false, "house": -1}
+	"lag": 0, "bot": false, "quit_after": 0.0, "screenshot": "", "seed": 0, "fight": "", "mode": "solo", "load": "", "riprese": -1, "oro": -1, "lingua": "", "difficolta": "", "arma": "spada", "forte": false, "una": false, "sigillo": false, "house": -1}
 
 
 func _init() -> void:
@@ -324,8 +326,14 @@ func _parse_args() -> void:
 				_opts["sigillo"] = true
 			"--arma":   # with --riprese: spada, ascia, mazza or spadone
 				_opts["arma"] = nxt; i += 1
+			"--una":   # with --fight: only the first fight, then free on the map (to film what comes after)
+				_opts["una"] = true
+			"--forte":   # with --riprese: the Ruins' epic gear and every potion's effect in every fight (filming on hard)
+				_opts["forte"] = true
 			"--lingua":   # it / en for this run (trailer shots in English), without touching the options
 				_opts["lingua"] = nxt; i += 1
+			"--difficolta":   # facile / medio / difficile / hardcore for this new game (trailer shots), without touching the options
+				_opts["difficolta"] = nxt; i += 1
 			"--oro":   # a new game with this much gold (to try the shops)
 				_opts["oro"] = maxi(int(nxt), 0); i += 1
 			"--sigilli":   # with --riprese: this many Seals already in the pack
@@ -357,6 +365,10 @@ func _host(dedicated: bool, reserved: Array = []) -> void:
 	_world.shooting = int(_opts["riprese"])
 	_world.shooting_weapon = str(_opts["arma"])
 	_world.shooting_seal = bool(_opts["sigillo"])
+	_world.shooting_strong = bool(_opts["forte"])
+	_world.debug_once = bool(_opts["una"])
+	if not str(_opts["difficolta"]).is_empty():
+		_world.difficulty_choice = str(_opts["difficolta"])
 	_world.start_gold = int(_opts["oro"])
 	_world.house_choice = int(_opts["house"])
 	# Filming: the views leave out the key hints and the names over the fighters.

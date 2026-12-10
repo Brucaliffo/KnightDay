@@ -74,6 +74,7 @@ func _log(msg: String) -> void:
 ## no count: as the lair would send them), starting again
 ## whenever it is free (after the loot choice or the respawn). For trying monsters out.
 var debug_fights: Array = []
+var debug_once := false          # --una with --fight: only the first fight, then the map is free (trailer shots)
 var _debug_next := 0
 
 
@@ -90,6 +91,7 @@ var save_id: String = ""
 var saving: bool = true
 var shooting := -1                # --riprese: Seals the host's knight starts with (-1: a normal game)
 var shooting_weapon := "spada"    # --arma with --riprese: the knight's weapon
+var shooting_strong := false      # --forte with --riprese: epic gear, and every potion on in every --fight
 var shooting_seal := false        # --sigillo: the next --fight's lair or rival holds a Seal
 var start_gold := -1              # --oro N: the host's knight starts a new game with N gold (-1: as usual)
 var house_choice := -1            # the house the host chose on the house-selection screen (-1: by lot)
@@ -117,7 +119,7 @@ func start_server(p_dedicated: bool, p_name: String, p_seed: int = 0, p_mode: St
 	if saved.is_empty():
 		sim = WorldSim.new(p_seed)
 		save_id = Saves.new_id()
-		if mode == "amici":
+		if mode == "amici" or Difficulty.NAMES.has(difficulty_choice):   # friends, or --difficolta
 			sim.difficulty = difficulty_choice if Difficulty.NAMES.has(difficulty_choice) else str(Settings.get_value("difficolta"))
 		# Hardcore: the lives are fixed now, for the whole game (difficulty.gd "lives").
 		sim.lives_max = int(Difficulty.of(difficulty()).get("lives", 0))
@@ -159,6 +161,13 @@ func start_server(p_dedicated: bool, p_name: String, p_seed: int = 0, p_mode: St
 		# (never saved): to try a fight with a given weapon.
 		if shooting >= 0 and (saved.is_empty() or not debug_fights.is_empty()):
 			sim.shooting_kit(1, shooting, shooting_weapon)
+			if shooting_strong:   # the Ruins' epic set, in the --arma weapon
+				var inv: Dictionary = sim.players[1]["inv"]
+				inv["armour"] = "piastre_rovine"
+				if WorldSim.WEAPONS.has(str(inv["weapon"]) + "_rovine"):
+					inv["weapon"] = str(inv["weapon"]) + "_rovine"
+				if not str(inv["shield"]).is_empty():
+					inv["shield"] = "scudo_rovine"
 			sim.debug_seal = shooting_seal
 			_log("riprese: kit completo (%s), %d Sigilli" % [shooting_weapon, shooting])
 		if start_gold >= 0 and saved.is_empty():   # testing the shops: a full purse from the start
@@ -426,8 +435,10 @@ func _server_step(delta: float) -> void:
 			_auto.erase(r)
 			_log("fight %d between bots over, winner %d" % [r["fight"], r["winner"]])
 			_on_match_finished(int(r["fight"]), int(r["winner"]), r["potions_left"])
-	if not debug_fights.is_empty() and not dedicated:
+	if not debug_fights.is_empty() and not dedicated and not (debug_once and _debug_next >= 1):
 		var spec: PackedStringArray = str(debug_fights[_debug_next % debug_fights.size()]).split("*")
+		if shooting_strong and sim.players.has(1):   # healing, strength and vigour for this fight too
+			sim.players[1]["buffs"] = {"forza": true, "vigore": true, "cura": true}
 		var ev := sim.debug_fight(1, spec[0], int(spec[1]) if spec.size() > 1 else 0)
 		if not ev.is_empty():
 			_debug_next += 1
