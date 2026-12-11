@@ -22,6 +22,10 @@ const Z_MAX := 170.0
 const FLOOR_TOP_Y := 480.0       # screen y of the back edge of the walkable floor
 const FLOOR_BOTTOM_Y := 650.0    # screen y of the front edge
 const BOUNDS := Rect2(ARENA_MIN, Z_MIN, ARENA_MAX - ARENA_MIN, Z_MAX - Z_MIN)
+## A painting whose floor begins lower down than FLOOR_TOP_Y: the depth of its back edge, so nobody
+## walks up onto what is painted behind the floor (game.gd narrows the bounds to it). monti/2: the
+## bridge's parapet, its foot at about y 531 of the stage; the feet stop a little in front of it.
+const BACK_EDGE := {"monti/2": 66.0}
 const MAX_FIGHTERS := 5   # a knight and up to four monsters (a level 1 swarm on "difficile")
 const ROUND_RESET_DELAY := 3.0
 const AFTER_FINISHER := 1.0       # a finisher still playing holds the round's end until this long after it
@@ -49,6 +53,10 @@ var _dt := 0.0   # this step's delta (the lightning hurts by the second)
 ## on the floor: {x, z, until} (an arena time).
 var clods: Array = []
 var puddles: Array = []
+
+
+static func back_z(location: String) -> float:
+	return float(BACK_EDGE.get(location, Z_MIN))
 
 
 static func floor_y(z: float) -> float:
@@ -278,7 +286,7 @@ func _aim_knights(list: Array, delta: float) -> void:
 				best = b
 		if best == null:
 			continue
-		a.z = clampf(move_toward(a.z, best.z, AIM_Z * delta), Z_MIN, Z_MAX)
+		a.z = clampf(move_toward(a.z, best.z, AIM_Z * delta), bounds.position.y, bounds.end.y)
 		if best.kind.is_empty():
 			continue   # another knight: only his line in depth is followed, a step back still saves him
 		var short := absf(best.x - a.x) - (a.reach_on(a.attack, best) - 15.0)
@@ -925,8 +933,8 @@ func _separate(list: Array, delta: float) -> void:
 				var push := n * overlap
 				a.x = clampf(a.x - push.x * share_a, bounds.position.x, bounds.end.x)
 				b.x = clampf(b.x + push.x * share_b, bounds.position.x, bounds.end.x)
-				a.z = clampf(a.z - push.y * share_a * 0.5, Z_MIN, Z_MAX)
-				b.z = clampf(b.z + push.y * share_b * 0.5, Z_MIN, Z_MAX)
+				a.z = clampf(a.z - push.y * share_a * 0.5, bounds.position.y, bounds.end.y)
+				b.z = clampf(b.z + push.y * share_b * 0.5, bounds.position.y, bounds.end.y)
 
 
 func _reset_round() -> void:

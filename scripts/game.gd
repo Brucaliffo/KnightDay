@@ -419,6 +419,9 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 		# the usual one does: ARENA_MIN from the left edge, at this size.
 		var reach := (640.0 - ArenaSim.ARENA_MIN) / SWARM_ZOOM
 		sim.bounds = Rect2(640.0 - reach, ArenaSim.Z_MIN, 2.0 * reach, ArenaSim.Z_MAX - ArenaSim.Z_MIN)
+	# A painting whose floor begins lower down (the bridge of monti/2): nobody walks up behind it.
+	var back := ArenaSim.back_z(location)
+	sim.bounds = Rect2(sim.bounds.position.x, back, sim.bounds.size.x, ArenaSim.Z_MAX - back)
 	for e: Dictionary in entries:
 		names[int(e["id"])] = str(e["name"])
 		if int(e.get("wave", 0)) > 0:
@@ -449,6 +452,8 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	if swarm and (m["reserve"] as Array).size() > int(m["swarm_total"]):
 		(m["reserve"] as Array).resize(int(m["swarm_total"]))   # all alike: the easier levels send fewer
 	_plant_fixed(sim)
+	for f: FighterSim in sim.fighters.values():   # the starting places, onto this painting's floor
+		f.z = clampf(f.z, sim.bounds.position.y, sim.bounds.end.y)
 	# A fight between bots only (a bot knight in a lair, two bot knights) runs to the end
 	# with nobody watching; one with players ends when the last of them leaves.
 	m["had_humans"] = not (m["humans"] as Array).is_empty()
@@ -482,7 +487,7 @@ static func _plant_fixed(sim: ArenaSim) -> void:
 		f.x = float(at[0])
 		f.z = float(at[1])
 		f.facing = -1
-		sim.bounds = Rect2(ArenaSim.ARENA_MIN, ArenaSim.Z_MIN, f.x - ArenaSim.ARENA_MIN, ArenaSim.Z_MAX - ArenaSim.Z_MIN)
+		sim.bounds = Rect2(ArenaSim.ARENA_MIN, sim.bounds.position.y, f.x - ArenaSim.ARENA_MIN, sim.bounds.size.y)
 		var i := 0
 		for k: FighterSim in sim.fighters.values():
 			if k.kind.is_empty():
@@ -616,6 +621,7 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 			m["lesson"] = brain
 		brain.profile = profile
 		brain.level = level
+		brain.back_z = (m["sim"] as ArenaSim).bounds.position.y
 		m["bots"][f.id] = {"brain": brain, "a": 0, "d": 0, "s": 0}
 	else:
 		(m["humans"] as Array).append(f.id)
@@ -903,6 +909,7 @@ func match_begin(mid: int, location: String, names: Dictionary, countdown: float
 		_hud.go_text = go
 	if use_bot:
 		_bot = BotBrain.new()
+		_bot.back_z = ArenaSim.back_z(location)
 	if not intro.is_empty():
 		if _intro_seen or use_bot:
 			_end_intro()

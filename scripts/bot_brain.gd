@@ -41,6 +41,7 @@ var _rng := RandomNumberGenerator.new()
 var _plan: String = "probe"
 var _plan_t: float = 0.0
 var _strafe: float = 1.0
+var back_z: float = ArenaSim.Z_MIN   # the floor's back edge in this painting (ArenaSim.back_z)
 var _open_seen := false   # this opening was already weighed
 ## A monster's moveset (scripts/monsters.gd TYPES entry); empty = a knight, uses everything.
 var profile: Dictionary = {}
@@ -280,7 +281,7 @@ func _flank(me: Dictionary, target: Dictionary, frame: Dictionary) -> Vector2:
 		var keep := tx + my_side * 260.0
 		return Vector2(signf(keep - mx) if absf(keep - mx) > 20.0 else 0.0, 0.0)
 	# Walk past in the depth lane away from the blocker, then cross behind the knight.
-	var lane := ArenaSim.Z_MIN + 10.0 if float(blocker["z"]) > tz else ArenaSim.Z_MAX - 10.0
+	var lane := back_z + 10.0 if float(blocker["z"]) > tz else ArenaSim.Z_MAX - 10.0
 	var mv := Vector2(signf(goal_x - mx), 0.0)
 	if absf(mz - lane) > 8.0 and absf(mx - tx) > 60.0:
 		mv.y = signf(lane - mz)
@@ -416,7 +417,7 @@ func _monster_tactics(cmd: Dictionary, me: Dictionary, other: Dictionary, dist: 
 				mv.x = -dir
 			mv.y = _strafe * 0.6
 			var z := float(me["z"])
-			if z <= ArenaSim.Z_MIN + 15.0:
+			if z <= back_z + 15.0:
 				_strafe = 1.0
 			elif z >= ArenaSim.Z_MAX - 15.0:
 				_strafe = -1.0
