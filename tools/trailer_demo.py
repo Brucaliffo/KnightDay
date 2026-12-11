@@ -130,16 +130,14 @@ SEQ = [
     ("~111.6", "tempesta_tana.mp4", 6.0, None),
     ("~117.4", "tancredi_avvicinamento.mp4", 0.5, D(EN[10])),              # 10. il cavaliere che aspetta
     ("~124.5", "tancredi_vittoria.mp4", 4.0, None),
-    ("~132.0", "arene_auto/palude_1.mp4", 9.4, C(11)),                 # 11. il gioco completo, nel calo
-    ("~135.3", "arene_auto/tana_palude_1.mp4", 11.0, C("11b")),
-    ("~138.57", "terre_palude_melmoide.mp4", 11.4, None),             # sulla parte forte: il salto sulla Melmoide
+    ("~132.0", "arene_auto/palude_3.mp4", 11.0, C(11)),                  # 11. il gioco completo, nel calo
+    ("~135.3", "arene_auto/tana_foresta_3.mp4", 11.0, C("11b")),
+    ("~138.57", "arene_auto/monti_2.mp4", 11.3, None),                   # sulla parte forte: il troll sul ponte
 ] + [  # poi un'arena delle altre terre per battito (registrate da sole: Godot --write-movie, --bot, UI_ARENA)
-    (f"~{140.28 + k * 0.57:.2f}", f, ini, None) for k, (f, ini) in enumerate([
-        ("arene_auto/tana_palude_2.mp4", 10.3), ("arene_auto/monti_1.mp4", 10.3),
-        ("arene_auto/tana_foresta_2.mp4", 10.3), ("arene_auto/tana_foresta_1.mp4", 9.6),
-        ("arene_auto/monti_3.mp4", 11.0), ("arene_auto/foresta_2.mp4", 10.3),
-        ("arene_auto/tana_monti_2.mp4", 10.3), ("arene_auto/tana_foresta_3.mp4", 11.0),
-        ("terre_monti_guardiano.mp4", 18.9), ("arene_auto/tana_monti_3.mp4", 10.5)])
+    (f"~{140.28 + k * 0.57:.2f}", f"arene_auto/{f}.mp4", ini, None) for k, (f, ini) in enumerate([
+        ("tana_palude_2", 11.5), ("tana_monti_2", 11.5), ("foresta_2", 11.5), ("tana_palude_3", 11.5),
+        ("monti_3", 12.0), ("tana_foresta_1", 12.0), ("palude_2", 11.6), ("tana_monti_3", 11.5),
+        ("foresta_3", 12.0), ("tana_monti_1", 11.5)])
 ] + [
     ("~145.98", "terre_duello_foresta.mp4", 12.6, None),              # l'esecuzione con la mazza, poi il nero
     (151.63, None, 0, None),
