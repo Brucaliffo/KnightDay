@@ -215,52 +215,65 @@ salvataggi passano al gioco completo (non è sicuro, e il gioco si rigioca da ca
 - English: The first Seal awaits you in the Ruins. Play the demo for free.
 - Sotto: erbrucaliffo.itch.io/knightday, e in piccolo "Windows · macOS · Linux".
 
-## Testi finali (accorciati)
+## Struttura a blocchi (dicembre 2026)
 
-Dopo il primo montaggio le scritte erano troppe e troppo lunghe: Danilo le ha accorciate a una frase ciascuna. Valgono
-queste; i testi lunghi nelle sezioni sopra restano come storia. Nel montaggio la scritta sta sopra il gioco nitido
-(niente sfocatura), sempre in basso come le didascalie, e resta al massimo 3,8 s.
+Dopo il parere del fratello di Danilo (giocatore esperto: serve un aggancio, che tipo di gioco è, il mondo, come si
+cresce, chi sono gli altri cavalieri) il trailer è diviso in un aggancio e quattro blocchi. Ogni blocco si apre con
+una scritta d'oro in Cinzel: su nero, o grande sopra il gioco. Le frasi sono di Danilo; l'inglese è tradotto e
+corretto. Le sezioni numerate sopra restano come storia; valgono questi testi e la tabella del montaggio qui sotto.
+Nel montaggio la didascalia sta sempre in basso, sopra il gioco nitido.
 
-| # | Testo (Danilo) | English |
+| Blocco | Scritta (Danilo) | English |
 |---|---|---|
-| 1 | Quattro Sigilli. Uno è sepolto nelle Rovine. | Four Seals. One lies buried in the Ruins. |
-| 2 | (tolto: la mappa si spiega da sola) | |
-| 3 | Solo una tana custodisce il Sigillo. | Only one lair holds the Seal. |
-| Livelli | come sopra | They come in packs... / One after another... / Only one... |
-| Mosse | solo il nome | PARRY · DODGE · SHOULDER BASH · HEAVY ATTACK |
-| 5 | I morti imparano i tuoi colpi. | The dead learn your moves. |
-| 6 | Perdere ha un prezzo, e lo vedrai da vicino. | Losing has a price, and you will see it up close. |
-| 7 | Riposo, equipaggiamento e dadi. | Rest, gear and dice. |
-| 8 | Non fare il loot goblin. | Don't be a loot goblin. |
-| 9 | Nella tempesta, combatti a tuo rischio. | In the storm, fight at your own peril. |
-| 10 | Spesso il nemico più pericoloso indossa un'armatura come la tua. | The most dangerous enemy often wears armour just like yours. |
-| 11 | Nel gioco completo: quattro terre, fino a quattro giocatori. | In the full game: four lands, up to four players. |
-| 11b | Alleati... finché conviene. | Allies... for as long as it suits you. |
-| 12 | Il primo Sigillo ti aspetta nelle Rovine. La demo è gratuita. | The first Seal awaits you in the Ruins. Play the demo for free. |
+| Aggancio | Morirai. / Morirai ancora. / Ma prima o poi imparerai a sopravvivere. | You will die. / You will die again. / But sooner or later, you will learn to survive. |
+| Che gioco è (su nero) | Un action RPG anni '90 con dinamiche moderne. | A '90s-style action RPG, with modern mechanics. |
+| **THE RUINS** (grande, sulla cavalcata) | | |
+| | Quattro Sigilli. Uno è sepolto nelle Rovine. | Four Seals. One lies buried in the Ruins. |
+| | Paga l'oste, ti saprà dare informazioni sui Sigilli. | Pay the innkeeper, and he will tell you about the Seals. |
+| | Solo una tana custodisce il Sigillo. | Only one lair holds the Seal. |
+| | Nella tempesta, combatti a tuo rischio. | In the storm, fight at your own peril. |
+| Combattimento (su nero) | Leggi il nemico. Para, schiva, colpisci. | Read your enemy. / Parry, dodge, strike. |
+| | (mosse: solo il nome) | PARRY · DODGE · SHOULDER BASH · HEAVY ATTACK |
+| | (livelli delle tane) | They come in packs. Don't let them overwhelm you. / One after another, no time to breathe. / Only one. You'll be grateful for that. |
+| | I morti imparano i tuoi colpi. | The dead learn your moves. |
+| | (schermo diviso) | EASY / HARD |
+| **GROW STRONGER** (su nero) | | |
+| | Combatti per il bottino, diventa più forte. | Fight for the loot. Grow stronger. |
+| | Riposa, equipaggiati e gioca a dadi. | Rest, gear up and play dice. |
+| | (botteghe: solo il nome) | ARMOURER · FARRIER · POTION SELLER · INNKEEPER'S DICE |
+| | Vendi quello che non serve. | Sell what you don't need. |
+| **PvPvE** (su nero) | | |
+| | Spesso il nemico più pericoloso indossa un'armatura come la tua. | The most dangerous enemy often wears armour just like yours. |
+| | Nella demo il rivale è un bot. Nel gioco completo potrai giocare con o contro i tuoi amici. | In the demo, your rival is a bot. / In the full game, you can play with or against your friends. |
+| | Quattro terre. Fino a quattro giocatori. | Four lands. Up to four players. |
+| | Alleati... finché conviene. | Allies... for as long as it suits you. |
+| Chiusura | Il primo Sigillo ti aspetta nelle Rovine. La demo è gratuita. | The first Seal awaits you in the Ruins. Play the demo for free. |
+
+Tolti: "Losing has a price..." e l'esecuzione del Caduto (c'è già nell'aggancio), lo Spettro che strappa l'anima
+(idem), "Don't be a loot goblin" (non si capiva), "In the demo, you play in the Ruins" (lo dice già il titolo).
+Moonstone (1991), da cui nasce il gioco, non si nomina nel trailer: va sulla pagina itch e nel post.
 
 ## Montaggio sulla musica (2:38)
 
-Musica: `Demo Trailer (1).wav` da Suno, 2:38, usata intera (scelta di Danilo). Il montaggio lo fa `python3 tools/trailer_demo.py` (esce in `riprese/montaggio/trailer_demo.mp4`): i tempi e i punti
-d'inizio delle riprese sono nella lista `SEQ` dello script, i tagli si spostano da soli sul colpo più vicino. I tempi vengono dal volume misurato
-del brano; i tagli si spostano poi sui colpi veri.
+Musica: `Demo Trailer (1).wav` da Suno, 2:38, usata intera (scelta di Danilo). Il montaggio lo fa `python3 tools/trailer_demo.py`
+(esce in `riprese/montaggio/trailer_demo.mp4`; `--da X --a Y` per montare solo un pezzo): i tempi e i punti d'inizio delle
+riprese sono nella lista `SEQ` dello script, i tempi con "~" si spostano da soli sul colpo più vicino.
 
-| Tempo | Musica | Sezione |
+| Tempo | Musica | Blocco |
 |---|---|---|
-| 0:00–0:06 | colpo a 0:01, poi parte rada | 0. Apertura (parata e colpo pesante sul colpo) |
-| 0:06–0:14 | rada | 1. Lo scopo della demo |
-| 0:14–0:21 | rada | 2. La mappa |
-| 0:21–0:38 | sale di un gradino a 0:21 | 3. Le tane e le ondate, con le tre etichette dei livelli |
-| 0:38–0:47 | come sopra | 3b. Il percorso del Sigillo, senza scritte: `taverna_voce_sigillo`, `diario`, `mappa_tana_segnata`, `sigillo_trovato` |
-| 0:47–1:01 | piena da 0:47 | 4. Le quattro mosse (la prima sull'attacco della parte piena) |
-| 1:01–1:13 | piena | 5. La difficoltà |
-| 1:13–1:26 | piena | 6. I finisher |
-| 1:26–1:40 | Break 1:26–1:32, poi riparte | 7. Il villaggio, con i dadi (`villaggio_dadi`, "You win 50") |
-| 1:40–1:47 | sale | 8. Lo zaino |
-| 1:47–1:57 | sale | 9. La tempesta, con `tempesta_tana` |
-| 1:57–2:12 | sale | 10. Il cavaliere che aspetta: avvicinamento e primi colpi del duello |
-| 2:12–2:27 | calo 2:12–2:17, poi la parte più forte 2:18–2:26 | 11. Nel gioco completo: due cartelli nel calo, poi la Melmoide e una raffica di dieci arene delle altre terre, una per battito (`riprese/arene_auto/`, registrate da sole con `--write-movie`, `--bot` e `UI_ARENA`); niente Osservatorio |
+| 0:00–0:11 | colpi a 0:01 e 0:07 | Aggancio: tre frasi su nero, fra l'una e l'altra l'esecuzione del Caduto, lo Spettro, la vittoria sul Caduto |
+| 0:11–0:14 | rada | Che gioco è, su nero |
+| 0:14–0:44 | rada, sale a 0:21 | THE RUINS: cavalcata col titolo, l'Osservatorio, oste → diario → tana segnata (una frase sola sulle tre), la tana, il Sigillo nel bottino, la tempesta |
+| 0:44–1:25 | piena da 0:47 | Combattimento: frase su nero, le quattro mosse (la prima sull'attacco della parte piena), i tre livelli delle tane, i morti che imparano, EASY/HARD |
+| 1:25–1:57 | Break 1:26–1:32, poi riparte | GROW STRONGER: titolo su nero nella pausa, bottino di una tana e zaino, la piazza, armaiolo, maniscalco, pozioni, dadi ("You win 50"), vendita al banco |
+| 1:57–2:12 | sale | PvPvE: titolo su nero, Ser Tancredi si avvicina, il duello |
+| 2:12–2:27 | calo 2:12–2:17, poi la parte più forte 2:18–2:26 | due cartelli nel calo, poi la Melmoide e una raffica di dieci arene delle altre terre, una per battito (`riprese/arene_auto/`) |
 | 2:26–2:32 | si spegne, silenzio 2:31,6–2:32,4 | l'esecuzione con la mazza (duello nella foresta), poi nero |
-| 2:32–2:38 | colpo finale a 2:32,4, risuona | 12. Chiusura: logo e indirizzo sul colpo |
+| 2:32–2:38 | colpo finale a 2:32,4, risuona | Chiusura sullo sfondo dipinto del menu: logo e indirizzo sul colpo |
+
+Da rigirare con la camera lontana (ora vicina): le quattro mosse, `tana_liv2_vittoria`, `tana_liv3_vittoria`,
+`parata_caduto_1`, `fin_caduto_vivo_6`, `fin_spettro_nuovo`, `tancredi_vittoria`, `terre_duello_foresta`,
+`tana_liv1_facile`/`tana_liv1_difficile` (EASY/HARD e livello 1).
 
 ## Musica
 

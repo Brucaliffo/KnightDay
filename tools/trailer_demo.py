@@ -87,7 +87,8 @@ EN = {   # le scritte corte (Danilo), una frase ciascuna
     8: "Sell what you don't need.",
     9: "In the storm, fight at your own peril.",
     10: "The most dangerous enemy often wears armour just like yours.",
-    11: "In the full game: four lands, up to four players.",
+    "p1": "In the demo, your rival is a bot.\nIn the full game, you can play with or against your friends.",
+    11: "Four lands. Up to four players.",
     "11b": "Allies... for as long as it suits you.",
     12: "The first Seal awaits you in the Ruins. Play the demo for free.",
 }
@@ -148,8 +149,10 @@ SEQ = [
     (103.7, "villaggio_pozioni.mp4", 6.0, D("", "Potion seller")),
     ("~106.11", "villaggio_dadi.mp4", 38.0, D("", "Innkeeper's dice")),   # i dadi dell'oste: "You win 50"
     (112.9, "zaino_indossa.mp4", 5.3, D(EN[8])),                          # vendi scudo e spada: le monete salgono
-    ("~117.4", "tancredi_avvicinamento.mp4", 0.5, D(EN[10])),              # 10. il cavaliere che aspetta
-    ("~124.5", "tancredi_vittoria.mp4", 4.0, None),
+    # 4. PvPvE: l'altro cavaliere; nella demo un bot, nel gioco completo gli amici
+    ("~117.4", None, 0, N("PvPvE")),
+    (119.3, "tancredi_avvicinamento.mp4", 0.5, D(EN[10])),                  # il cavaliere che aspetta
+    ("~124.5", "tancredi_vittoria.mp4", 4.0, D(EN["p1"])),
     ("~132.0", "arene_auto/palude_3.mp4", 11.0, C(11)),                  # 11. il gioco completo, nel calo
     ("~135.3", "arene_auto/tana_foresta_3.mp4", 11.0, C("11b")),
     ("~138.57", "arene_auto/monti_2.mp4", 11.3, None),                   # sulla parte forte: il troll sul ponte
@@ -236,7 +239,7 @@ def png_didascalia(testo, sopra, out):
     testo_img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(testo_img)
     f = font(TESTO, 50, "Medium")
-    righe = a_capo(testo, f, 1500) if testo else []
+    righe = [r for riga in testo.split("\n") for r in a_capo(riga, f, 1500)] if testo else []   # "\n": a capo voluto
     inter = 66
     y = H - 70 - inter * len(righe)
     if sopra and not testo:
