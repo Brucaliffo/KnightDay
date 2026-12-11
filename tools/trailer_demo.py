@@ -72,6 +72,9 @@ def sul_colpo(t, raggio=0.25):
 # (tempo, ripresa, secondo d'inizio nella ripresa, scritta). Tempo con "~" davanti = da spostare sul colpo.
 # scritta: None, ("cartello", testo), ("didascalia", testo, sopratitolo), ("diviso", ripresa2, inizio2).
 EN = {   # le scritte corte (Danilo), una frase ciascuna
+    "h1": "You will die.",
+    "h2": "You will die again.",
+    "h3": "But sooner or later,\nyou will learn to survive.",
     1: "Four Seals. One lies buried in the Ruins.",
     3: "Only one lair holds the Seal.",
     5: "The dead learn your moves.",
@@ -90,15 +93,24 @@ def C(n):
     return ("cartello", EN[n])
 
 
+def N(testo):   # una frase d'oro su nero, senza ripresa
+    return ("nero", testo)
+
+
 def D(testo, sopra=""):
     return ("didascalia", testo, sopra)
 
 
 SEQ = [
-    (0.0, None, 0, None),                                                  # nero, la musica parte a 1,2
-    (1.21, "combattimento_mosse.mp4", 20.0, None),                         # 0. apertura, sul primo colpo
-    ("~7.31", "osservatorio_demo.mp4", 0.0, C(1)),                         # 1. lo scopo
-    ("~15.17", "mappa_demo.mp4", 2.0, None),                               # 2. la mappa, senza scritte
+    # 0. l'aggancio (Danilo): su nero una frase d'oro, poi la scena; morirai, morirai ancora, imparerai
+    (0.0, None, 0, N(EN["h1"])),
+    (1.21, "fin_caduto_vivo_6.mp4", 8.0, None),                          # il Caduto ti infilza, sul primo colpo
+    (3.4, None, 0, N(EN["h2"])),
+    (4.6, "fin_spettro_nuovo.mp4", 14.2, None),                          # lo Spettro strappa l'anima
+    (6.2, None, 0, N(EN["h3"])),
+    (8.5, "tana_liv3_vittoria.mp4", 24.9, None),                         # e alla fine il Caduto cade
+    (12.6, "osservatorio_demo.mp4", 0.0, C(1)),                         # 1. lo scopo
+    ("~17.4", "mappa_demo.mp4", 2.0, None),                               # 2. la mappa, senza scritte
     ("~21.0", "tana_liv1_difficile.mp4", 5.0, C(3)),                       # 3. le tane
     ("~26.9", "tana_liv1_difficile.mp4", 14.0,
      D("They come in packs. Don't let them overwhelm you.", "Lair level 1")),
@@ -195,6 +207,16 @@ def png_cartello(testo, out):
     png_didascalia(testo, None, out)
 
 
+def png_nero(testo, out):
+    """Una frase d'oro al centro, su nero (l'aggancio): Cinzel, come i titoli del gioco."""
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    f = font(TITOLI, 66, "Bold")
+    righe = [r for riga in testo.split("\n") for r in a_capo(riga, f, 1500)]   # "\n": a capo voluto
+    inter = 92
+    scrivi(ImageDraw.Draw(img), righe, f, (H - inter * len(righe)) / 2 - 8, ORO + (255,), inter)
+    con_bagliore(img, 10, 0.5).save(out)
+
+
 def png_didascalia(testo, sopra, out):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     # fascia scura in basso, sfumata verso l'alto
@@ -283,6 +305,10 @@ def pezzo(tmp, i, t0, t1, ripresa, inizio, scritta, out):
             png_chiusura(scritta[1], png)
             sotto = "[v]"
             alfa = "fade=t=in:st=0.15:d=0.5:alpha=1"
+        elif scritta[0] == "nero":
+            png_nero(scritta[1], png)
+            sotto = "[v]"
+            alfa = f"fade=t=in:st=0.1:d=0.3:alpha=1,fade=t=out:st={dur - 0.3:.3f}:d=0.25:alpha=1"
         elif scritta[0] == "cartello":
             png_cartello(scritta[1], png)
             fc = f"[0:v]{norm},eq=brightness=-0.03[v]"
