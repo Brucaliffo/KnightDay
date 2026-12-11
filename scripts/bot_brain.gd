@@ -42,6 +42,7 @@ var _plan: String = "probe"
 var _plan_t: float = 0.0
 var _strafe: float = 1.0
 var back_z: float = ArenaSim.Z_MIN   # the floor's back edge in this painting (ArenaSim.back_z)
+var floor_x := Vector2(ArenaSim.ARENA_MIN, ArenaSim.ARENA_MAX)   # its ends along x (wider seen from further back)
 var _open_seen := false   # this opening was already weighed
 ## A monster's moveset (scripts/monsters.gd TYPES entry); empty = a knight, uses everything.
 var profile: Dictionary = {}
@@ -137,7 +138,7 @@ func think(my_id: int, frame: Dictionary, delta: float) -> Dictionary:
 	if absf(dz) > 8.0 and absf(dx) < contact * BESIDE:
 		round_x = -dir if absf(dx) > 4.0 else 1.0
 		var to_x := float(me["x"]) + round_x * 40.0
-		if to_x < ArenaSim.ARENA_MIN or to_x > ArenaSim.ARENA_MAX:
+		if to_x < floor_x.x or to_x > floor_x.y:
 			round_x = -round_x
 	var o_state := int(other["state"])
 	var o_attack: String = other.get("attack", "")
@@ -276,7 +277,7 @@ func _flank(me: Dictionary, target: Dictionary, frame: Dictionary) -> Vector2:
 	if blocker.is_empty():
 		return Vector2.INF
 	var goal_x := tx - my_side * 150.0
-	if goal_x < ArenaSim.ARENA_MIN + 40.0 or goal_x > ArenaSim.ARENA_MAX - 40.0:
+	if goal_x < floor_x.x + 40.0 or goal_x > floor_x.y - 40.0:
 		# No room behind the knight: keep a step back, ready to take over.
 		var keep := tx + my_side * 260.0
 		return Vector2(signf(keep - mx) if absf(keep - mx) > 20.0 else 0.0, 0.0)
