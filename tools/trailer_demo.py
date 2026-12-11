@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Montaggio del trailer della demo (docs/trailer_spiegato.md, tabella "Montaggio sulla musica"): riprese del gioco
+sulla musica intera, ogni taglio sul colpo più vicino della musica.
+
+    python3 tools/trailer_demo.py [uscita.mp4] [--fps 60] [--da 40 --a 60]
+
+--da/--a montano solo un tratto (per le prove), musica compresa. Le scritte usano i font del gioco: Alegreya per le
+frasi, Cinzel per le etichette brevi. Tre modi per le scritte:
+- cartello: la ripresa sfocata e scurita, la frase al centro (i testi lunghi, da leggere con calma);
+- didascalia: la ripresa normale, la frase in basso su una fascia scura (le etichette sopra il gioco);
+- nessuna scritta.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+R = os.path.join(ROOT, "riprese")
+MUSICA = os.path.join(R, "musica/demo_trailer.wav")
+LOGO = os.path.join(ROOT, "art_src/menu/logo.png")
+TITOLO = os.path.join(ROOT, "riprese/titolo_dipinto.mp4")   # sfondo.png + anima.ogv con la maschera, come il menu del gioco
+TESTO = os.path.join(ROOT, "assets/fonts/alegreya/Alegreya.ttf")
+TITOLI = os.path.join(ROOT, "assets/fonts/cinzel/Cinzel.ttf")
+W, H = 1920, 1080
+FINE = 158.2
+AVORIO, ORO = (232, 220, 192), (217, 164, 65)
+
+_a = sys.argv[1:]
+
+
+def _opt(nome, tipo, default):
+    if nome in _a:
+        i = _a.index(nome)
+        v = tipo(_a[i + 1])
+        del _a[i:i + 2]
+        return v
+    return default
+
+
+FPS = _opt("--fps", int, 60)
+DA = _opt("--da", float, 0.0)
+A = _opt("--a", float, FINE)
+OUT = _a[0] if _a else os.path.join(ROOT, "riprese/montaggio/trailer_demo.mp4")
+
+
+# --- i colpi della musica -------------------------------------------------------------------------------------
+def colpi():
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", MUSICA, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                         capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+    n = len(x) // 80
+    e = np.log(np.sqrt((x[:n * 80].reshape(n, 80) ** 2).mean(1)) + 1e-4)
+    return np.maximum(0, np.diff(e, prepend=e[0]))  # salita del volume ogni 10 ms
+
+
+FLUX = colpi()
+
+
+def sul_colpo(t, raggio=0.25):
+    if 140 < t < 146.5:
+        raggio = 0.1   # la raffica di arene: un taglio per battito, senza scivolare
+    """Il tempo t spostato sul colpo più forte entro ±raggio secondi."""
+    a, b = int((t - raggio) * 100), int((t + raggio) * 100)
+    return (a + int(np.argmax(FLUX[a:b]))) / 100
+
+
+# --- la sequenza ----------------------------------------------------------------------------------------------
+# (tempo, ripresa, secondo d'inizio nella ripresa, scritta). Tempo con "~" davanti = da spostare sul colpo.
+# scritta: None, ("cartello", testo), ("didascalia", testo, sopratitolo), ("diviso", ripresa2, inizio2).
+EN = {   # le scritte corte (Danilo), una frase ciascuna
+    1: "Four Seals. One lies buried in the Ruins.",
+    3: "Only one lair holds the Seal.",
+    5: "The dead learn your moves.",
+    6: "Losing has a price, and you will see it up close.",
+    7: "Rest, gear and dice.",
+    8: "Don't be a loot goblin.",
+    9: "In the storm, fight at your own peril.",
+    10: "The most dangerous enemy often wears armour just like yours.",
+    11: "In the full game: four lands, up to four players.",
+    "11b": "Allies... for as long as it suits you.",
+    12: "The first Seal awaits you in the Ruins. Play the demo for free.",
+}
+
+
+def C(n):
+    return ("cartello", EN[n])
+
+
+def D(testo, sopra=""):
+    return ("didascalia", testo, sopra)
+
+
+SEQ = [
+    (0.0, None, 0, None),                                                  # nero, la musica parte a 1,2
+    (1.21, "combattimento_mosse.mp4", 20.0, None),                         # 0. apertura, sul primo colpo
+    ("~7.31", "osservatorio_demo.mp4", 0.0, C(1)),                         # 1. lo scopo
+    ("~15.17", "mappa_demo.mp4", 2.0, None),                               # 2. la mappa, senza scritte
+    ("~21.0", "tana_liv1_difficile.mp4", 5.0, C(3)),                       # 3. le tane
+    ("~26.9", "tana_liv1_difficile.mp4", 14.0,
+     D("They come in packs. Don't let them overwhelm you.", "Lair level 1")),
+    ("~31.26", "tana_liv2_vittoria.mp4", 10.0, D("One after another, with no respite.", "Lair level 2")),
+    ("~34.7", "tana_liv3_vittoria.mp4", 8.0, D("Only one. You'll be grateful for that.", "Lair level 3")),
+    ("~38.4", "taverna_voce_sigillo.mp4", 0.5, None),                      # 3b. il percorso del Sigillo
+    ("~40.7", "diario.mp4", 5.0, None),
+    ("~42.6", "mappa_tana_segnata.mp4", 6.0, None),
+    ("~44.6", "bottino_sigillo.mp4", 11.7, None),           # il Sigillo preso dal bottino
+    ("~47.10", "mossa_parata.mp4", 0.0,                                    # 4. le mosse, sulla parte piena
+     D("", "Parry")),
+    ("~50.5", "mossa_schivata.mp4", 0.0,
+     D("", "Dodge")),
+    ("~53.70", "mossa_spallata.mp4", 0.0,
+     D("", "Shoulder bash")),
+    ("~57.33", "mossa_colpo_pesante.mp4", 0.0,
+     D("", "Heavy attack")),
+    ("~61.31", "parata_caduto_1.mp4", 0.0, C(5)),                          # 5. la difficoltà
+    ("~67.6", "tana_liv1_facile.mp4", 8.0, ("diviso", "tana_liv1_difficile.mp4", 7.0)),
+    ("~75.31", "fin_caduto_vivo_6.mp4", 5.3, D(EN[6])),                  # colpito, in ginocchio, l'esecuzione intera                    # 6. i finisher
+    ("~81.8", "fin_spettro_nuovo.mp4", 13.0, None),                            # l'anima strappata
+    ("~85.54", "villaggio_piazza_castello.mp4", 0.5, C(7)),                # 7. il villaggio, sul Break
+    ("~92.18", "villaggio_armaiolo_acquisto.mp4", 3.0, None),
+    ("~94.4", "villaggio_maniscalco_acquisto.mp4", 2.0, None),
+    ("~96.25", "villaggio_pozioni.mp4", 6.0, None),
+    ("~98.57", "villaggio_dadi.mp4", 40.6, None),                  # "You win 50",
+    ("~100.89", "zaino_indossa.mp4", 1.0, D(EN[8])),                       # 8. lo zaino
+    ("~106.11", "tempesta_arrivo.mp4", 3.0, D(EN[9])),                     # 9. la tempesta
+    ("~111.6", "tempesta_tana.mp4", 6.0, None),
+    ("~117.4", "tancredi_avvicinamento.mp4", 0.5, D(EN[10])),              # 10. il cavaliere che aspetta
+    ("~124.5", "tancredi_vittoria.mp4", 4.0, None),
+    ("~132.0", "arene_auto/palude_1.mp4", 9.4, C(11)),                 # 11. il gioco completo, nel calo
+    ("~135.3", "arene_auto/tana_palude_1.mp4", 11.0, C("11b")),
+    ("~138.57", "terre_palude_melmoide.mp4", 11.4, None),             # sulla parte forte: il salto sulla Melmoide
+] + [  # poi un'arena delle altre terre per battito (registrate da sole: Godot --write-movie, --bot, UI_ARENA)
+    (f"~{140.28 + k * 0.57:.2f}", f, ini, None) for k, (f, ini) in enumerate([
+        ("arene_auto/tana_palude_2.mp4", 10.3), ("arene_auto/monti_1.mp4", 10.3),
+        ("arene_auto/tana_foresta_2.mp4", 10.3), ("arene_auto/tana_foresta_1.mp4", 9.6),
+        ("arene_auto/monti_3.mp4", 11.0), ("arene_auto/foresta_2.mp4", 10.3),
+        ("arene_auto/tana_monti_2.mp4", 10.3), ("arene_auto/tana_foresta_3.mp4", 11.0),
+        ("terre_monti_guardiano.mp4", 18.9), ("arene_auto/tana_monti_3.mp4", 10.5)])
+] + [
+    ("~145.98", "terre_duello_foresta.mp4", 12.6, None),              # l'esecuzione con la mazza, poi il nero
+    (151.63, None, 0, None),
+    ("~152.44", "TITOLO", 0.0, C(12)),                                     # 12. chiusura sul colpo finale
+]
+SFUMA = (150.9, 151.6)   # l'ultima ripresa sfuma al nero in questo tratto
+
+
+def tempi():
+    out = []
+    for t, *resto in SEQ:
+        if isinstance(t, str):
+            t = sul_colpo(float(t[1:]))
+        out.append((t, *resto))
+    return out
+
+
+# --- le scritte (PNG trasparenti a schermo intero) ------------------------------------------------------------
+def font(path, size, peso="Regular"):
+    f = ImageFont.truetype(path, size)
+    f.set_variation_by_name(peso)
+    return f
+
+
+def a_capo(testo, f, larghezza):
+    righe, riga = [], ""
+    for parola in testo.split():
+        prova = (riga + " " + parola).strip()
+        if f.getlength(prova) <= larghezza or not riga:
+            riga = prova
+        else:
+            righe.append(riga)
+            riga = parola
+    return righe + [riga]
+
+
+def scrivi(d, righe, f, y, colore, interlinea):
+    for r in righe:
+        w = f.getlength(r)
+        d.text(((W - w) / 2, y), r, font=f, fill=colore)
+        y += interlinea
+    return y
+
+
+def con_bagliore(strato, raggio=10, forza=0.55):
+    """Un bagliore oro morbido sotto le lettere."""
+    a = strato.getchannel("A").filter(ImageFilter.GaussianBlur(raggio))
+    alone = Image.new("RGBA", strato.size, ORO + (0,))
+    alone.putalpha(a.point(lambda v: int(v * forza)))
+    return Image.alpha_composite(alone, strato)
+
+
+def png_cartello(testo, out):
+    """Le frasi stanno tutte in basso, come le didascalie: un solo posto dove leggere."""
+    png_didascalia(testo, None, out)
+
+
+def png_didascalia(testo, sopra, out):
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    # fascia scura in basso, sfumata verso l'alto
+    fascia = np.zeros((H, W, 4), np.uint8)
+    y0 = H - 300
+    alfa = np.clip((np.arange(H) - y0) / 170, 0, 1) * 200
+    fascia[..., 3] = alfa[:, None].astype(np.uint8)
+    img = Image.alpha_composite(img, Image.fromarray(fascia, "RGBA"))
+    testo_img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(testo_img)
+    f = font(TESTO, 50, "Medium")
+    righe = a_capo(testo, f, 1500) if testo else []
+    inter = 66
+    y = H - 70 - inter * len(righe)
+    if sopra and not testo:
+        fs = font(TITOLI, 64, "Bold")
+        s = sopra.upper()
+        d.text(((W - fs.getlength(s)) / 2, H - 150), s, font=fs, fill=ORO + (255,))
+    elif sopra:
+        fs = font(TITOLI, 30, "Bold")
+        s = sopra.upper()
+        d.text(((W - fs.getlength(s)) / 2, y - 46), s, font=fs, fill=ORO + (255,))
+    scrivi(d, righe, f, y, AVORIO + (255,), inter)
+    Image.alpha_composite(img, con_bagliore(testo_img, 8, 0.45)).save(out)
+
+
+def png_chiusura(testo, out):
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    # velo scuro a destra, dove stanno logo e scritte
+    velo = np.zeros((H, W, 4), np.uint8)
+    velo[..., 3] = (np.clip((np.arange(W) - 700) / 600, 0, 1) * 170)[None, :].astype(np.uint8)
+    img = Image.alpha_composite(img, Image.fromarray(velo, "RGBA"))
+    logo = Image.open(LOGO).convert("RGBA")
+    lw = 900
+    logo = logo.resize((lw, round(logo.height * lw / logo.width)), Image.LANCZOS)
+    cx = 1390
+    img.alpha_composite(logo, (cx - lw // 2, 170))
+    t = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(t)
+    f = font(TESTO, 44, "Medium")
+    y = 170 + logo.height + 40
+    for r in [x for frase in testo.replace(". ", ".\n").split("\n") for x in a_capo(frase, f, 900)]:
+        d.text((cx - f.getlength(r) / 2, y), r, font=f, fill=AVORIO + (255,))
+        y += 58
+    fu = font(TITOLI, 46, "Bold")
+    url = "erbrucaliffo.itch.io/knightday"
+    d.text((cx - fu.getlength(url) / 2, y + 50), url, font=fu, fill=ORO + (255,))
+    fp = font(TESTO, 32)
+    pl = "Windows  ·  macOS  ·  Linux"
+    d.text((cx - fp.getlength(pl) / 2, y + 125), pl, font=fp, fill=(200, 190, 170, 255))
+    Image.alpha_composite(img, con_bagliore(t, 8, 0.4)).save(out)
+
+
+# --- i pezzi --------------------------------------------------------------------------------------------------
+ENC = ["-an", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p"]
+NORM = f"fps={{fps}},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1"
+
+
+def pezzo(tmp, i, t0, t1, ripresa, inizio, scritta, out):
+    n = round(t1 * FPS) - round(t0 * FPS)
+    dur = n / FPS
+    norm = NORM.format(fps=FPS)
+    if ripresa is None:
+        cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=black:s={W}x{H}:r={FPS}:d={dur}"]
+        fc = "[0:v]null[v]"
+    else:
+        src = TITOLO if ripresa == "TITOLO" else os.path.join(R, ripresa)
+        cmd = ["ffmpeg", "-v", "error", "-y", "-ss", str(inizio), "-t", str(dur + 0.5), "-i", src]
+        fc = f"[0:v]{norm}[v]"
+    if scritta and scritta[0] == "diviso":
+        cmd += ["-ss", str(scritta[2]), "-t", str(dur + 0.5), "-i", os.path.join(R, scritta[1])]
+        half = f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},scale=948:534,pad=948:{H}:0:(oh-ih)/2:color=0x0b0907"
+        etich = os.path.join(tmp, f"{i:03d}_e.png")
+        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        fs = font(TITOLI, 40, "Bold")
+        for x, s in ((W / 4, "EASY"), (3 * W / 4, "HARD")):
+            d.text((x - fs.getlength(s) / 2, 190), s, font=fs, fill=ORO + (255,))
+        con_bagliore(img, 8, 0.6).save(etich)
+        cmd += ["-loop", "1", "-framerate", str(FPS), "-i", etich]
+        fc = (f"[0:v]{half}[l];[1:v]{half}[r];color=0x0b0907:s=24x{H}:r={FPS}[sep];"
+              f"[l][sep][r]hstack=3,setsar=1[s];[2:v]format=rgba[e];[s][e]overlay=shortest=1[v]")
+    elif scritta:
+        png = os.path.join(tmp, f"{i:03d}.png")
+        if ripresa == "TITOLO":
+            png_chiusura(scritta[1], png)
+            sotto = "[v]"
+            alfa = "fade=t=in:st=0.15:d=0.5:alpha=1"
+        elif scritta[0] == "cartello":
+            png_cartello(scritta[1], png)
+            fc = f"[0:v]{norm},eq=brightness=-0.03[v]"
+            sotto = "[v]"
+            fine = min(dur, 3.8)
+            alfa = f"fade=t=in:st=0.2:d=0.4:alpha=1,fade=t=out:st={fine - 0.45:.3f}:d=0.4:alpha=1"
+        else:
+            png_didascalia(scritta[1], scritta[2], png)
+            sotto = "[v]"
+            alfa = f"fade=t=in:st=0.15:d=0.35:alpha=1,fade=t=out:st={dur - 0.35:.3f}:d=0.25:alpha=1"
+        cmd += ["-loop", "1", "-framerate", str(FPS), "-i", png]
+        fc += f";[1:v]format=rgba,{alfa}[t];{sotto}[t]overlay=shortest=1[v2]"
+        fc = fc.replace("[v2]", "[vo]")
+        cmd += ["-filter_complex", fc, "-map", "[vo]"]
+        return cmd + ENC + ["-r", str(FPS), "-frames:v", str(n), out], n
+    # sfumatura al nero sul finale
+    if ripresa and t0 < SFUMA[1] <= t1 + 0.01:
+        st = max(0.0, SFUMA[0] - t0)
+        fc = fc.replace("[v]", "[w]") + f";[w]fade=t=out:st={st:.3f}:d={SFUMA[1] - max(SFUMA[0], t0):.3f}[v]"
+    cmd += ["-filter_complex", fc, "-map", "[v]"]
+    return cmd + ENC + ["-r", str(FPS), "-frames:v", str(n), out], n
+
+
+def main():
+    seq = tempi()
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    print("Tagli (sul colpo):")
+    for t, rip, ini, scr in seq:
+        print(f"  {int(t // 60)}:{t % 60:05.2f}  {rip or 'nero'}" + (f"  [{scr[0]}]" if scr else ""))
+    with tempfile.TemporaryDirectory() as tmp:
+        parti = []
+        for i, (t0, rip, ini, scr) in enumerate(seq):
+            t1 = seq[i + 1][0] if i + 1 < len(seq) else FINE
+            if t1 <= DA or t0 >= A:
+                continue
+            out = os.path.join(tmp, f"{i:03d}.mp4")
+            cmd, n = pezzo(tmp, i, t0, t1, rip, ini, scr, out)
+            subprocess.run(cmd, check=True)
+            fatti = int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
+                                        "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", out],
+                                       capture_output=True, text=True).stdout.strip() or 0)
+            if fatti != n:
+                sys.exit(f"{t0:.2f} s ({rip}): {fatti} fotogrammi invece di {n}: ripresa troppo corta")
+            parti.append((t0, out))
+        lista = os.path.join(tmp, "lista.txt")
+        with open(lista, "w") as f:
+            f.writelines(f"file '{p}'\n" for _, p in parti)
+        video = os.path.join(tmp, "video.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lista, "-c", "copy",
+                        video], check=True)
+        inizio = parti[0][0]
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-ss", str(inizio), "-i", MUSICA,
+                        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k",
+                        "-shortest", "-movflags", "+faststart", OUT], check=True)
+    print(f"Scritto {OUT}")
+
+
+if __name__ == "__main__":
+    main()

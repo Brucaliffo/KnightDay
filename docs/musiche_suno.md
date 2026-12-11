@@ -642,7 +642,7 @@ agli stili. **Se il coro canta in inglese o inventa parole:** aggiungi `Latin ly
 Per il trailer "come si gioca" della demo su itch.io (`docs/trailer_spiegato.md`). È diversa da *Vigilans*: sotto
 i cartelli bisogna riuscire a leggere, quindi tempo regolare, niente coro con le parole e un crescendo più
 graduale. Il picco arriva solo alla fine, con Ser Tancredi e il gioco completo. Impostazioni uguali per tutti
-(**Instrumental attivo**); circa 1:40, il resto si taglia.
+(**Instrumental attivo**); scelta `Demo Trailer (1).wav`, 2:38, usata intera (tempi in `docs/trailer_spiegato.md`, "Montaggio sulla musica").
 
 - **Title:** `Demo Trailer`
 - **Styles:**
