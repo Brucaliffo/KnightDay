@@ -23,9 +23,10 @@ const FLOOR_TOP_Y := 480.0       # screen y of the back edge of the walkable flo
 const FLOOR_BOTTOM_Y := 650.0    # screen y of the front edge
 const BOUNDS := Rect2(ARENA_MIN, Z_MIN, ARENA_MAX - ARENA_MIN, Z_MAX - Z_MIN)
 ## A painting whose floor begins lower down than FLOOR_TOP_Y: the depth of its back edge, so nobody
-## walks up onto what is painted behind the floor (game.gd narrows the bounds to it). monti/2: the
-## bridge's parapet, its foot at about y 531 of the stage; the feet stop a little in front of it.
-const BACK_EDGE := {"monti/2": 66.0}
+## walks up onto what is painted behind the floor (game.gd narrows the bounds to it); the feet stop
+## a little in front of it. monti/2: the bridge's parapet, its foot at about y 531 of the stage;
+## rovine/1 (the steps), palude/2 (the fence) and tana_palude/3 (the hut's posts): about y 500.
+const BACK_EDGE := {"monti/2": 66.0, "rovine/1": 40.0, "palude/2": 40.0, "tana_palude/3": 40.0}
 const MAX_FIGHTERS := 5   # a knight and up to four monsters (a level 1 swarm on "difficile")
 const ROUND_RESET_DELAY := 3.0
 const AFTER_FINISHER := 1.0       # a finisher still playing holds the round's end until this long after it
