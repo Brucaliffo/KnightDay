@@ -102,7 +102,7 @@ SEQ = [
     ("~21.0", "tana_liv1_difficile.mp4", 5.0, C(3)),                       # 3. le tane
     ("~26.9", "tana_liv1_difficile.mp4", 14.0,
      D("They come in packs. Don't let them overwhelm you.", "Lair level 1")),
-    ("~31.26", "tana_liv2_vittoria.mp4", 10.0, D("One after another, with no respite.", "Lair level 2")),
+    ("~31.26", "tana_liv2_vittoria.mp4", 10.0, D("One after another, no time to breathe.", "Lair level 2")),
     ("~34.7", "tana_liv3_vittoria.mp4", 8.0, D("Only one. You'll be grateful for that.", "Lair level 3")),
     ("~38.4", "taverna_voce_sigillo.mp4", 0.5, None),                      # 3b. il percorso del Sigillo
     ("~40.7", "diario.mp4", 5.0, None),

@@ -93,7 +93,7 @@ Tre tagli, uno per livello, con un'etichetta che dice il livello. Poi il bottino
 - Etichetta livello 1 (Danilo): Arrivano in branco, non lasciarti soverchiare.
   English: They come in packs. Don't let them overwhelm you.
 - Etichetta livello 2 (Danilo): Uno dopo l'altro, senza tregua.
-  English: One after another, with no respite.
+  English: One after another, no time to breathe.
 - Etichetta livello 3 (Danilo): Uno solo. Ne sarai grato.
   English: Only one. You'll be grateful for that.
 - Note: sopra ogni etichetta, piccolo, "Lair level 1/2/3". Alternative: "relentless" (liv. 2), "Only one. Be thankful." (liv. 3).
