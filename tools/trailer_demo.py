@@ -75,12 +75,16 @@ EN = {   # le scritte corte (Danilo), una frase ciascuna
     "h1": "You will die.",
     "h2": "You will die again.",
     "h3": "But sooner or later,\nyou will learn to survive.",
+    "g": "A '90s-style action RPG,\nwith modern mechanics.",
+    "r2": "Pay the innkeeper, and he will tell you about the Seals.",
+    "f1": "Read your enemy.\nParry, dodge, strike.",
     1: "Four Seals. One lies buried in the Ruins.",
     3: "Only one lair holds the Seal.",
     5: "The dead learn your moves.",
     6: "Losing has a price, and you will see it up close.",
-    7: "Rest, gear and dice.",
-    8: "Don't be a loot goblin.",
+    "c1": "Fight for the loot. Grow stronger.",
+    7: "Rest, gear up and play dice.",
+    8: "Sell what you don't need.",
     9: "In the storm, fight at your own peril.",
     10: "The most dangerous enemy often wears armour just like yours.",
     11: "In the full game: four lands, up to four players.",
@@ -97,8 +101,9 @@ def N(testo):   # una frase d'oro su nero, senza ripresa
     return ("nero", testo)
 
 
-def D(testo, sopra=""):
-    return ("didascalia", testo, sopra)
+def D(testo, sopra="", parte=""):
+    """parte: "primo", "mezzo" o "ultimo" quando la scritta resta su più riprese (sfuma solo agli estremi)."""
+    return ("didascalia", testo, sopra, parte)
 
 
 SEQ = [
@@ -109,37 +114,40 @@ SEQ = [
     (4.6, "fin_spettro_nuovo.mp4", 14.2, None),                          # lo Spettro strappa l'anima
     (6.2, None, 0, N(EN["h3"])),
     (8.5, "tana_liv3_vittoria.mp4", 24.9, None),                         # e alla fine il Caduto cade
-    (12.6, "osservatorio_demo.mp4", 0.0, C(1)),                         # 1. lo scopo
-    ("~17.4", "mappa_demo.mp4", 2.0, None),                               # 2. la mappa, senza scritte
-    ("~21.0", "tana_liv1_difficile.mp4", 5.0, C(3)),                       # 3. le tane
-    ("~26.9", "tana_liv1_difficile.mp4", 14.0,
+    # 1. THE RUINS: dove sei, cosa cerchi, come lo trovi, cosa ti aspetta
+    (11.3, None, 0, N(EN["g"])),                                          # che gioco è (Danilo), su nero
+    (14.12, "mappa_demo.mp4", 2.0, D("", "The Ruins")),                   # a cavallo nelle Rovine: il titolo del blocco
+    (16.5, "mappa_demo.mp4", 4.38, None),                                 # stessa cavalcata, senza stacco
+    ("~18.3", "osservatorio_demo.mp4", 0.0, C(1)),                       # i quattro Sigilli
+    ("~24.3", "taverna_voce_sigillo.mp4", 0.5, D(EN["r2"], parte="primo")),   # il percorso del Sigillo
+    ("~26.9", "diario.mp4", 5.0, D(EN["r2"], parte="mezzo")),
+    ("~29.0", "mappa_tana_segnata.mp4", 6.0, D(EN["r2"], parte="ultimo")),
+    ("~31.26", "tana_liv1_difficile.mp4", 5.0, C(3)),                     # la tana
+    ("~35.3", "bottino_sigillo.mp4", 11.7, None),                         # il Sigillo preso dal bottino
+    ("~38.4", "tempesta_arrivo.mp4", 3.0, D(EN[9])),                      # la tempesta
+    ("~43.0", "tempesta_tana.mp4", 6.0, None),
+    # 2. il combattimento: una frase su nero (Danilo), poi le mosse, le tane, i morti che imparano, le esecuzioni
+    (44.6, None, 0, N(EN["f1"])),
+    ("~47.10", "mossa_parata.mp4", 0.4, D("", "Parry")),                   # sulla parte piena
+    (50.1, "mossa_schivata.mp4", 0.0, D("", "Dodge")),
+    (53.1, "mossa_spallata.mp4", 0.0, D("", "Shoulder bash")),
+    (56.1, "mossa_colpo_pesante.mp4", 0.0, D("", "Heavy attack")),         # prima dello stendardo VICTORY
+    (58.9, "tana_liv1_difficile.mp4", 14.0,
      D("They come in packs. Don't let them overwhelm you.", "Lair level 1")),
-    ("~31.26", "tana_liv2_vittoria.mp4", 10.0, D("One after another, no time to breathe.", "Lair level 2")),
-    ("~34.7", "tana_liv3_vittoria.mp4", 8.0, D("Only one. You'll be grateful for that.", "Lair level 3")),
-    ("~38.4", "taverna_voce_sigillo.mp4", 0.5, None),                      # 3b. il percorso del Sigillo
-    ("~40.7", "diario.mp4", 5.0, None),
-    ("~42.6", "mappa_tana_segnata.mp4", 6.0, None),
-    ("~44.6", "bottino_sigillo.mp4", 11.7, None),           # il Sigillo preso dal bottino
-    ("~47.10", "mossa_parata.mp4", 0.0,                                    # 4. le mosse, sulla parte piena
-     D("", "Parry")),
-    ("~50.5", "mossa_schivata.mp4", 0.0,
-     D("", "Dodge")),
-    ("~53.70", "mossa_spallata.mp4", 0.0,
-     D("", "Shoulder bash")),
-    ("~57.33", "mossa_colpo_pesante.mp4", 0.0,
-     D("", "Heavy attack")),
-    ("~61.31", "parata_caduto_1.mp4", 0.0, C(5)),                          # 5. la difficoltà
-    ("~67.6", "tana_liv1_facile.mp4", 8.0, ("diviso", "tana_liv1_difficile.mp4", 7.0)),
-    ("~75.31", "fin_caduto_vivo_6.mp4", 5.3, D(EN[6])),                  # colpito, in ginocchio, l'esecuzione intera                    # 6. i finisher
-    ("~81.8", "fin_spettro_nuovo.mp4", 13.0, None),                            # l'anima strappata
-    ("~85.54", "villaggio_piazza_castello.mp4", 0.5, C(7)),                # 7. il villaggio, sul Break
-    ("~92.18", "villaggio_armaiolo_acquisto.mp4", 3.0, None),
-    ("~94.4", "villaggio_maniscalco_acquisto.mp4", 2.0, None),
-    ("~96.25", "villaggio_pozioni.mp4", 6.0, None),
-    ("~98.57", "villaggio_dadi.mp4", 40.6, None),                  # "You win 50",
-    ("~100.89", "zaino_indossa.mp4", 1.0, D(EN[8])),                       # 8. lo zaino
-    ("~106.11", "tempesta_arrivo.mp4", 3.0, D(EN[9])),                     # 9. la tempesta
-    ("~111.6", "tempesta_tana.mp4", 6.0, None),
+    (63.1, "tana_liv2_vittoria.mp4", 10.0, D("One after another, no time to breathe.", "Lair level 2")),
+    (67.3, "tana_liv3_vittoria.mp4", 8.0, D("Only one. You'll be grateful for that.", "Lair level 3")),
+    (71.5, "parata_caduto_1.mp4", 0.0, C(5)),                               # i morti imparano
+    (76.3, "tana_liv1_facile.mp4", 8.0, ("diviso", "tana_liv1_difficile.mp4", 7.0)),   # facile e difficile, in fondo
+    # 3. GROW STRONGER: il bottino, lo zaino, il villaggio e le sue botteghe, i dadi dell'oste
+    ("~85.54", None, 0, N("GROW STRONGER")),                               # sulla pausa della musica
+    (87.7, "tana_liv2_vittoria.mp4", 45.6, D(EN["c1"], parte="primo")),                          # il bottino della tana (Rovine)
+    (90.2, "zaino_indossa.mp4", 1.0, D(EN["c1"], parte="ultimo")),                                # indossi lo scudo, salgono i numeri
+    (94.4, "villaggio_piazza_castello.mp4", 0.5, C(7)),                    # il villaggio
+    ("~98.57", "villaggio_armaiolo_acquisto.mp4", 3.0, D("", "Armourer")),
+    (101.2, "villaggio_maniscalco_acquisto.mp4", 2.0, D("", "Farrier")),
+    (103.7, "villaggio_pozioni.mp4", 6.0, D("", "Potion seller")),
+    ("~106.11", "villaggio_dadi.mp4", 38.0, D("", "Innkeeper's dice")),   # i dadi dell'oste: "You win 50"
+    (112.9, "zaino_indossa.mp4", 5.3, D(EN[8])),                          # vendi scudo e spada: le monete salgono
     ("~117.4", "tancredi_avvicinamento.mp4", 0.5, D(EN[10])),              # 10. il cavaliere che aspetta
     ("~124.5", "tancredi_vittoria.mp4", 4.0, None),
     ("~132.0", "arene_auto/palude_3.mp4", 11.0, C(11)),                  # 11. il gioco completo, nel calo
@@ -318,7 +326,10 @@ def pezzo(tmp, i, t0, t1, ripresa, inizio, scritta, out):
         else:
             png_didascalia(scritta[1], scritta[2], png)
             sotto = "[v]"
-            alfa = f"fade=t=in:st=0.15:d=0.35:alpha=1,fade=t=out:st={dur - 0.35:.3f}:d=0.25:alpha=1"
+            parte = scritta[3] if len(scritta) > 3 else ""
+            dentro = "fade=t=in:st=0.15:d=0.35:alpha=1" if parte in ("", "primo") else ""
+            fuori = f"fade=t=out:st={dur - 0.35:.3f}:d=0.25:alpha=1" if parte in ("", "ultimo") else ""
+            alfa = ",".join(x for x in (dentro, fuori) if x) or "null"
         cmd += ["-loop", "1", "-framerate", str(FPS), "-i", png]
         fc += f";[1:v]format=rgba,{alfa}[t];{sotto}[t]overlay=shortest=1[v2]"
         fc = fc.replace("[v2]", "[vo]")
