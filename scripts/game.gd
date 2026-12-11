@@ -94,10 +94,12 @@ var _drum_at := 0
 var _stage: Node = null          # everything visual of the current fight
 var _world: Node2D = null
 var _floor: Node2D = null
-## Holds the floor, the fighters and the effects: drawn smaller in a fight with a monster too big for
-## the stage (monsters.gd "zoom"), as from further away, while the backdrop and the camera stay put.
+## Holds the floor, the fighters and the effects: drawn smaller, as from further away, while the
+## backdrop stays as it is painted: in every fight (SWARM_ZOOM), and smaller still round a monster too
+## big for the stage (monsters.gd "zoom", the dragon), where the camera holds still too.
 var _field: Node2D = null
 var _zoomed := false
+var _cam_still := false   # the camera does not drift (the dragon's view, _zoom_for)
 var _drip_t: float = 0.0
 var _cold := false                # snow on the mountains where this fight is: breaths smoke (WeatherFX)
 var _breath_at: Dictionary = {}   # fighter id -> when he breathes out next
@@ -165,6 +167,7 @@ func _build_visuals(location: String) -> void:
 	_field.name = "Field"
 	_stage.add_child(_field)
 	_zoomed = false
+	_cam_still = false
 	_floor = Node2D.new()   # blood pools and stains, under the knights
 	_floor.name = "Floor"
 	_field.add_child(_floor)
@@ -285,6 +288,7 @@ func _clear_visuals() -> void:
 	_floor = null
 	_field = null
 	_zoomed = false
+	_cam_still = false
 	_effects = null
 	_hud = null
 	_camera = null
@@ -402,8 +406,9 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	var n_monsters := 0
 	# A lair's swarm: nobody on the floor at first, the knight in the middle (_next_swarm).
 	var swarm := entries.any(func(x: Dictionary) -> bool: return int(x.get("swarm", 0)) > 0)
-	# The Witness's fight is seen from as far back as the swarm: its step behind the knight wants room.
-	var wide := swarm or entries.any(func(x: Dictionary) -> bool: return str(x.get("kind", "")) == Monsters.GUARDIAN)
+	# Every fight is seen from further back (SWARM_ZOOM), on a wider floor; but a monster with a view
+	# of its own (monsters.gd "zoom": the dragon) keeps it (_zoom_for) and its floor (_plant_fixed).
+	var wide := not entries.any(func(x: Dictionary) -> bool: return Monsters.info(str(x.get("kind", ""))).has("zoom"))
 	if swarm:
 		# How many, and how fast, is the host's difficulty's (difficulty.gd "swarm").
 		var lv := clampi(int(entries.filter(func(x: Dictionary) -> bool: return int(x.get("swarm", 0)) > 0)[0].get("level", 1)), 1, 3)
@@ -417,11 +422,12 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 	if wide:
 		# Seen from further back (match_begin), the floor reaches as near the screen's edges as
 		# the usual one does: ARENA_MIN from the left edge, at this size.
-		var reach := (640.0 - ArenaSim.ARENA_MIN) / SWARM_ZOOM
-		sim.bounds = Rect2(640.0 - reach, ArenaSim.Z_MIN, 2.0 * reach, ArenaSim.Z_MAX - ArenaSim.Z_MIN)
+		var span := wide_floor_x()
+		sim.bounds = Rect2(span.x, ArenaSim.Z_MIN, span.y - span.x, ArenaSim.Z_MAX - ArenaSim.Z_MIN)
 	# A painting whose floor begins lower down (the bridge of monti/2): nobody walks up behind it.
 	var back := ArenaSim.back_z(location)
 	sim.bounds = Rect2(sim.bounds.position.x, back, sim.bounds.size.x, ArenaSim.Z_MAX - back)
+	m["floor_x"] = Vector2(sim.bounds.position.x, sim.bounds.end.x)   # the bots' (BotBrain.floor_x)
 	for e: Dictionary in entries:
 		names[int(e["id"])] = str(e["name"])
 		if int(e.get("wave", 0)) > 0:
@@ -438,7 +444,7 @@ func server_start_match(mid: int, location: String, entries: Array) -> void:
 			else:
 				f.x = LAIR_KNIGHT.x + FighterSim.BODY_RADIUS + f.body + START_GAP + i * 90.0
 				f.z = MONSTER_Z[i]
-			f.x = clampf(f.x, ArenaSim.ARENA_MIN, ArenaSim.ARENA_MAX)
+			f.x = clampf(f.x, sim.bounds.position.x, sim.bounds.end.x)
 			f.facing = 1 if f.x < SURROUNDED_KNIGHT.x else -1
 			n_monsters += 1
 		elif surround or swarm:
@@ -504,7 +510,7 @@ const ZOOM_PIN := Vector2(980.0, 272.0)   # this point of the floor is drawn at 
 func _zoom_for(kind: String) -> void:
 	if _field == null or _zoomed:
 		return
-	_zoom_to(float(Monsters.info(kind).get("zoom", 1.0)), ZOOM_PIN)
+	_zoom_to(float(Monsters.info(kind).get("zoom", 1.0)), ZOOM_PIN)   # (and the camera holds still)
 
 
 ## The floor and the fighters drawn k times as big, the point pin of the floor at the screen's centre.
@@ -512,10 +518,18 @@ func _zoom_to(k: float, pin: Vector2) -> void:
 	if _field == null or _zoomed:
 		return
 	_zoomed = true
+	_cam_still = true
 	_field.scale = Vector2(k, k)
 	_field.position = ArenaView.VIEW * 0.5 - pin * k
 	if _camera != null:
 		_camera.position = ArenaView.VIEW * 0.5
+
+
+## The floor's ends along x when seen from further back (SWARM_ZOOM): as near the screen's edges
+## as the usual floor's, ARENA_MIN from the left edge.
+static func wide_floor_x() -> Vector2:
+	var reach := (640.0 - ArenaSim.ARENA_MIN) / SWARM_ZOOM
+	return Vector2(640.0 - reach, 640.0 + reach)
 
 
 ## The film before this fight ("" = none): only the guardian's, once it is there.
@@ -622,6 +636,7 @@ func _add_entry(mid: int, m: Dictionary, e: Dictionary) -> FighterSim:
 		brain.profile = profile
 		brain.level = level
 		brain.back_z = (m["sim"] as ArenaSim).bounds.position.y
+		brain.floor_x = m.get("floor_x", Vector2(ArenaSim.ARENA_MIN, ArenaSim.ARENA_MAX))
 		m["bots"][f.id] = {"brain": brain, "a": 0, "d": 0, "s": 0}
 	else:
 		(m["humans"] as Array).append(f.id)
@@ -679,7 +694,7 @@ func _next_wave(mid: int, m: Dictionary, delta: float) -> void:
 		var e: Dictionary = reserve.pop_front()
 		var f := _add_entry(mid, m, e)
 		var away := 1.0 if knight_x < 640.0 else -1.0
-		f.x = (ArenaSim.ARENA_MAX - 120.0 if away > 0.0 else ArenaSim.ARENA_MIN + 120.0) - away * n * 150.0
+		f.x = (sim.bounds.end.x - 120.0 if away > 0.0 else sim.bounds.position.x + 120.0) - away * n * 150.0
 		f.z = FighterSim.ENTRY_START_Z - n * 40.0
 		f.entering = true
 		f.facing = 1 if knight_x > f.x else -1
@@ -694,7 +709,7 @@ func _next_wave(mid: int, m: Dictionary, delta: float) -> void:
 ## when it is clear, SWARM_REFILL later if some are still standing); one more past it comes in only
 ## when the knight is slow, a few seconds with no kill (the clock starts over at each kill), up to
 ## the most. They tend to come from the side the last one came from (SWARM_SAME_SIDE).
-const SWARM_ZOOM := 0.8          # the swarm is seen from further back: all drawn this big (as the dragon's fight)
+const SWARM_ZOOM := 0.8          # every fight is seen from further back: all drawn this big (the dragon's, 0.7)
 const SWARM_PIN_Y := 309.0        # ...the floor kept where it is painted (its middle row stays put)
 const SWARM_REFILL := 2.0         # seconds before a fallen one is replaced while others still stand
 const SWARM_SAME_SIDE := 0.7      # chance the next one comes from the side the last one came from
@@ -899,8 +914,9 @@ func match_begin(mid: int, location: String, names: Dictionary, countdown: float
 	current_match = mid
 	roster = names
 	_build_visuals(location)
-	if zoom < 1.0:   # a lair's swarm, the Witness: seen from further back, on a wider floor
+	if zoom < 1.0:   # seen from further back, on a wider floor (not the dragon's: _zoom_for)
 		_zoom_to(zoom, Vector2(640.0, SWARM_PIN_Y))
+		_cam_still = false
 	# Counted from now, once the arena is built (the server started it a moment ago).
 	_countdown_end = _now() + countdown if countdown > 0.0 else 0.0
 	if not ready.is_empty():
@@ -910,6 +926,8 @@ func match_begin(mid: int, location: String, names: Dictionary, countdown: float
 	if use_bot:
 		_bot = BotBrain.new()
 		_bot.back_z = ArenaSim.back_z(location)
+		if zoom < 1.0:
+			_bot.floor_x = wide_floor_x()
 	if not intro.is_empty():
 		if _intro_seen or use_bot:
 			_end_intro()
@@ -1356,13 +1374,15 @@ func _process(delta: float) -> void:
 				_views.erase(id)
 				_last_seen.erase(id)
 
-	# Camera drifts gently toward the fight, which makes the parallax layers move (not when the
-	# fighters are drawn small round a monster too big for the stage: that screen stays still).
-	if not frame.is_empty() and not _zoomed:
+	# Camera drifts gently toward the fight, which makes the parallax layers move (not round a
+	# monster too big for the stage, the dragon: that screen stays still, the beast framed whole).
+	# Seen from further back the floor still spans the screen as the usual one did, so the same
+	# drift shows no more of the painting's edges; it follows where the fight is on the screen.
+	if not frame.is_empty() and not _cam_still:
 		var mid_x := 0.0
 		for id: int in frame:
 			mid_x += float(frame[id]["x"])
-		mid_x /= frame.size()
+		mid_x = _field.position.x + _field.scale.x * mid_x / frame.size()
 		var target := clampf(mid_x, 640.0 - ArenaView.CAM_DRIFT, 640.0 + ArenaView.CAM_DRIFT)
 		if OS.get_environment("UI_CAM_X") != "":   # test: the camera held this far from the middle
 			target = 640.0 + clampf(OS.get_environment("UI_CAM_X").to_float(), -ArenaView.CAM_DRIFT, ArenaView.CAM_DRIFT)

@@ -26,8 +26,10 @@ const BOUNDS := Rect2(ARENA_MIN, Z_MIN, ARENA_MAX - ARENA_MIN, Z_MAX - Z_MIN)
 ## walks up onto what is painted behind the floor (game.gd narrows the bounds to it); the feet stop
 ## a little in front of it. monti/2: the bridge's parapet, its foot at about y 531 of the stage;
 ## rovine/1 (the steps), palude/2 (the fence) and tana_palude/3 (the hut's posts): about y 500;
-## vicolo: the racks, y 500 to 515. osservatorio/1, only ever seen from further back (the Witness,
-## game.gd SWARM_ZOOM): the foot of the great stair at about y 520 of the screen.
+## vicolo: the racks, y 500 to 515. osservatorio/1: the foot of the great stair at about y 520 of
+## the screen. Every fight but the dragon's is now seen from further back (game.gd SWARM_ZOOM), which
+## draws the same depth lower down (z 0 at y 497, z 170 at y 633): these edges hold with room to spare
+## (tests/zoom_edges.gd shows every painting's back and front edge).
 const BACK_EDGE := {"monti/2": 66.0, "rovine/1": 40.0, "palude/2": 40.0, "tana_palude/3": 40.0,
 	"vicolo": 45.0, "osservatorio/1": 45.0}
 const MAX_FIGHTERS := 5   # a knight and up to four monsters (a level 1 swarm on "difficile")
