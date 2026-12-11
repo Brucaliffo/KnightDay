@@ -141,13 +141,13 @@ SEQ = [
     (76.3, "tana_liv1_facile.mp4", 8.0, ("diviso", "tana_liv1_difficile.mp4", 7.0)),   # facile e difficile, in fondo
     # 3. GROW STRONGER: il bottino, lo zaino, il villaggio e le sue botteghe, i dadi dell'oste
     ("~85.54", None, 0, N("GROW STRONGER")),                               # sulla pausa della musica
-    (87.7, "tana_liv2_vittoria.mp4", 45.6, D(EN["c1"], parte="primo")),                          # il bottino della tana (Rovine)
-    (90.2, "zaino_indossa.mp4", 1.0, D(EN["c1"], parte="ultimo")),                                # indossi lo scudo, salgono i numeri
-    (94.4, "villaggio_piazza_castello.mp4", 0.5, C(7)),                    # il villaggio
-    ("~98.57", "villaggio_armaiolo_acquisto.mp4", 3.0, D("", "Armourer")),
-    (101.2, "villaggio_maniscalco_acquisto.mp4", 2.0, D("", "Farrier")),
-    (103.7, "villaggio_pozioni.mp4", 6.0, D("", "Potion seller")),
-    ("~106.11", "villaggio_dadi.mp4", 38.0, D("", "Innkeeper's dice")),   # i dadi dell'oste: "You win 50"
+    (87.7, "tana_liv2_vittoria.mp4", 41.8, D(EN["c1"], parte="primo")),   # l'ultimo colpo allo Spettro, VICTORY, il bottino
+    (93.6, "zaino_indossa.mp4", 1.0, D(EN["c1"], parte="ultimo")),        # indossi lo scudo, salgono i numeri
+    (97.6, "villaggio_piazza_castello.mp4", 0.5, C(7)),                    # il villaggio
+    (101.3, "villaggio_armaiolo_acquisto.mp4", 3.0, D("", "Armourer")),
+    (103.8, "villaggio_maniscalco_acquisto.mp4", 2.0, D("", "Farrier")),
+    ("~106.11", "villaggio_pozioni.mp4", 6.0, D("", "Potion seller")),
+    (108.6, "villaggio_dadi.mp4", 39.5, D("", "Innkeeper's dice")),       # i dadi dell'oste: "You win 50"
     (112.9, "zaino_indossa.mp4", 5.3, D(EN[8])),                          # vendi scudo e spada: le monete salgono
     # 4. PvPvE: l'altro cavaliere; nella demo un bot, nel gioco completo gli amici
     ("~117.4", None, 0, N("PvPvE")),
