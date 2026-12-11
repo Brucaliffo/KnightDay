@@ -132,13 +132,13 @@ SEQ = [
     ("~47.10", "mossa_parata.mp4", 0.4, D("", "Parry")),                   # sulla parte piena
     (50.1, "mossa_schivata.mp4", 0.0, D("", "Dodge")),
     (53.1, "mossa_spallata.mp4", 0.0, D("", "Shoulder bash")),
-    (56.1, "mossa_colpo_pesante.mp4", 0.0, D("", "Heavy attack")),         # prima dello stendardo VICTORY
-    (58.9, "tana_liv1_difficile.mp4", 14.0,
+    (56.1, "mossa_colpo_pesante.mp4", 0.0, D("", "Heavy attack")),         # fino allo scheletro in pezzi
+    (60.1, "tana_liv1_difficile.mp4", 14.0,
      D("They come in packs. Don't let them overwhelm you.", "Lair level 1")),
-    (63.1, "tana_liv2_vittoria.mp4", 10.0, D("One after another, no time to breathe.", "Lair level 2")),
-    (67.3, "tana_liv3_vittoria.mp4", 8.0, D("Only one. You'll be grateful for that.", "Lair level 3")),
-    (71.5, "parata_caduto_1.mp4", 0.0, C(5)),                               # i morti imparano
-    (76.3, "tana_liv1_facile.mp4", 8.0, ("diviso", "tana_liv1_difficile.mp4", 7.0)),   # facile e difficile, in fondo
+    (64.3, "tana_liv2_vittoria.mp4", 10.0, D("One after another, no time to breathe.", "Lair level 2")),
+    (68.5, "tana_liv3_vittoria.mp4", 8.0, D("Only one. You'll be grateful for that.", "Lair level 3")),
+    (72.7, "parata_caduto_1.mp4", 0.0, C(5)),                               # i morti imparano
+    (77.5, "tana_liv1_facile.mp4", 8.0, ("diviso", "tana_liv1_difficile.mp4", 7.0)),   # facile e difficile, in fondo
     # 3. GROW STRONGER: il bottino, lo zaino, il villaggio e le sue botteghe, i dadi dell'oste
     ("~85.54", None, 0, N("GROW STRONGER")),                               # sulla pausa della musica
     (87.7, "tana_liv2_vittoria.mp4", 41.8, D(EN["c1"], parte="primo")),   # l'ultimo colpo allo Spettro, VICTORY, il bottino
