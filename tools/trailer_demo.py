@@ -299,16 +299,19 @@ def pezzo(tmp, i, t0, t1, ripresa, inizio, scritta, out):
         fc = f"[0:v]{norm}[v]"
     if scritta and scritta[0] == "diviso":
         cmd += ["-ss", str(scritta[2]), "-t", str(dur + 0.5), "-i", os.path.join(R, scritta[1])]
-        half = f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},scale=948:534,pad=948:{H}:0:(oh-ih)/2:color=0x0b0907"
+        # ogni metà taglia i lati della ripresa (dove non c'è nessuno) così resta alta 760 e le bande nere sono piccole
+        def half(x):
+            return (f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},crop=1350:{H}:{x}:0,"
+                    f"scale=948:760,pad=948:{H}:0:(oh-ih)/2:color=0x0b0907")
         etich = os.path.join(tmp, f"{i:03d}_e.png")
         img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
         fs = font(TITOLI, 40, "Bold")
         for x, s in ((W / 4, "EASY"), (3 * W / 4, "HARD")):
-            d.text((x - fs.getlength(s) / 2, 190), s, font=fs, fill=ORO + (255,))
+            d.text((x - fs.getlength(s) / 2, 92), s, font=fs, fill=ORO + (255,))
         con_bagliore(img, 8, 0.6).save(etich)
         cmd += ["-loop", "1", "-framerate", str(FPS), "-i", etich]
-        fc = (f"[0:v]{half}[l];[1:v]{half}[r];color=0x0b0907:s=24x{H}:r={FPS}[sep];"
+        fc = (f"[0:v]{half(0)}[l];[1:v]{half(570)}[r];color=0x0b0907:s=24x{H}:r={FPS}[sep];"
               f"[l][sep][r]hstack=3,setsar=1[s];[2:v]format=rgba[e];[s][e]overlay=shortest=1[v]")
     elif scritta:
         png = os.path.join(tmp, f"{i:03d}.png")
